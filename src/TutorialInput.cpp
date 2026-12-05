@@ -18,13 +18,10 @@ using namespace resonance::unreal;
 using namespace tutorial_input_detail;
 constexpr std::uint32_t excluded=0x10u|0x20u|0x8000u|0x10000u|0x40000000u;
 bool live(UObject* o){return o&&UObjectGlobals::IsValidObjectForFindXOf(o)&&!(static_cast<std::uint32_t>(o->GetObjectFlags())&excluded);}
-std::wstring path(UObject* o) {
-    if(!o)return {};auto result=o->GetFullName();const auto space=result.find(L' ');
-    return space==std::wstring::npos?result:result.substr(space+1);
-}
+std::wstring path(UObject* o) {return o?o->GetPathName():std::wstring{};}
 bool is(UObject* o,const wchar_t* type) {
     if(!o)return false;int depth=0;
-    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c&&depth++<64;c=c->GetSuperStruct())if(path(c)==type)return true;
+    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c&&depth++<64;c=c->GetSuperStruct())if(type_path(c)==type)return true;
     return false;
 }
 std::string text(std::wstring value) {
@@ -53,7 +50,7 @@ FProperty* field(UObject* o,const wchar_t* name,int offset,int size) {
         p->GetOffset_Internal()+size<=o->GetClassPrivate()->GetPropertiesSize()?p:nullptr;
 }
 void* address(UObject* o,const wchar_t* name,int offset,int size) {
-    return field(o,name,offset,size)?o->GetValuePtrByPropertyNameInChain(name):nullptr;
+    auto* p=field(o,name,offset,size);return p?o->GetValuePtr(p):nullptr;
 }
 template<class T> std::optional<T> read(UObject* o,const wchar_t* name,int offset) {
     auto* p=address(o,name,offset,sizeof(T));if(!p)return {};T result{};std::memcpy(&result,p,sizeof result);return result;

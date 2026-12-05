@@ -37,10 +37,7 @@ template<class T> struct NativeArray { T* data; int count, capacity; };
 static_assert(sizeof(NativeArray<UObject*>) == 16);
 
 std::wstring path(const UObject* object) {
-    if (!object) return {};
-    auto name = object->GetFullName();
-    const auto space = name.find(L' ');
-    return space == name.npos ? name : name.substr(space + 1);
+    return object ? object->GetPathName() : std::wstring{};
 }
 
 std::string utf8(std::wstring_view text) {
@@ -58,7 +55,7 @@ bool live(UObject* object) { return UObjectGlobals::IsValidObjectForFindXOf(obje
 bool is(UObject* object, std::wstring_view expected) {
     if (!live(object)) return false;
     for (auto* type = static_cast<UStruct*>(object->GetClassPrivate()); type; type = type->GetSuperStruct())
-        if (path(type) == expected) return true;
+        if (type_path(type) == expected) return true;
     return false;
 }
 

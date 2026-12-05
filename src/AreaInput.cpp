@@ -47,17 +47,12 @@ bool live(UObject* object) {
     return object&&UObjectGlobals::IsValidObjectForFindXOf(object)&&
         !(static_cast<std::uint32_t>(object->GetObjectFlags())&ordinary_excluded);
 }
-std::wstring path(UObject* object) {
-    if(!object)return {};
-    auto result=object->GetFullName();
-    const auto space=result.find(L' ');
-    return space==std::wstring::npos?result:result.substr(space+1);
-}
+std::wstring path(UObject* object) {return object?object->GetPathName():std::wstring{};}
 bool is(UObject* object,const wchar_t* type) {
     if(!object)return false;
     int depth=0;
     for(auto* cls=static_cast<UStruct*>(object->GetClassPrivate());cls&&depth++<64;cls=cls->GetSuperStruct())
-        if(path(cls)==type)return true;
+        if(type_path(cls)==type)return true;
     return false;
 }
 // Absent: the audited class is not in the chain. Mismatch: it is, with another layout.
@@ -66,7 +61,7 @@ Shape class_shape(UObject* object,std::wstring_view type,int size) {
     if(!object)return Shape::Absent;
     int depth=0;
     for(auto* cls=static_cast<UStruct*>(object->GetClassPrivate());cls&&depth++<64;cls=cls->GetSuperStruct())
-        if(path(cls)==type)return cls->GetPropertiesSize()==size?Shape::Exact:Shape::Mismatch;
+        if(type_path(cls)==type)return cls->GetPropertiesSize()==size?Shape::Exact:Shape::Mismatch;
     return Shape::Absent;
 }
 // The audited native class must be in the chain with its exact PropertiesSize.
@@ -86,7 +81,7 @@ struct KindMatch { AreaKind kind; bool exact; };
 std::optional<KindMatch> chain_kind(UObject* object,bool gimmicks) {
     int depth=0;
     for(auto* cls=static_cast<UStruct*>(object->GetClassPrivate());cls&&depth++<64;cls=cls->GetSuperStruct()) {
-        const auto type=path(cls);
+        const auto& type=type_path(cls);
         for(const auto& info:area_kinds) {
             if(gimmick_kind(info.kind)!=gimmicks||type!=kind_path(info.kind))continue;
             return KindMatch{info.kind,cls->GetPropertiesSize()==info.native_size};
@@ -107,7 +102,7 @@ void* property(UObject* object,const wchar_t* name,int offset,int size) {
     if(!live(object))return nullptr;
     auto* field=object->GetPropertyByNameInChain(name);
     if(!field||field->GetOffset_Internal()!=offset||field->GetSize()!=size)return nullptr;
-    return object->GetValuePtrByPropertyNameInChain(name);
+    return object->GetValuePtr(field);
 }
 template<class T> std::optional<T> read(UObject* object,const wchar_t* name,int offset) {
     auto* value=property(object,name,offset,static_cast<int>(sizeof(T)));if(!value)return std::nullopt;
@@ -419,7 +414,7 @@ bool transition_array(UFunction* function) {
     if(!inner||inner->GetSize()!=136||inner->GetOffset_Internal()!=0)return false;
     auto& handle=static_cast<FStructProperty*>(inner)->GetStruct();UScriptStruct* type{};
     std::memcpy(&type,std::addressof(handle),sizeof type);
-    if(!native_metadata(type,NativeMetadataKind::ScriptStruct)||path(type)!=L"/Script/mucha.MAP_TRANSITION_TRIGGER_DATA"||
+    if(!native_metadata(type,NativeMetadataKind::ScriptStruct)||type_path(type)!=L"/Script/mucha.MAP_TRANSITION_TRIGGER_DATA"||
        type->GetPropertiesSize()!=136)return false;
     for(const auto& [name,offset,size]:{std::tuple{L"FlagCondition",0,16},std::tuple{L"isEventOnly",16,1},
             std::tuple{L"mapId",20,4},std::tuple{L"pointId",24,4}}) {

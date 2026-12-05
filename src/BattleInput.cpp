@@ -60,13 +60,10 @@ constexpr wchar_t unit_vm_class[]=L"/Script/mucha.CPP_VM_BtlUnitParam";
 bool live(UObject* o) {
     return o&&UObjectGlobals::IsValidObjectForFindXOf(o)&&!(static_cast<std::uint32_t>(o->GetObjectFlags())&(0x10u|0x20u|dead_flags));
 }
-std::wstring path(UObject* o) {
-    if(!o)return {};auto name=o->GetFullName();const auto space=name.find(L' ');
-    return space==std::wstring::npos?name:name.substr(space+1);
-}
+std::wstring path(UObject* o) {return o?o->GetPathName():std::wstring{};}
 bool is(UObject* o,std::wstring_view type) {
     if(!o)return false;int depth=0;
-    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c&&depth++<64;c=c->GetSuperStruct())if(path(c)==type)return true;
+    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c&&depth++<64;c=c->GetSuperStruct())if(type_path(c)==type)return true;
     return false;
 }
 std::string utf8(std::wstring_view text) {
@@ -108,7 +105,7 @@ FProperty* verified_property(UObject* o,const Spec& f) {
     return p;
 }
 void* field(UObject* o,const Spec& f) {
-    return verified_property(o,f)?o->GetValuePtrByPropertyNameInChain(f.name):nullptr;
+    auto* p=verified_property(o,f);return p?o->GetValuePtr(p):nullptr;
 }
 template<class T> std::optional<T> read(UObject* o,const Spec& f) {
     if(static_cast<int>(sizeof(T))!=f.size)return {};

@@ -41,16 +41,11 @@ bool live(UObject* object) {
     return object&&UObjectGlobals::IsValidObjectForFindXOf(object)&&
         !(static_cast<std::uint32_t>(object->GetObjectFlags())&ordinary_excluded);
 }
-std::wstring path(UObject* object) {
-    if(!object)return {};
-    auto result=object->GetFullName();
-    const auto space=result.find(L' ');
-    return space==std::wstring::npos?result:result.substr(space+1);
-}
+std::wstring path(UObject* object) {return object?object->GetPathName():std::wstring{};}
 bool is(UObject* object,const wchar_t* type) {
     if(!object)return false;
     for(auto* cls=static_cast<UStruct*>(object->GetClassPrivate());cls;cls=cls->GetSuperStruct())
-        if(path(cls)==type)return true;
+        if(type_path(cls)==type)return true;
     return false;
 }
 std::string utf8(const std::wstring& text) {
@@ -86,7 +81,7 @@ void* property(UObject* object,const wchar_t* name,int offset,int size) {
     if(!live(object))return nullptr;
     auto* field=object->GetPropertyByNameInChain(name);
     if(!field||field->GetOffset_Internal()!=offset||field->GetSize()!=size)return nullptr;
-    return object->GetValuePtrByPropertyNameInChain(name);
+    return object->GetValuePtr(field);
 }
 template<class T> std::optional<T> read(UObject* object,const wchar_t* name,int offset) {
     auto* value=property(object,name,offset,sizeof(T));if(!value)return {};
@@ -156,7 +151,7 @@ bool output_struct(FProperty* field,const wchar_t* expected,int size) {
     // Read its opaque reference; never invent a smart-pointer/handle resolver.
     auto& handle=static_cast<FStructProperty*>(field)->GetStruct();
     UScriptStruct* type{};std::memcpy(&type,std::addressof(handle),sizeof type);
-    if(!native_metadata(type,NativeMetadataKind::ScriptStruct)||path(type)!=expected||type->GetPropertiesSize()!=size)return false;
+    if(!native_metadata(type,NativeMetadataKind::ScriptStruct)||type_path(type)!=expected||type->GetPropertiesSize()!=size)return false;
     const std::wstring_view name(expected);
     if(name==L"/Script/mucha.QuestData")return struct_fields(type,{
         {L"Property",0,16},{L"ID",16,4},{L"Category",20,1},{L"Name",24,16},{L"Subtitle",40,16},
@@ -3225,7 +3220,7 @@ bool native_shape(UObject* object,const wchar_t* type,int size) {
     if(!live(object))return false;
     int depth=0;
     for(auto* cls=static_cast<UStruct*>(object->GetClassPrivate());cls&&depth++<64;cls=cls->GetSuperStruct())
-        if(path(cls)==type)return cls->GetPropertiesSize()==size;
+        if(type_path(cls)==type)return cls->GetPropertiesSize()==size;
     return false;
 }
 // A reflected struct-typed member with the exact native struct, as read-only bytes.
@@ -3237,7 +3232,7 @@ const std::byte* verified_struct(UObject* object,const wchar_t* name,int offset,
     auto& handle=static_cast<FStructProperty*>(field)->GetStruct();
     UScriptStruct* inner{};std::memcpy(&inner,std::addressof(handle),sizeof inner);
     if(!native_metadata(inner,NativeMetadataKind::ScriptStruct)||path(inner)!=type||inner->GetPropertiesSize()!=size)return nullptr;
-    return static_cast<const std::byte*>(object->GetValuePtrByPropertyNameInChain(name));
+    return static_cast<const std::byte*>(object->GetValuePtr(field));
 }
 bool finite_point(Vec3 v) {return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);}
 }

@@ -126,11 +126,7 @@ std::string utf8(const std::wstring& text) {
     WideCharToMultiByte(CP_UTF8,0,text.data(),static_cast<int>(text.size()),result.data(),size,nullptr,nullptr);
     return result;
 }
-std::wstring path(UObject* o) {
-    if(!o) return {};
-    auto name=o->GetFullName(); const auto pos=name.find(L' ');
-    return pos==std::wstring::npos?name:name.substr(pos+1);
-}
+std::wstring path(UObject* o) {return o?o->GetPathName():std::wstring{};}
 bool valid(UObject* o) {
     return o && UObjectGlobals::IsValidObjectForFindXOf(o) &&
         (static_cast<std::uint32_t>(o->GetObjectFlags()) & (0x10u|0x20u|0x8000u|0x10000u))==0;
@@ -142,20 +138,30 @@ std::vector<UObject*> find(const wchar_t* type,bool defaults=false) {
 UObject* first(const wchar_t* type) { auto a=find(type); return a.empty()?nullptr:a.front(); }
 bool is(UObject* o,const wchar_t* type) {
     if(!o) return false;
-    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c;c=c->GetSuperStruct()) if(path(c)==type) return true;
+    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c;c=c->GetSuperStruct()) if(type_path(c)==type) return true;
     return false;
 }
-const profile::Property* field_descriptor(const std::wstring& owner,const wchar_t* name) {
+// Indexed by field name: few types share one, so finding the owner is a short scan.
+struct OwnedField { std::wstring_view owner; const profile::Property* property; };
+const std::vector<OwnedField>* fields_named(std::wstring_view name) {
     static const auto index=[] {
-        std::unordered_map<std::wstring,const profile::Property*> result;
-        for(const auto& p:profile::properties) result.emplace(std::wstring(p.owner)+L":"+p.name,&p);
+        std::unordered_map<std::wstring_view,std::vector<OwnedField>> result;
+        for(const auto& p:profile::properties) result[p.name].push_back({p.owner,&p});
         return result;
     }();
-    auto item=index.find(owner+L":"+name);return item==index.end()?nullptr:item->second;
+    const auto item=index.find(name);return item==index.end()?nullptr:&item->second;
+}
+const profile::Property* field_of(const std::vector<OwnedField>& fields,std::wstring_view owner) {
+    for(const auto& field:fields) if(owner==field.owner) return field.property;
+    return nullptr;
+}
+const profile::Property* field_descriptor(std::wstring_view owner,const wchar_t* name) {
+    const auto* fields=fields_named(name);return fields?field_of(*fields,owner):nullptr;
 }
 const profile::Property* descriptor(UObject* o,const wchar_t* name) {
     if(!o) return nullptr;
-    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c;c=c->GetSuperStruct()) if(auto* p=field_descriptor(path(c),name)) return p;
+    const auto* fields=fields_named(name);if(!fields) return nullptr;
+    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c;c=c->GetSuperStruct()) if(auto* p=field_of(*fields,type_path(c))) return p;
     return nullptr;
 }
 void* property(UObject* o,const wchar_t* name,const wchar_t* type,int size=0) {
@@ -164,7 +170,7 @@ void* property(UObject* o,const wchar_t* name,const wchar_t* type,int size=0) {
     if(!d || (type && std::wstring_view(d->type)!=type) || (size && d->size!=size)) return nullptr;
     auto* p=o->GetPropertyByNameInChain(name);
     if(!p || p->GetOffset_Internal()!=d->offset || p->GetSize()!=d->size) return nullptr;
-    return o->GetValuePtrByPropertyNameInChain(name);
+    return o->GetValuePtr(p);
 }
 template<class T> std::optional<T> read(UObject* o,const wchar_t* name,const wchar_t* type=nullptr) {
     auto* p=property(o,name,type,sizeof(T)); if(!p) return {};
@@ -218,10 +224,11 @@ class Call {
     FProperty* output_property_{};
     int result_offset_{};
     int output_offset_{};
+    std::string path_;
     std::vector<std::max_align_t> storage_;
 public:
     Call(UObject* object,const wchar_t* name,int size,int result,int void_extent=0,bool static_library=false) {
-        stage="prepare getter "+utf8(name);
+        (stage="prepare getter ")+=utf8(name);
         if(static_library) {
             if(!object||!(static_cast<std::uint32_t>(object->GetObjectFlags())&0x10u))return;
         } else if(!valid(object))return;
@@ -239,17 +246,17 @@ public:
         storage_.resize((bytes+sizeof(std::max_align_t)-1)/sizeof(std::max_align_t)+1);
         // UFunction parameter blocks are not script-struct instances. Only the
         // return property needs construction here; all supported input/out args are POD.
-        fn_=fn; result_property_=fn->GetReturnProperty();
+        fn_=fn; path_=utf8(type_path(fn)); result_property_=fn->GetReturnProperty();
         if(result_property_) {
             result_offset_=result_property_->GetOffset_Internal();
             if(result_offset_<0||result_offset_+result_property_->GetSize()>bytes) {fn_=nullptr;result_property_=nullptr;return;}
-            stage="initialize return "+utf8(path(fn));
+            (stage="initialize return ")+=path_;
             result_property_->InitializeValue(reinterpret_cast<char*>(storage_.data())+result_offset_);
         }
     }
     ~Call() {
         if(output_property_) output_property_->DestroyValue(reinterpret_cast<char*>(storage_.data())+output_offset_);
-        if(result_property_) {stage="destroy return "+utf8(path(fn_));result_property_->DestroyValue(reinterpret_cast<char*>(storage_.data())+result_offset_);}
+        if(result_property_) {(stage="destroy return ")+=path_;result_property_->DestroyValue(reinterpret_cast<char*>(storage_.data())+result_offset_);}
     }
     Call(const Call&)=delete;
     Call& operator=(const Call&)=delete;
@@ -269,7 +276,7 @@ public:
     }
     template<class T> void put(size_t offset,T value) { std::memcpy(reinterpret_cast<char*>(storage_.data())+offset,&value,sizeof(T)); }
     template<class T> T get(size_t offset) const { T result{}; std::memcpy(&result,reinterpret_cast<const char*>(storage_.data())+offset,sizeof(T)); return result; }
-    void invoke(UObject* o) { stage="ProcessEvent "+utf8(path(fn_));o->ProcessEvent(fn_,storage_.data()); }
+    void invoke(UObject* o) { (stage="ProcessEvent ")+=path_;o->ProcessEvent(fn_,storage_.data()); }
     const FText& get_native_text(size_t offset) const {
         return *reinterpret_cast<const FText*>(reinterpret_cast<const char*>(storage_.data())+offset);
     }
@@ -1170,7 +1177,7 @@ UStruct* native_class(UObject* object,const wchar_t* expected,int size) {
     if(!valid(object))return nullptr;
     int depth=0;
     for(auto* type=static_cast<UStruct*>(object->GetClassPrivate());type&&depth++<64;type=type->GetSuperStruct())
-        if(path(type)==expected)return type->GetPropertiesSize()==size?type:nullptr;
+        if(type_path(type)==expected)return type->GetPropertiesSize()==size?type:nullptr;
     return nullptr;
 }
 DialogueVoice dialogue_voice(UObject* talk,UObject* data) {
@@ -1276,7 +1283,7 @@ std::optional<WalkingAxes> walking_input_axes(UObject* pawn,std::string* reason=
     bool playable_layout=false,unit_layout=false;
     if(!valid(pawn))return fail("The current walking character is unavailable.");
     for(auto* c=static_cast<UStruct*>(pawn->GetClassPrivate());c;c=c->GetSuperStruct()) {
-        const auto type=path(c);
+        const auto& type=type_path(c);
         if(type==L"/Script/mucha.CPP_MapUnit_Playable")
             playable_layout=native_metadata(c,NativeMetadataKind::Class)&&c->GetPropertiesSize()==3072;
         if(type==L"/Script/mucha.CPP_MapUnit")
@@ -1538,7 +1545,7 @@ void log_unsupported_travel(UObject* pawn) {
     std::string classes;
     for(auto* c=static_cast<UStruct*>(pawn->GetClassPrivate());c;c=c->GetSuperStruct()) {
         if(!classes.empty())classes+=" < ";
-        classes+=utf8(path(c));
+        classes+=utf8(type_path(c));
     }
     const auto travel=read<unsigned char>(pawn,L"m_MapMovementMethod");
     const auto movement=read<unsigned char>(object(pawn,L"CharacterMovement"),L"MovementMode",L"ByteProperty");
@@ -2760,7 +2767,7 @@ UObject* walking_mesh(UObject* pawn,UObject* system,Vec3 start) {
     if(!radius||!half||!mesh_radius||!mesh_height||!config||!field)return nullptr;
     auto& handle=static_cast<FStructProperty*>(field)->GetStruct();UScriptStruct* type{};
     std::memcpy(&type,std::addressof(handle),sizeof type);
-    if(!native_metadata(type,NativeMetadataKind::ScriptStruct)||path(type)!=L"/Script/Engine.NavDataConfig"||type->GetPropertiesSize()!=136)return nullptr;
+    if(!native_metadata(type,NativeMetadataKind::ScriptStruct)||type_path(type)!=L"/Script/Engine.NavDataConfig"||type->GetPropertiesSize()!=136)return nullptr;
     const auto member=[&](const wchar_t* name,int offset) {
         for(auto* current=static_cast<UStruct*>(type);current;current=current->GetSuperStruct()) {
             auto* child=current->FindProperty(FName(name,FNAME_Find));
