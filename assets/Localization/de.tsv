@@ -1397,3 +1397,8 @@ Available after loading or saving the game.	Nach dem Laden oder Speichern des Sp
 Battle descriptions reset for this save.	Kampfbeschreibungen für diesen Spielstand zurückgesetzt.
 Could not reset battle descriptions.	Kampfbeschreibungen konnten nicht zurückgesetzt werden.
 Press Confirm again to reset battle descriptions for this save.	Drücke erneut Bestätigen, um die Kampfbeschreibungen für diesen Spielstand zurückzusetzen.
+Equipped	Ausgerüstet
+Equipped by {0}	Ausgerüstet von {0}
+another party member	einem anderen Gruppenmitglied
+{0} increases by {1}	{0} steigt um {1}
+{0} decreases by {1}	{0} sinkt um {1}

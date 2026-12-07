@@ -740,6 +740,10 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
         const auto progress=location?(f.ground->follow_surface?horizontal_arc_metres(f.path,*location):route_arc_metres(f.path,*location)):std::nullopt;
         const auto end=f.ground->follow_surface?horizontal_arc_metres(f.path,f.ground->end):route_arc_metres(f.path,f.ground->end);
         if(!progress||!end||*end-*progress<=f.ground_stop_margin_metres) {
+            // The horizon ends the current inspection. Recheck from the live
+            // feet before using any ground beyond that prefix.
+            if(progress&&end&&*progress<=*end&&f.ground->limit==GroundLimit::Horizon&&!f.ground_replanned)
+                return {.mode=mode_,.replan=NavigationReplan::GroundHorizon};
             auto out=stop(ground_stop_reason(f.ground->limit));
             out.stopped_for_projection=f.ground->limit==GroundLimit::Projection;
             return out;

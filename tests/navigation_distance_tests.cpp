@@ -56,7 +56,15 @@ void coverage_guards() {
         NavigationFollower nav;auto f=field();nav.start(NavigationMode::Automatic,f);
         const double position=f.ground->metres+.1-(beyond_prefix?0.:f.ground_stop_margin_metres);
         f.position={position*100,0,0};f.sample_seconds=.2;
-        const auto out=nav.observe(f);
+        auto out=nav.observe(f);
+#ifndef RESONANCE_BASELINE
+        if(!beyond_prefix) {
+            require(out.replan==NavigationReplan::GroundHorizon&&!out.movement&&!out.reached_target,
+                "approaching the inspected horizon requests a new proof without spending the braking margin");
+            f.ground_replanned=true;
+            out=nav.observe(f);
+        }
+#endif
         require(out.mode==NavigationMode::Off&&!out.movement&&speech(out).find("endpoint")==std::string::npos,
             "cached proof must not be consumed past its stop margin or mistaken for arrival");
     }

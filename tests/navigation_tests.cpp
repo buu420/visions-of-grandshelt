@@ -357,7 +357,20 @@ void surface_following_corridor_and_progress() {
     NavigationFollower braking;f=surface(2000,12);f.ground_stop_margin_metres=6;
     require(braking.start(Mode::Automatic,f).mode==Mode::Automatic,"the surface prefix initially exceeds the physical braking margin");
     f.position={500,0,0};f.sample_seconds=.4;
-    require(braking.observe(f).mode==Mode::Off,"a rising native chord cannot overstate physical verified ground remaining before braking");
+    const auto renewal=braking.observe(f);
+    require(renewal.mode==Mode::Automatic&&renewal.replan==NavigationReplan::GroundHorizon&&!renewal.movement,
+        "the end of a checked horizon must request new ground without moving beyond the braking margin");
+    auto exhausted=braking;
+    f.ground_replanned=true;
+    require(exhausted.observe(f).mode==Mode::Off,
+        "a rising native chord cannot overstate verified ground or retry a failed refresh indefinitely");
+
+    auto fresh=surface(0,12);fresh.position=f.position;fresh.path.points={{500,0,0},{4500,0,0}};
+    fresh.ground->end_point={1700,0,0};fresh.path_id=2;fresh.ground->path_id=2;
+    fresh.ground_stop_margin_metres=f.ground_stop_margin_metres;
+    fresh.sample_seconds=fresh.path_sample_seconds=f.sample_seconds;
+    fresh.ground_replanned=true;
+    require(braking.observe(fresh).movement.has_value(),"a fresh verified horizon must permit movement again");
 
     NavigationFollower floor;f=surface(2000,0,true);floor.start(Mode::Automatic,f);
     f.position={4000,0,0};f.sample_seconds=.24;

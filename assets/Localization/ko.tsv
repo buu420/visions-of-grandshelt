@@ -1397,3 +1397,8 @@ Available after loading or saving the game.	게임을 불러오거나 저장한 
 Battle descriptions reset for this save.	이 저장 데이터의 전투 음성 해설을 초기화했습니다.
 Could not reset battle descriptions.	전투 음성 해설을 초기화하지 못했습니다.
 Press Confirm again to reset battle descriptions for this save.	이 저장 데이터의 전투 음성 해설을 초기화하려면 확인을 다시 누르세요.
+Equipped	장착 중
+Equipped by {0}	{0} 장착 중
+another party member	다른 파티원
+{0} increases by {1}	{0} {1} 증가
+{0} decreases by {1}	{0} {1} 감소

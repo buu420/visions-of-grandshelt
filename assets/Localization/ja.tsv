@@ -1397,3 +1397,8 @@ Available after loading or saving the game.	ゲームをロードまたはセー
 Battle descriptions reset for this save.	このセーブデータのバトル音声ガイドをリセットしました。
 Could not reset battle descriptions.	バトルの音声ガイドをリセットできませんでした。
 Press Confirm again to reset battle descriptions for this save.	もう一度決定を押すと、このセーブデータのバトル音声ガイドをリセットします。
+Equipped	装備中
+Equipped by {0}	{0}が装備中
+another party member	別の仲間
+{0} increases by {1}	{0}が{1}上がる
+{0} decreases by {1}	{0}が{1}下がる

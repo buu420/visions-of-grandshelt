@@ -99,6 +99,14 @@ struct FactoryLeg {
     bool pedestal{};
 };
 
+inline std::optional<unsigned> factory_rotation_turns(double current_yaw,double connected_yaw) {
+    const double turns=std::remainder(connected_yaw-current_yaw,360.)/90.;
+    if(!std::isfinite(turns))return {};
+    const auto settled=std::lround(turns);
+    if(std::abs(turns-settled)>=1./90.)return {};
+    return static_cast<unsigned>((settled+4)%4);
+}
+
 inline std::optional<FactoryLeg> factory_conveyor_leg(Vec3 position,bool bridge_lowered) {
     const auto within=[&](double x0,double x1,double y0,double y1) {
         return position.x>=x0&&position.x<=x1&&position.y>=y0&&position.y<=y1;

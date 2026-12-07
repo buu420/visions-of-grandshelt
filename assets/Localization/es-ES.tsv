@@ -1397,3 +1397,8 @@ Available after loading or saving the game.	Disponible tras cargar o guardar la 
 Battle descriptions reset for this save.	Audiodescripciones de combate restablecidas para esta partida.
 Could not reset battle descriptions.	No se han podido restablecer las audiodescripciones de combate.
 Press Confirm again to reset battle descriptions for this save.	Pulsa Confirmar de nuevo para restablecer las audiodescripciones de combate de esta partida.
+Equipped	Equipado
+Equipped by {0}	Equipado por {0}
+another party member	otro miembro del grupo
+{0} increases by {1}	{0} aumenta en {1}
+{0} decreases by {1}	{0} disminuye en {1}

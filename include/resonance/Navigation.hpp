@@ -10,7 +10,7 @@
 
 namespace resonance {
 enum class NavigationMode { Off, Manual, Automatic };
-enum class NavigationReplan { None, OffRoute, Blocked };
+enum class NavigationReplan { None, OffRoute, Blocked, GroundHorizon };
 // Audited ordinary field input: positive X rotates world +Y, positive Y
 // rotates world +X, using the native movement yaw with pitch/roll set to zero.
 enum class WalkingYawSource { Control, UnitCamera, ViewTarget };
@@ -79,6 +79,7 @@ struct NavigationFrame {
     std::uint64_t path_id{}; // Changes for each native query, including identical-point replans.
     std::optional<GroundCoverage> ground; // Verified prefix of this same full path.
     double ground_stop_margin_metres{1.5};
+    bool ground_replanned{}; // The current observation already requested a fresh ground check.
     std::string ground_unavailable_reason;
     double arrival_metres{.5}; // An owned activation-volume approach may require a smaller stop radius.
     bool activation_reached{}; // Current standing capsule overlaps the verified target volume.

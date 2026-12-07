@@ -1397,3 +1397,8 @@ Available after loading or saving the game.	Disponible après avoir chargé ou s
 Battle descriptions reset for this save.	Audiodescriptions de combat réinitialisées pour cette sauvegarde.
 Could not reset battle descriptions.	Impossible de réinitialiser les audiodescriptions de combat.
 Press Confirm again to reset battle descriptions for this save.	Appuyez de nouveau sur Confirmer pour réinitialiser les audiodescriptions de combat de cette sauvegarde.
+Equipped	Équipé
+Equipped by {0}	Équipé par {0}
+another party member	un autre membre de l’équipe
+{0} increases by {1}	{0} augmente de {1}
+{0} decreases by {1}	{0} diminue de {1}

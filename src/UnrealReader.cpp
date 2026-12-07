@@ -1113,9 +1113,23 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
         }
         auto label=widget_text(s.entry);
         if(equipment_scene) {
-            if(auto equipment=equipment_row_snapshot(equipment_scene,menu,s.entry,s.index,s.count,label)) {
+            // The adapter borrows the reader's presentation rules for row text
+            // and for the status window's generated stat rows.
+            const EquipmentReader equipment_reader{
+                [](UObject* root,UObject* skip){return widget_text(root,false,false,false,skip);},
+                [](UObject* root,const std::function<void(UObject*)>& visit){walk(root,visit);}};
+            if(auto equipment=equipment_row_snapshot(equipment_scene,menu,s.entry,s.index,s.count,label,equipment_reader)) {
                 equipment->ready=equipment->ready&&ready;
-                if(equipment->ready)equipment->details=selected_tooltip(instance,s.entry);
+                if(equipment->ready) {
+                    // Announce the comparison with the selection. The tooltip
+                    // updates separately as the game finishes binding it.
+                    if(const auto compare=equipment_comparison(equipment_scene,s.entry,equipment_reader)) {
+                        append_menu_text(equipment->value,*compare);
+                        equipment->details=selected_tooltip(instance,s.entry);
+                    } else {
+                        equipment->ready=false;
+                    }
+                }
                 return equipment;
             }
         }
@@ -1874,8 +1888,10 @@ std::optional<Vec3> capsule_lane(const CapsuleSweep& sweep,UObject* system,UObje
     if(!actual_end||std::abs(actual_end->z-end->z)>sweep.step_height)return {};
     return feet;
 }
-bool capsule_floor_on_mesh(const CapsuleSweep& sweep,UObject* system,UObject* mesh,Vec3 floor,double scale) {
-    const Vec3 extent{scale*.02,scale*.02,sweep.step_height};
+bool capsule_floor_on_mesh(const CapsuleSweep& sweep,UObject* system,UObject* mesh,Vec3 floor,double scale,
+        double horizontal_tolerance_metres=.02,double extra_vertical_tolerance_metres=0.) {
+    const auto horizontal=scale*horizontal_tolerance_metres;
+    const Vec3 extent{horizontal,horizontal,sweep.step_height+scale*extra_vertical_tolerance_metres};
     const auto projected=project_navigation(sweep.pawn,system,mesh,floor,extent);
     return projected&&projected->on_mesh&&std::abs(projected->position.z-floor.z)<=extent.z&&
         std::hypot(projected->position.x-floor.x,projected->position.y-floor.y)<=extent.x;
@@ -1997,6 +2013,10 @@ bool burning_castle_world(UObject* world) {
 }
 bool kolobos_ruins_world(UObject* world) {
     return path(world)==L"/Game/Map/Dng/03Kol/03Kol_40/Dng_03Kol_40_PL.Dng_03Kol_40_PL";
+}
+bool kolobos_narrow_ramp_floor(Vec3 feet) {
+    const auto height=2.15+std::max(0.,(-feet.y-1330.913)/3.);
+    return std::abs(feet.x-7464.)<=5.&&feet.y>=-1640.&&feet.y<=-1170.&&std::abs(feet.z-height)<=5.;
 }
 bool kol_village_world(UObject* world) {
     return path(world)==L"/Game/Map/Town/02Lan/02Lan_20/Town_02Lan_20_PL.Town_02Lan_20_PL";
@@ -2853,6 +2873,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
     const bool corridor_capsule=world_capsule||castle||(capsule_only&&zoldaad_swept_walkway(world));
     const bool siren=capsule_only&&siren_tower_world(world);
     const bool grandport=grandport_world(world);
+    const bool kolobos=kolobos_ruins_world(world);
     const bool mitra=resonance::path(world)==L"/Game/Map/Town/01Gra/01Gra_20/Town_01Gra_20_PL.Town_01Gra_20_PL";
     const bool gaberada=capsule_only&&
         resonance::path(world)==L"/Game/Map/Town/08Gro/08Gro_01/Town_08Gro_01_PL.Town_08Gro_01_PL";
@@ -2916,6 +2937,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
         auto origin=path.points.front();
         std::optional<CapsuleSweep::Contact> contact;
         const bool local_ramp=feet&&((mitra&&inside_box(mitra_weapon_stair,*feet))||tower_ramp_floor(*feet)||
+            (kolobos&&kolobos_narrow_ramp_floor(*feet))||
             (grandport&&grandport_stair_step(*feet,*feet))||
             (siren&&siren_stair_step(*feet,*feet)));
         if((corridor_capsule||local_ramp)&&sweep&&feet&&
@@ -2951,7 +2973,12 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                        (gronoa&&inside_box(gronoa_lower_stair_turn,last_supported)&&
                            inside_box(gronoa_lower_stair_turn,*support)))return support;
                     ++mesh_projections;
-                    if(!capsule_floor_on_mesh(*sweep,library,mesh,*support,scale)) {
+                    // This ramp's baked edge sits above the live floor, and
+                    // the player can walk a few centimetres beside that edge.
+                    // Require the exact live floor profile and a nearby native polygon.
+                    const bool kolobos_floor=kolobos&&kolobos_narrow_ramp_floor(*support);
+                    if(!capsule_floor_on_mesh(*sweep,library,mesh,*support,scale,
+                            kolobos_floor?.06:.02,kolobos_floor?.15:0.)) {
                         capsule_failure="supported floor outside native mesh at "+coordinates(*support);return {};
                     }
                     return support;
@@ -6547,9 +6574,10 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         if(policy) {
             const auto swept_prefix=surveyed_turn_prefix?surveyed_turn_prefix:(approach?approach->lift_prefix:0);
             const bool harbor_stair=grandport_world(world)&&grandport_stair_step(*start,*start);
+            const bool kolobos_ramp=kolobos_ruins_world(world)&&kolobos_narrow_ramp_floor(*start);
             const auto proof=elder_door?GroundProof::CapsuleSweep:swept_prefix?GroundProof::CapsulePrefix:
                 (swept_default||capital_detour||centered_spiral||tunnel_exit||castle_stairs||burning_castle_world(world)||
-                 siren_tower_passage(target)||tower_lift||harbor_stair)?
+                 siren_tower_passage(target)||tower_lift||harbor_stair||kolobos_ramp)?
                     GroundProof::CapsuleSweep:GroundProof::MeshFirst;
             ground=ordinary_ground_path(p,library,mesh,snapshot,path_id,policy->budget,ground_reason,bypass_rejoin,
                 proof,swept_prefix);
@@ -8148,10 +8176,15 @@ void UnrealReader::movement_tick() {
         update=navigation_.observe(frame);
     }
     if(update.replan!=NavigationReplan::None) {
-        log(update.replan==NavigationReplan::OffRoute?"NAV refreshing route after deviation":
-            "NAV refreshing route after blocked progress");
+        constexpr std::array refresh_reasons{
+            "NAV refreshing route",
+            "NAV refreshing route after deviation",
+            "NAV refreshing route after blocked progress",
+            "NAV renewing the verified ground ahead"};
+        log(refresh_reasons[static_cast<std::size_t>(update.replan)]);
         frame=navigation_frame(guard.pawn,true,guard.eligible,guard.foreground,guard.physical_input,automatic);
         frame.beginning_movement=beginning_movement;
+        frame.ground_replanned=true;
         update=navigation_.observe(frame);
     }
     if(update.stopped_auto&&previous_leg) {

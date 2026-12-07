@@ -191,6 +191,14 @@ void factory_story_follows_the_native_conveyor_landings() {
     require(ramp&&ramp->id==13,"the raised platform keeps the same conveyor target while climbing");
     require(!factory_conveyor_leg({1856,16250,1300},false),"walkways on another floor do not share conveyor targets");
 }
+void factory_rotation_guidance_uses_the_current_deck_angle() {
+    using chapter_four::factory_rotation_turns;
+    require(factory_rotation_turns(90.,180.)==1&&factory_rotation_turns(-180.,-90.)==1,
+        "the starting decks each need one quarter turn");
+    require(factory_rotation_turns(-90.,180.)==3&&factory_rotation_turns(-180.,180.)==0,
+        "an extra turn changes the instruction and a wrapped aligned yaw is already connected");
+    require(!factory_rotation_turns(135.,180.),"a moving deck cannot be reported as settled");
+}
 void forge_story_changes_after_the_lift_ride() {
     using namespace chapter_two;
     const auto lift=forge_entrance_lift({580.,0.,95.15});
@@ -1106,7 +1114,7 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 int main() {
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,49> tests{{
+    const std::array<std::pair<const char*,void(*)()>,50> tests{{
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
         {"kolobos_story_follows_the_current_room_and_bridge_state",kolobos_story_follows_the_current_room_and_bridge_state},
@@ -1120,6 +1128,7 @@ int main() {
         {"train_escape_selects_the_current_forward_door",train_escape_selects_the_current_forward_door},
         {"dungeon_story_routes_to_the_current_side_of_the_key_gate",dungeon_story_routes_to_the_current_side_of_the_key_gate},
         {"factory_story_follows_the_native_conveyor_landings",factory_story_follows_the_native_conveyor_landings},
+        {"factory_rotation_guidance_uses_the_current_deck_angle",factory_rotation_guidance_uses_the_current_deck_angle},
         {"captain_story_stays_forward_along_the_hall",captain_story_stays_forward_along_the_hall},
         {"forge_story_changes_after_the_lift_ride",forge_story_changes_after_the_lift_ride},
         {"wind_shrine_landing_steps",wind_shrine_landing_steps},

@@ -1052,27 +1052,37 @@ bool story_blocker_open(UObject* world,std::span<UObject* const> registry,int id
     return is(box,L"/Script/Engine.BoxComponent")&&object_getter(box,L"GetOwner")==blocker&&
         getter<unsigned char>(box,L"GetCollisionEnabled")==0;
 }
-bool factory_maze_connected(UObject* world,std::span<UObject* const> registry) {
+struct FactoryMazeAlignment {
+    unsigned centre;
+    unsigned right;
+};
+std::optional<FactoryMazeAlignment> factory_maze_alignment(UObject* world,std::span<UObject* const> registry) {
     struct Turn {int id;const wchar_t* suffix;double yaw;};
     constexpr std::array turns{Turn{39,L"SequentialRotationBridge_002_C_6",180.},
         Turn{44,L"SequentialRotationBridge_001_C_3",90.},
         Turn{41,L"SequentialRotationBridge_001_C_1",0.},
         Turn{40,L"SequentialRotationBridge_001_C_0",-90.}};
-    for(const auto& turn:turns) {
+    std::array<unsigned,turns.size()> remaining{};
+    for(std::size_t i=0;i<turns.size();++i) {
+        const auto& turn=turns[i];
         auto* actor=registered_gimmick(registry,world,turn.id,L"/Script/mucha.CPP_MapGimmick");
-        if(!actor||!path(actor).ends_with(turn.suffix))return false;
+        if(!actor||!path(actor).ends_with(turn.suffix))return {};
         auto* property=actor->GetPropertyByNameInChain(L"m_pDrawBridgeFulcrum");
         auto* field_class=property?property->field_class():nullptr;
-        if(!field_class||field_class->GetName()!=L"ObjectProperty"||property->GetSize()!=sizeof(UObject*))return false;
+        if(!field_class||field_class->GetName()!=L"ObjectProperty"||property->GetSize()!=sizeof(UObject*))return {};
         const auto offset=property->GetOffset_Internal();
-        if(offset<0||offset+static_cast<int>(sizeof(UObject*))>actor->GetClassPrivate()->GetPropertiesSize())return false;
+        if(offset<0||offset+static_cast<int>(sizeof(UObject*))>actor->GetClassPrivate()->GetPropertiesSize())return {};
         auto* pivot=object_value(actor,L"m_pDrawBridgeFulcrum",offset);
-        if(!is(pivot,L"/Script/Engine.SceneComponent")||object_getter(pivot,L"GetOwner")!=actor)return false;
+        if(!is(pivot,L"/Script/Engine.SceneComponent")||object_getter(pivot,L"GetOwner")!=actor)return {};
         const auto angle=getter<Vec3>(pivot,L"K2_GetComponentRotation");
-        if(!angle||!(std::abs(angle->x)<1.&&std::abs(angle->z)<1.&&
-           std::abs(std::remainder(angle->y-turn.yaw,360.))<1.))return false;
+        if(!angle||!(std::abs(angle->x)<1.&&std::abs(angle->z)<1.))return {};
+        const auto count=chapter_four::factory_rotation_turns(angle->y,turn.yaw);
+        if(!count)return {};
+        remaining[i]=*count;
     }
-    return true;
+    // Each pedestal rotates two live decks. Sample only a settled pair.
+    if(remaining[0]!=remaining[1]||remaining[2]!=remaining[3])return {};
+    return FactoryMazeAlignment{remaining[0],remaining[2]};
 }
 bool story_board_raft(StorySnapshot& story,UObject* pawn,UObject* world,
         std::span<UObject* const> registry,int id,const char* instruction) {
@@ -1846,11 +1856,20 @@ bool capture_chapter_four_legs(StorySnapshot& story,UObject* pawn,UObject* world
                 if(upper_lowered)
                     return ladder(30,true,"factory-upper-return","Ladder down to the bridge hall",
                         "Return through the walkways and descend to the bridge hall.");
-                if(position->x>=3920.||factory_maze_connected(world,registry))
+                const auto alignment=factory_maze_alignment(world,registry);
+                if(position->x>=3920.||(alignment&&!alignment->centre&&!alignment->right))
                     return interact(pedestal(54),"factory-upper-bridge","Upper bridge pedestal",
                         "The walkways connect to the large pedestal. Use it to lower the bridge section below.");
-                story_step(story,"factory-rotating-walkways",
-                    "The left, centre and right pedestals turn the walkways.");
+                auto instruction=tr("Connect the centre and right walkways to reach the upper bridge pedestal.");
+                if(alignment) {
+                    if(alignment->centre)
+                        instruction+=" "+(alignment->centre==1?tr("Turn the centre pedestal once."):
+                            trf("Turn the centre pedestal {0} more times.",{std::to_string(alignment->centre)}));
+                    if(alignment->right)
+                        instruction+=" "+(alignment->right==1?tr("Turn the right pedestal once."):
+                            trf("Turn the right pedestal {0} more times.",{std::to_string(alignment->right)}));
+                }
+                story_step_text(story,"factory-rotating-walkways",std::move(instruction));
                 constexpr std::array controls{std::pair{36,"Left rotation pedestal"},
                     std::pair{35,"Centre rotation pedestal"},std::pair{37,"Right rotation pedestal"}};
                 for(const auto& [id,label]:controls) {

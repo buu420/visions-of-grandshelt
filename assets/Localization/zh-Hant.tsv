@@ -1397,3 +1397,8 @@ Available after loading or saving the game.	讀取或儲存遊戲後可用。
 Battle descriptions reset for this save.	已重設此存檔的戰鬥語音描述。
 Could not reset battle descriptions.	無法重設戰鬥語音描述。
 Press Confirm again to reset battle descriptions for this save.	再次按下確認以重設此存檔的戰鬥語音描述。
+Equipped	已裝備
+Equipped by {0}	{0}已裝備
+another party member	其他隊員
+{0} increases by {1}	{0}增加{1}
+{0} decreases by {1}	{0}減少{1}
