@@ -25,7 +25,7 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
-In 0.2.89, Titan’s revealed marker stays available as **Sealing Stone** in Map Markers through the desert detour. Auto-walk can recalculate around the rocky turns and reach the Gaia Hammer interaction. [0.2.89 beta notes](docs/release-notes-0.2.89.md)
+In 0.2.90, Story guides you through the Weapons Factory rotation puzzle. Equipment reads the equipped marker and the previewed stat changes, and auto-walk can cross the reported narrow ramp in Kolobos Ruins. [0.2.90 beta notes](docs/release-notes-0.2.90.md)
 
 In 0.2.87, Story guides you back to the king’s doors from the burning castle’s treasure rooms. This beta also adds the Rebel Hideout tunnel ladder to Exits, repairs several routes near Mitra and Grandshelt, and adds two interactions in Rain’s house to Objects. [0.2.87 beta notes](docs/release-notes-0.2.87.md)
 
