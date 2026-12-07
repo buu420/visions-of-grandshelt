@@ -11,6 +11,7 @@
 #include "resonance/ControllerInput.hpp"
 #include "resonance/LanguageInput.hpp"
 #include "resonance/Localization.hpp"
+#include "ResonanceVersion.h"
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -525,7 +526,7 @@ void start_reloaded() {
 
         const auto folder = std::filesystem::path(dll_path).parent_path();
         set_log_path(folder / L"ResonanceAccess.log");
-        log("START Visions of Grandshelt 0.2.89-dev; Reloaded native mod");
+        log("START Visions of Grandshelt " RESONANCE_PRODUCT_VERSION "; Reloaded native mod");
         if (sha256(exe_path) != "b8c588e46ebadbe37feca7bdf2da0ae63a8538099d14a53ec0c2241b086e5ffa") {
             log("ERROR unsupported game executable; native reader disabled");
             return;
