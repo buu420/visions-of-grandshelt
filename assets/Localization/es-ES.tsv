@@ -559,7 +559,6 @@ Landing below the water pedestal	Embarcadero bajo el pedestal del nivel del agua
 Landing by the central hall passage	Embarcadero junto al pasadizo a la sala central
 Landing by the large crystal pedestal	Embarcadero junto al gran pedestal de cristal
 Landing by the tower ladder	Embarcadero junto a la escalera de la torre
-Landing on the far bank	Embarcadero en la orilla opuesta
 Large crystal pedestal	Pedestal de cristal grande
 Lasswell	Lasswell
 Leave Amore by the north bridge toward Warden's Cape.	Sal de Amur por el puente norte hacia el Cabo del Guardián.
@@ -683,7 +682,6 @@ No active exit leads to the next Battlefield section.	Ninguna salida activa llev
 No buffs	Sin bonificaciones
 No captured selection or dialogue	No hay una selección ni un diálogo para repetir
 No clear route across the rotating walkways. Try the rotation pedestals.	No hay una ruta despejada por las pasarelas giratorias. Prueba con los pedestales de rotación.
-No current Story crossing could be verified.	No se ha podido comprobar ninguna travesía actual de la historia.
 No current main-story objective is displayed.	No se muestra ningún objetivo de la historia principal.
 No current story objective is displayed.	No se muestra ningún objetivo actual de la historia.
 No debuffs	Sin penalizaciones
@@ -716,7 +714,6 @@ Olderion innkeeper	Responsable de la posada de Olderion
 Olderion soldier	Soldado de Olderion
 On	Activado
 Only available option	Única opción disponible
-Only ordinary walking is supported in this scene.	En esta escena solo se admite la marcha normal.
 Open the door to Jake's office.	Abre la puerta del despacho de Jake.
 Open the door to the elder's home.	Abre la puerta de la casa de la anciana.
 Open the door when the game's interaction appears.	Abre la puerta cuando aparezca la interacción del juego.
@@ -796,7 +793,6 @@ Passage to the first pool	Pasaje al primer estanque
 Passage to the guarded cells	Pasaje a las celdas vigiladas
 Passage to the lower trial	Pasaje a la prueba inferior
 Passage to the main hall	Pasaje al salón principal
-Passage to the pedestal room	Paso a la sala del pedestal
 Passage to the second pool	Pasaje al segundo estanque
 Passage to the summit rest stop	Pasaje al descanso de la cima
 Passage to the third pool	Paso al tercer estanque
@@ -1352,7 +1348,6 @@ Critically weakened	Gravemente debilitado
 {0}, target point {1} higher	{0}, el objetivo está {1} más arriba
 {0}, target point {1} lower	{0}, el objetivo está {1} más abajo
 {0}.	{0}.
-{0}. Checking reachable targets.	{0}. Buscando objetivos alcanzables.
 {0}. {1}	{0}. {1}
 {0}. {1} passage. {2}	{0}. {1} paso. {2}
 {0}. {1} passages. {2}	{0}. {1} pasos. {2}

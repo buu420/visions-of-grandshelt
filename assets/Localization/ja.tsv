@@ -559,7 +559,6 @@ Landing below the water pedestal	水位を変える台座の下にある船着�
 Landing by the central hall passage	中央広間への通路脇の船着き場
 Landing by the large crystal pedestal	大きなクリスタルの台座脇の船着き場
 Landing by the tower ladder	塔のはしご脇の船着き場
-Landing on the far bank	対岸の船着き場
 Large crystal pedestal	大きなクリスタルの台座
 Lasswell	ラスウェル
 Leave Amore by the north bridge toward Warden's Cape.	北の橋からアムールの町を出て、守り人の岬へ向かってください。
@@ -683,7 +682,6 @@ No active exit leads to the next Battlefield section.	戦場の次の区画へ�
 No buffs	強化効果なし
 No captured selection or dialogue	繰り返せる選択項目や会話はありません
 No clear route across the rotating walkways. Try the rotation pedestals.	回転する通路を渡る経路を確認できません。回転の台座を試してください。
-No current Story crossing could be verified.	現在のストーリーの水上移動を確認できませんでした。
 No current main-story objective is displayed.	現在表示されているメインストーリーの目標はありません。
 No current story objective is displayed.	現在のストーリー目標は表示されていません。
 No debuffs	弱体効果なし
@@ -716,7 +714,6 @@ Olderion innkeeper	オルデリオンの宿屋の店主
 Olderion soldier	オルデリオン兵
 On	オン
 Only available option	選択肢はこの項目のみ
-Only ordinary walking is supported in this scene.	この場面では通常の歩行のみに対応しています。
 Open the door to Jake's office.	ジェイクの執務室の扉を開けてください。
 Open the door to the elder's home.	おばばの家の扉を開けてください。
 Open the door when the game's interaction appears.	ゲームの操作表示が出たら扉を開けてください。
@@ -796,7 +793,6 @@ Passage to the first pool	最初の水場への通路
 Passage to the guarded cells	見張りのいる牢への通路
 Passage to the lower trial	下の試練への通路
 Passage to the main hall	大広間への通路
-Passage to the pedestal room	台座のある部屋への通路
 Passage to the second pool	2番目の水場への通路
 Passage to the summit rest stop	頂上の休憩所への通路
 Passage to the third pool	三つ目の水場への通路
@@ -1352,7 +1348,6 @@ Critically weakened	瀕死
 {0}, target point {1} higher	{0}、目的地は{1}上です
 {0}, target point {1} lower	{0}、目的地は{1}下です
 {0}.	{0}。
-{0}. Checking reachable targets.	{0}。到達できる対象を確認しています。
 {0}. {1}	{0}。{1}
 {0}. {1} passage. {2}	{0}。通過する出口は{1}か所。{2}
 {0}. {1} passages. {2}	{0}。通過する出口は{1}か所。{2}

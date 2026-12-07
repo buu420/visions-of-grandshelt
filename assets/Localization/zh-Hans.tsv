@@ -559,7 +559,6 @@ Landing below the water pedestal	水位台座下的靠岸点
 Landing by the central hall passage	中央大厅通道旁的靠岸点
 Landing by the large crystal pedestal	大水晶台座旁的靠岸点
 Landing by the tower ladder	高塔梯子旁的靠岸点
-Landing on the far bank	对岸的靠岸点
 Large crystal pedestal	大水晶台座
 Lasswell	拉斯韦尔
 Leave Amore by the north bridge toward Warden's Cape.	从北桥离开阿穆尔镇，前往守护者海角。
@@ -683,7 +682,6 @@ No active exit leads to the next Battlefield section.	没有可用出口通往�
 No buffs	无增益
 No captured selection or dialogue	没有可复读的选项或对话
 No clear route across the rotating walkways. Try the rotation pedestals.	没有穿过旋转走道的畅通路线。请尝试旋转台座。
-No current Story crossing could be verified.	无法确认当前的剧情渡水。
 No current main-story objective is displayed.	当前没有显示主线剧情目标。
 No current story objective is displayed.	没有显示当前剧情目标。
 No debuffs	无减益
@@ -716,7 +714,6 @@ Olderion innkeeper	奥尔德里昂的旅店店主
 Olderion soldier	奥尔德里昂士兵
 On	开启
 Only available option	唯一可用选项
-Only ordinary walking is supported in this scene.	此场景仅支持普通行走。
 Open the door to Jake's office.	打开杰科办公室的门。
 Open the door to the elder's home.	打开婆婆家的门。
 Open the door when the game's interaction appears.	当游戏的互动提示出现时打开门。
@@ -796,7 +793,6 @@ Passage to the first pool	通往第一个水池的通道
 Passage to the guarded cells	通往有守卫的牢房的通道
 Passage to the lower trial	通往下层试炼的通道
 Passage to the main hall	通往大厅的通道
-Passage to the pedestal room	通往台座房间的通道
 Passage to the second pool	通往第二个水池的通道
 Passage to the summit rest stop	通往顶层休息点的通道
 Passage to the third pool	通往第三处水池的通道
@@ -1352,7 +1348,6 @@ Critically weakened	濒危
 {0}, target point {1} higher	{0}，目标高出{1}
 {0}, target point {1} lower	{0}，目标低{1}
 {0}.	{0}。
-{0}. Checking reachable targets.	{0}。正在检查可到达的目标。
 {0}. {1}	{0}。{1}
 {0}. {1} passage. {2}	{0}。经过{1}个通道。{2}
 {0}. {1} passages. {2}	{0}。经过{1}个通道。{2}

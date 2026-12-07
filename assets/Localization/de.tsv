@@ -559,7 +559,6 @@ Landing below the water pedestal	Anlegestelle unter dem Wasserstandssockel
 Landing by the central hall passage	Anlegestelle am Durchgang zur Haupthalle
 Landing by the large crystal pedestal	Anlegestelle am großen Kristallsockel
 Landing by the tower ladder	Anlegestelle an der Turmleiter
-Landing on the far bank	Anlegestelle am anderen Ufer
 Large crystal pedestal	Großes Kristallpodest
 Lasswell	Lasswell
 Leave Amore by the north bridge toward Warden's Cape.	Verlasse Amore über die Nordbrücke in Richtung Kap der Wächter.
@@ -683,7 +682,6 @@ No active exit leads to the next Battlefield section.	Kein aktiver Ausgang führ
 No buffs	Keine Verstärkungen
 No captured selection or dialogue	Keine Auswahl und kein Dialog zum Wiederholen
 No clear route across the rotating walkways. Try the rotation pedestals.	Kein freier Weg über die drehbaren Stege. Versuche es mit den Drehsockeln.
-No current Story crossing could be verified.	Es konnte keine aktuelle Storyüberfahrt überprüft werden.
 No current main-story objective is displayed.	Derzeit wird keine Aufgabe der Hauptgeschichte angezeigt.
 No current story objective is displayed.	Derzeit wird kein Storyziel angezeigt.
 No debuffs	Keine Schwächungen
@@ -716,7 +714,6 @@ Olderion innkeeper	Schankwirt von Olderion
 Olderion soldier	Olderion-Soldat
 On	An
 Only available option	Einzige verfügbare Einstellung
-Only ordinary walking is supported in this scene.	In dieser Szene wird nur gewöhnliches Gehen unterstützt.
 Open the door to Jake's office.	Öffne die Tür zu Jakes Büro.
 Open the door to the elder's home.	Öffne die Tür zum Haus der Dorfältesten.
 Open the door when the game's interaction appears.	Öffne die Tür, wenn die Interaktion des Spiels erscheint.
@@ -796,7 +793,6 @@ Passage to the first pool	Durchgang zum ersten Becken
 Passage to the guarded cells	Durchgang zu den bewachten Zellen
 Passage to the lower trial	Durchgang zur unteren Prüfung
 Passage to the main hall	Durchgang zur großen Halle
-Passage to the pedestal room	Durchgang zum Raum mit dem Sockel
 Passage to the second pool	Durchgang zum zweiten Becken
 Passage to the summit rest stop	Durchgang zum Rastplatz vor dem Gipfel
 Passage to the third pool	Durchgang zum dritten Becken
@@ -1352,7 +1348,6 @@ Critically weakened	Stark geschwächt
 {0}, target point {1} higher	{0}, Zielpunkt liegt {1} höher
 {0}, target point {1} lower	{0}, Zielpunkt liegt {1} tiefer
 {0}.	{0}.
-{0}. Checking reachable targets.	{0}. Erreichbare Ziele werden geprüft.
 {0}. {1}	{0}. {1}
 {0}. {1} passage. {2}	{0}. {1} Durchgang. {2}
 {0}. {1} passages. {2}	{0}. {1} Durchgänge. {2}

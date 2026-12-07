@@ -20,6 +20,8 @@ if(MSVC)
   target_compile_options(localization_tests PRIVATE /utf-8)
 endif()
 add_test(NAME language_catalog_switching COMMAND localization_tests)
+add_executable(localization_coverage_tests tests/localization_coverage_tests.cpp)
+add_test(NAME language_catalog_coverage COMMAND localization_coverage_tests "${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_executable(world_place_names_tests tests/world_place_names_tests.cpp)
 target_link_libraries(world_place_names_tests PRIVATE resonance_core)

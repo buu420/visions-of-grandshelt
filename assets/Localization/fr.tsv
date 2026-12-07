@@ -559,7 +559,6 @@ Landing below the water pedestal	Débarcadère sous le piédestal du niveau de l
 Landing by the central hall passage	Débarcadère près du passage vers la salle centrale
 Landing by the large crystal pedestal	Débarcadère près du grand piédestal de cristal
 Landing by the tower ladder	Débarcadère près de l’échelle de la tour
-Landing on the far bank	Débarcadère sur la rive opposée
 Large crystal pedestal	Grand piédestal de cristal
 Lasswell	Lasswell
 Leave Amore by the north bridge toward Warden's Cape.	Quittez Amore par le pont nord, vers le Cap du Gardien.
@@ -683,7 +682,6 @@ No active exit leads to the next Battlefield section.	Aucune sortie active ne m�
 No buffs	Aucun bonus
 No captured selection or dialogue	Aucune sélection ni aucun dialogue à relire
 No clear route across the rotating walkways. Try the rotation pedestals.	Aucun itinéraire dégagé à travers les passerelles rotatives. Essayez les socles de rotation.
-No current Story crossing could be verified.	Aucune traversée actuelle du scénario n’a pu être vérifiée.
 No current main-story objective is displayed.	Aucun objectif principal n’est affiché actuellement.
 No current story objective is displayed.	Aucun objectif du scénario n’est affiché.
 No debuffs	Aucun malus
@@ -716,7 +714,6 @@ Olderion innkeeper	Aubergiste d’Olderion
 Olderion soldier	Soldat d’Olderion
 On	Activé
 Only available option	Seul choix possible
-Only ordinary walking is supported in this scene.	Seule la marche ordinaire est prise en charge dans cette scène.
 Open the door to Jake's office.	Ouvrez la porte du bureau de Jake.
 Open the door to the elder's home.	Ouvrez la porte de la maison de l’Ancienne.
 Open the door when the game's interaction appears.	Ouvrez la porte quand l’interaction du jeu apparaît.
@@ -796,7 +793,6 @@ Passage to the first pool	Passage vers le premier bassin
 Passage to the guarded cells	Passage vers les cellules gardées
 Passage to the lower trial	Passage vers l’épreuve inférieure
 Passage to the main hall	Passage vers la grande salle
-Passage to the pedestal room	Passage vers la salle du piédestal
 Passage to the second pool	Passage vers le deuxième bassin
 Passage to the summit rest stop	Passage vers la halte du sommet
 Passage to the third pool	Passage vers le troisième bassin
@@ -1352,7 +1348,6 @@ Critically weakened	Gravement affaibli
 {0}, target point {1} higher	{0}, cible située {1} plus haut
 {0}, target point {1} lower	{0}, cible située {1} plus bas
 {0}.	{0}.
-{0}. Checking reachable targets.	{0}. Recherche des cibles accessibles.
 {0}. {1}	{0}. {1}
 {0}. {1} passage. {2}	{0}. {1} passage. {2}
 {0}. {1} passages. {2}	{0}. {1} passages. {2}
