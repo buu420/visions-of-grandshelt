@@ -16,6 +16,7 @@
 #include "resonance/ControllerInput.hpp"
 #include "resonance/ControllerBindings.hpp"
 #include "resonance/EquipmentInput.hpp"
+#include "resonance/EquipmentSpeech.hpp"
 #include "resonance/Localization.hpp"
 #include "resonance/DialogueSource.hpp"
 #include "resonance/WorldPlaceNames.hpp"
@@ -365,17 +366,64 @@ bool battle_result_layout(UObject* top) {
 bool timer_layout(UObject* widget) {
     return is(widget,L"/Game/UI/System/Timer/Widget/WBP_TimerLayout.WBP_TimerLayout_C");
 }
+constexpr auto shop_item_row=L"/Game/UI/Shop/Entry/WBP_SHOP_ItemData.WBP_SHOP_ItemData_C";
+constexpr auto shop_option_item_row=L"/Game/UI/Shop/Entry/WBP_OP_ItemData.WBP_OP_ItemData_C";
+constexpr auto shop_trade_content=L"/Game/UI/Shop/widget/Dialog/custom/WBP_DialogCustomContet_ShopBuy.WBP_DialogCustomContet_ShopBuy_C";
+constexpr auto money_class=L"/Game/UI/Common/Player/Money/Widget/WBP_Money.WBP_Money_C";
+UObject* blueprint_object(UObject* widget,const wchar_t* owner,const wchar_t* name);
+
+UObject* shop_quantity_widget(UObject* trade) {
+    auto* counter=blueprint_object(trade,shop_trade_content,L"WBP_Counter");
+    if(!is(counter,L"/Script/mucha.CPP_WBP_Counter"))return nullptr;
+    UObject* result=nullptr;
+    walk(counter,[&](auto* widget) {
+        if(is(widget,L"/Script/UMG.TextBlock")&&widget->GetNamePrivate().ToString()==L"CountText")
+            result=widget;
+    });
+    return result;
+}
+
 std::vector<std::string> widget_lines(UObject* root,bool omit_menus,bool omit_dialogue,bool omit_timer,UObject* skip=nullptr) {
     const bool results=battle_result_layout(root);
     std::vector<std::string> pieces,wallet;
     std::set<UObject*> visited,combined;
+    std::map<UObject*,std::string_view> shop_amounts;
+    std::set<UObject*> stat_titles;
+    const auto label_amount=[&](UObject* widget,std::string_view format) {
+        if(widget)shop_amounts.emplace(widget,format);
+    };
+    const auto label_gil=[&](UObject* money) {
+        // WBP_Money draws the game's fixed Gil icon next to Text_Value.
+        if(is(money,money_class))label_amount(object(money,L"Text_Value"),"{0} gil");
+    };
     std::function<void(UObject*,int,UObject*)> collect=[&](UObject* child,int depth,UObject* wallet_value) {
         if(child==skip||depth>(results?64:32)||!visible(child)||(omit_timer&&timer_layout(child))||
            (omit_menus&&is(child,L"/Script/EnhancedUI.CPP_WBP_MenuBase"))||
            (omit_dialogue&&(is(child,L"/Script/mucha.CPP_WBP_Talk")||is(child,L"/Script/mucha.CPP_WBP_TextWindow")))) return;
         if(results&&(visited.size()>=4096||!visited.insert(child).second))return;
-        if(results&&is(child,L"/Game/UI/Common/Player/Money/Widget/WBP_Money.WBP_Money_C"))
+        const auto type=path(child->GetClassPrivate());
+        if(results&&type==money_class)
             wallet_value=object(child,L"Text_Value");
+        if(type==shop_item_row) {
+            label_gil(object(child,L"WBP_Money"));
+            label_amount(object(child,L"InventryNum_1"),"Owned {0}");
+        } else if(type==shop_option_item_row) {
+            label_amount(object(child,L"PriceText"),"Price {0}");
+            label_amount(object(child,L"InventryNum"),"Owned {0}");
+        } else if(type==shop_trade_content) {
+            label_gil(blueprint_object(child,shop_trade_content,L"WBP_Money_Price"));
+            label_gil(blueprint_object(child,shop_trade_content,L"WBP_Money_TotalValue"));
+            if(auto* quantity=shop_quantity_widget(child)) {
+                // The focused confirmation choice supplies its quantity during
+                // the opening announcement. Screen review still reads it here.
+                if(omit_menus)combined.insert(quantity);
+                else label_amount(quantity,"Quantity {0}");
+            }
+        }
+        if(type==L"/Game/UI/Common/Info/Unit/SystemStatus/Detail/WBP_UnitParam_DetailEntry.WBP_UnitParam_DetailEntry_C") {
+            if(auto* title=object(object(child,L"WBP_DetailStateEntry"),L"CommonTextBlock_Title"))
+                stat_titles.insert(title);
+        }
         if(results&&is(child,L"/Game/UI/Battle/Result/Widget/Parts/WBP_Btl_Result_Text.WBP_Btl_Result_Text_C")) {
             UObject* label_widget=nullptr;
             UObject* number_widget=nullptr;
@@ -395,9 +443,17 @@ std::vector<std::string> widget_lines(UObject* root,bool omit_menus,bool omit_di
         }
         const bool gradual=is(child,L"/Script/mucha.CPP_GradualTextBlock");
         auto value=presented_text({clean(text(child,L"Text")),true,gradual,!gradual||get_bool(child,L"IsTextFinished")});
-        if(value&&!combined.contains(child)&&(results||std::find(pieces.begin(),pieces.end(),*value)==pieces.end())) {
-            if(child==wallet_value)wallet.push_back(trf("Gil on hand {0}",{*value}));
-            else pieces.push_back(std::move(*value));
+        if(value&&!combined.contains(child)) {
+            const auto amount=shop_amounts.find(child);
+            if(amount!=shop_amounts.end()) {
+                if(const auto shown=displayed_number(*value);shown&&*shown>=0)
+                    pieces.push_back(trf(amount->second,{*value}));
+            } else {
+                if(stat_titles.contains(child))*value=equipment_stat_label(*value);
+                if(child==wallet_value)wallet.push_back(trf("Gil on hand {0}",{*value}));
+                else if(results||std::find(pieces.begin(),pieces.end(),*value)==pieces.end())
+                    pieces.push_back(std::move(*value));
+            }
         }
         for(auto* next:children(child)) collect(next,depth+1,wallet_value);
     };
@@ -828,7 +884,6 @@ std::string presented_text(UObject* widget,UObject* root) {
 std::string menu_gil(UObject* top) {
     constexpr auto header_class=L"/Game/UI/Common/Header/Menu/Widget/WBP_MenuHeader.WBP_MenuHeader_C";
     constexpr auto current_money_class=L"/Game/UI/Common/Player/Money/Widget/WBP_CurrentMoney.WBP_CurrentMoney_C";
-    constexpr auto money_class=L"/Game/UI/Common/Player/Money/Widget/WBP_Money.WBP_Money_C";
     auto* header=blueprint_object(top,main_menu_class,L"WBP_MenuHeader");
     auto* wallet=blueprint_object(header,header_class,L"WBP_CurrentMoney");
     auto* money=blueprint_object(wallet,current_money_class,L"WBP_Money_29");
@@ -966,7 +1021,8 @@ std::string equipment_parameter_name(UObject* brush) {
     lookup.put(8,Array<wchar_t>{key.data(),length,length});
     lookup.invoke(library);
     const auto label=clean(lookup.get_text(24));
-    return label.starts_with("MISSING STRING TABLE ENTRY")||label.starts_with("<MISSING")?std::string{}:label;
+    return label.starts_with("MISSING STRING TABLE ENTRY")||label.starts_with("<MISSING")
+        ?std::string{}:equipment_stat_label(label);
 }
 std::optional<std::string> selected_tooltip(UObject* instance,UObject* entry) {
     if(!instance)return {};
@@ -1065,8 +1121,10 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
     std::set<UObject*> active;bool dialogue_window=false;
     UObject* equipment_scene=nullptr;
     UObject* journal=nullptr;
+    UObject* trade_quantity=nullptr;
     std::vector<UObject*> recipients;
     const bool main_menu=is(top,main_menu_class);
+    const bool dialog=is(top,L"/Script/mucha.CPP_WBP_DialogLayout");
     const bool heals=scene==L"UI.MainMenu.Scene.Heal"||scene==L"UI.MainMenu.Scene.Item"||
         is(top,L"/Game/UI/MainMenu/Action/Widget/WBP_ActionLayoutBase.WBP_ActionLayoutBase_C")||
         is(top,L"/Game/UI/MainMenu/Party/Heal/Widget/WBP_HealLayout.WBP_HealLayout_C");
@@ -1079,6 +1137,7 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
             if(is(w,journal_class))journal=w;
         }
         if((heals||main_menu)&&is(w,party_selector_class))recipients.push_back(w);
+        if(dialog&&!trade_quantity&&is(w,shop_trade_content))trade_quantity=shop_quantity_widget(w);
     });
     auto* journal_model=blueprint_object(journal,journal_class,L"VM_Journal");
     const auto tab=journal_tab(journal,journal_model);
@@ -1142,6 +1201,13 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
         }
         if(label.empty()) continue;
         auto snapshot=mark_journal({utf8(path(menu)),label,"",s.index,s.count,true,ready,get_bool(s.entry,L"GetIsEnabled",true)});
+        if(trade_quantity&&active.contains(trade_quantity)) {
+            const auto shown=clean(text(trade_quantity,L"Text"));
+            const auto count=displayed_number(shown);
+            snapshot.ready=ready&&count&&*count>0;
+            if(snapshot.ready)snapshot.value=trf("Quantity {0}",{shown});
+            snapshot.speak_value_only_on_change=true;
+        }
         if(ready&&journal) {
             if(!tab.empty()&&is(s.entry,journal_row))snapshot.label=tab+". "+snapshot.label;
             journal_presentation(journal,journal_model,s.entry,journal_input,snapshot);

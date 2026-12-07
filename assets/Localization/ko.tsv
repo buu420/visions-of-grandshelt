@@ -88,6 +88,7 @@ At {0}. Use the game's interaction control to board.	{0} 도착. 게임의 상�
 At {0}. Use the game's interaction control to continue.	{0} 도착. 게임의 상호작용 조작으로 계속 진행하세요.
 At {0}. Use the game's interaction control to disembark.	{0} 도착. 게임의 상호작용 조작으로 내리세요.
 At {0}. {1}	{0} 도착. {1}
+Attack	공격력
 Audio setting applied for this session. Could not save audio settings.	오디오 설정을 이번 세션에 적용했습니다. 오디오 설정을 저장할 수 없었습니다.
 Automatic Story walking off.	스토리 자동 걷기를 껐습니다.
 Automatic Story walking stopped. Start it again to continue.	스토리 자동 걷기가 중단되었습니다. 계속하려면 다시 시작하세요.
@@ -282,6 +283,7 @@ Debuffs	약화 효과
 Debuffs unavailable	약화 효과를 확인할 수 없음
 Decoy	분신
 Defaith	디페이
+Defense	방어력
 Delete	Delete
 Delivery attendant	배송 담당자
 Demon Form	마인 형태
@@ -617,7 +619,10 @@ Lower shrine story marker	신전 하층의 스토리 표식
 Lower the ladder beside the pedestal to return to the hall.	받침대 옆의 사다리를 내려 홀로 돌아가세요.
 MP unavailable	MP를 확인할 수 없음
 MP {0}	MP {0}
+Magic	마력
+Magic Attack	마법 공격력
 Magic Barrier	마법 장벽
+Magic Defense	마법 방어력
 Mailbox by the inn	숙소 옆 우편함
 Man	남성
 Man in blue	파란 옷의 남자
@@ -728,6 +733,7 @@ Ordinary walking directions are unavailable during vertical travel.	수직 이�
 Overclock	오버 클록
 Overclock Zero	오버 클록 영식
 Overheat	과열
+Owned {0}	보유 수량 {0}
 Page Down	Page Down
 Page Up	Page Up
 Painted floor number: {0}.	바닥에 그려진 번호: {0}.
@@ -812,6 +818,8 @@ Pedestal on the high walkway	높은 통로 위의 받침대
 Pedestal on the west ramp	서쪽 경사로의 받침대
 People	사람
 Petrify	석화
+Physical Attack	물리 공격력
+Physical Defense	물리 방어력
 Physical controls could not be read.	물리 조작 입력을 읽을 수 없었습니다.
 Pick up the Level 1 Lab Key Card.	연구소 카드 키 레벨 1을 집으세요.
 Pick up the Level 2 Lab Key Card.	연구소 카드 키 레벨 2를 집으세요.
@@ -831,10 +839,12 @@ Portal to the next tower section	탑의 다음 구역으로 가는 포털
 Prepare at the save point before confirming the white portal. It leads into the final sequence.	흰색 포털을 결정하기 전에 저장 포인트에서 준비하세요. 그 너머는 마지막 장면입니다.
 Press Confirm to use the highlighted Resonance	결정 버튼을 눌러 선택한 레저넌스 사용
 Pressed switch	눌린 스위치
+Price {0}	가격 {0}
 Protect	프로테스
 Push side of the loose crate	움직이는 나무 상자를 미는 쪽
 Pushable obstacle	밀 수 있는 장애물
 Pushable wooden crate	밀 수 있는 나무 상자
+Quantity {0}	수량 {0}
 Quest marker	퀘스트 마커
 Quest prompt in the inn	숙소 안의 퀘스트 안내
 Raegen	레겐
@@ -1326,6 +1336,7 @@ west crossing lift	서쪽 횡단 리프트
 {0} Some targets could not be read.	{0} 일부 대상을 읽을 수 없습니다.
 {0} The selection is retained; try again.	{0} 선택은 유지됩니다. 다시 시도하세요.
 {0} damage	피해 {0}
+{0} gil	{0} 길
 {0} in a straight line	직선 거리 {0}
 {0} is unavailable from here.	여기에서는 {0} 방향으로 진행할 수 없습니다.
 {0} limit gauge gained	리미트 게이지 {0} 증가

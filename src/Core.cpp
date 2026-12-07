@@ -105,11 +105,14 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
     if(frame.menu) {
         const auto& m=*frame.menu;
         if(m.visible && m.ready && !m.label.empty()) {
-            const auto key=m.id+"\n"+std::to_string(m.index)+"\n"+m.label+"\n"+m.value+(m.enabled?"+":"-");
+            const auto key=m.id+"\n"+std::to_string(m.index)+"\n"+m.label+"\n"+
+                (m.speak_value_only_on_change?"":m.value)+(m.enabled?"+":"-");
             const bool changed=key!=menu_;
+            const bool value_changed=m.speak_value_only_on_change&&m.value!=menu_value_;
             std::string supplement;
-            if(changed) {
+            if(changed||value_changed) {
                 menu_=key;
+                menu_value_=m.value;
                 menu_text_=m.label;
                 append_sentence(menu_text_,m.value);
                 if(!m.enabled)append_sentence(menu_text_,tr("Unavailable"));
@@ -120,7 +123,9 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
                 append_sentence(last_,details_);
                 const bool interrupt=frame.menu_interrupts&&result.empty();
                 const auto selection=interrupt?SpeechDelivery::MenuSelection:SpeechDelivery::LatestSelection;
-                result.push_back({last_,interrupt,m.index>=0?selection:SpeechDelivery::Normal});
+                if(changed||!m.value.empty())
+                    result.push_back({changed?last_:m.value,interrupt,
+                        m.index>=0||m.speak_value_only_on_change?selection:SpeechDelivery::Normal});
             } else if(m.details&&*m.details!=details_) {
                 details_=*m.details;
                 supplement=details_;
@@ -164,7 +169,7 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
                     interrupt?SpeechDelivery::MenuSelection:SpeechDelivery::LatestSelection});
             } else if(!supplement.empty())result.push_back({std::move(supplement),false,SpeechDelivery::SelectionSupplement});
         }
-    } else { menu_.clear();menu_text_.clear();details_.clear();hints_.clear();journal_page_.reset(); }
+    } else { menu_.clear();menu_value_.clear();menu_text_.clear();details_.clear();hints_.clear();journal_page_.reset(); }
     const bool ready=(frame.menu&&frame.menu->visible&&frame.menu->ready&&!frame.menu->label.empty()) ||
         (frame.dialogue&&frame.dialogue->visible&&frame.dialogue->ready&&
             frame.dialogue->automatically_read()&&!frame.dialogue->text.empty());
@@ -181,7 +186,7 @@ std::vector<SpeechEvent> ReaderCore::observe(const Frame& frame) {
     return result;
 }
 void ReaderCore::reset() {
-    context_.clear();menu_.clear();menu_text_.clear();details_.clear();hints_.clear();dialogue_.clear();last_.clear();
+    context_.clear();menu_.clear();menu_value_.clear();menu_text_.clear();details_.clear();hints_.clear();dialogue_.clear();last_.clear();
     journal_page_.reset();journal_moved_at_=journal_read_input_=0;journal_opening_read_=introduced_=false;
 }
 std::string current_review(const Frame& frame,const std::string& previous) {

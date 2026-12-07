@@ -88,6 +88,7 @@ At {0}. Use the game's interaction control to board.	已到达{0}。使用游戏
 At {0}. Use the game's interaction control to continue.	已到达{0}。使用游戏的互动操作继续。
 At {0}. Use the game's interaction control to disembark.	已到达{0}。使用游戏的互动操作下船。
 At {0}. {1}	已到达{0}。{1}
+Attack	攻击
 Audio setting applied for this session. Could not save audio settings.	音频设置已在本次会话中应用。无法保存音频设置。
 Automatic Story walking off.	已关闭剧情自动行走。
 Automatic Story walking stopped. Start it again to continue.	剧情自动行走已停止。再次启动以继续。
@@ -282,6 +283,7 @@ Debuffs	减益
 Debuffs unavailable	无法获取减益
 Decoy	诱饵
 Defaith	减魔
+Defense	防御
 Delete	Delete
 Delivery attendant	配送员
 Demon Form	魔人形态
@@ -617,7 +619,10 @@ Lower shrine story marker	神殿下层的剧情标记
 Lower the ladder beside the pedestal to return to the hall.	放下台座旁的梯子以返回大厅。
 MP unavailable	无法获取法力值
 MP {0}	法力值{0}
+Magic	魔力
+Magic Attack	魔法攻击
 Magic Barrier	魔法屏障
+Magic Defense	魔法防御
 Mailbox by the inn	旅店旁的邮箱
 Man	男性
 Man in blue	蓝衣男子
@@ -728,6 +733,7 @@ Ordinary walking directions are unavailable during vertical travel.	垂直移动
 Overclock	超频
 Overclock Zero	超频零式
 Overheat	过热
+Owned {0}	持有{0}件
 Page Down	Page Down
 Page Up	Page Up
 Painted floor number: {0}.	地面上涂写的编号：{0}。
@@ -812,6 +818,8 @@ Pedestal on the high walkway	高处通道上的台座
 Pedestal on the west ramp	西侧坡道上的台座
 People	人物
 Petrify	石化
+Physical Attack	物理攻击
+Physical Defense	物理防御
 Physical controls could not be read.	无法读取物理操作输入。
 Pick up the Level 1 Lab Key Card.	拾取研究所门禁卡 等级1。
 Pick up the Level 2 Lab Key Card.	拾取研究所门禁卡 等级2。
@@ -831,10 +839,12 @@ Portal to the next tower section	通往塔的下一区段的传送门
 Prepare at the save point before confirming the white portal. It leads into the final sequence.	确认白色传送门之前，先在保存点做好准备。它将通往最终的剧情。
 Press Confirm to use the highlighted Resonance	按确认发动选中的共鸣
 Pressed switch	已按下的开关
+Price {0}	价格{0}
 Protect	护盾
 Push side of the loose crate	松动木箱的推动侧
 Pushable obstacle	可推动的障碍物
 Pushable wooden crate	可推动的木箱
+Quantity {0}	数量{0}
 Quest marker	任务标记
 Quest prompt in the inn	旅店内的任务提示
 Raegen	雷根
@@ -1326,6 +1336,7 @@ west crossing lift	西侧横渡升降机
 {0} Some targets could not be read.	{0} 部分目标无法读取。
 {0} The selection is retained; try again.	{0} 已保留选择。请重试。
 {0} damage	{0}点伤害
+{0} gil	{0}金币
 {0} in a straight line	直线距离{0}
 {0} is unavailable from here.	从这里无法前往{0}。
 {0} limit gauge gained	极限槽增加{0}

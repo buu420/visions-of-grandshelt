@@ -65,6 +65,24 @@ int main() {
     question.menu->label="Yes";question.menu->index=0;
     auto change=dialog.observe(question);
     require(change.size()==1 && change[0].text=="Yes. 1 of 2", "selection changes must not repeat opening context");
+    Frame purchase{"shop confirmation", MenuSnapshot{"choices","No","Quantity 1",1,2,true,true,true},
+        {}, "Purchase the following? Bronze Sword. 350 gil"};
+    purchase.menu->speak_value_only_on_change=true;
+    auto initial=dialog.observe(purchase);
+    require(initial.size()==1 && initial[0].text.find("No. Quantity 1")!=std::string::npos,
+        "the shop confirmation must read the initial quantity with its choice");
+    purchase.menu->value="Quantity 2";
+    auto quantity=dialog.observe(purchase);
+    require(quantity.size()==1 && quantity[0].text=="Quantity 2" && quantity[0].interrupt &&
+        quantity[0].delivery==SpeechDelivery::MenuSelection,
+        "a quantity change on the same choice must replace earlier speech with just the new quantity");
+    require(dialog.observe(purchase).empty(), "a stable quantity must stay quiet");
+    require(current_review(purchase,{}).find("Quantity 2")!=std::string::npos,
+        "review must include the selected quantity");
+    purchase.menu->label="Yes";purchase.menu->index=0;purchase.menu->value="Quantity 3";
+    auto confirm=dialog.observe(purchase);
+    require(confirm.size()==1 && confirm[0].text=="Yes. Quantity 3. 1 of 2",
+        "when both change the confirmation choice and quantity must be read together");
     require(presented_children(2,true,1)==std::vector<int>{1}, "only the active switcher page may enter screen reading");
     require(presented_children(2,true,0)==std::vector<int>{0}, "switching pages must replace the visible branch");
     require(presented_children(2,true,-1).empty(), "unknown switcher state must not expose all pages");

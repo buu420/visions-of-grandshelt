@@ -88,6 +88,7 @@ At {0}. Use the game's interaction control to board.	已抵達{0}。使用遊戲
 At {0}. Use the game's interaction control to continue.	已抵達{0}。使用遊戲的互動操作繼續。
 At {0}. Use the game's interaction control to disembark.	已抵達{0}。使用遊戲的互動操作下船。
 At {0}. {1}	已抵達{0}。{1}
+Attack	攻擊
 Audio setting applied for this session. Could not save audio settings.	音訊設定已在本次遊玩中套用。無法儲存音訊設定。
 Automatic Story walking off.	已關閉劇情自動行走。
 Automatic Story walking stopped. Start it again to continue.	劇情自動行走已停止。再次啟動以繼續。
@@ -282,6 +283,7 @@ Debuffs	減益
 Debuffs unavailable	無法取得減益
 Decoy	誘餌
 Defaith	阻信心
+Defense	防禦
 Delete	Delete
 Delivery attendant	配送員
 Demon Form	魔人形態
@@ -617,7 +619,10 @@ Lower shrine story marker	神殿下層的劇情標記
 Lower the ladder beside the pedestal to return to the hall.	放下台座旁的梯子以返回大廳。
 MP unavailable	無法取得 MP
 MP {0}	MP {0}
+Magic	魔力
+Magic Attack	魔法攻擊
 Magic Barrier	魔法屏障
+Magic Defense	魔法防禦
 Mailbox by the inn	旅店旁的郵箱
 Man	男性
 Man in blue	藍衣男子
@@ -728,6 +733,7 @@ Ordinary walking directions are unavailable during vertical travel.	垂直移動
 Overclock	超頻
 Overclock Zero	超頻零式
 Overheat	過熱
+Owned {0}	持有{0}件
 Page Down	Page Down
 Page Up	Page Up
 Painted floor number: {0}.	地面上塗寫的編號：{0}。
@@ -812,6 +818,8 @@ Pedestal on the high walkway	高處通道上的台座
 Pedestal on the west ramp	西側坡道上的台座
 People	人物
 Petrify	石化
+Physical Attack	物理攻擊
+Physical Defense	物理防禦
 Physical controls could not be read.	無法讀取實體操作輸入。
 Pick up the Level 1 Lab Key Card.	拾取研究所門禁卡 等級1。
 Pick up the Level 2 Lab Key Card.	拾取研究所門禁卡 等級2。
@@ -831,10 +839,12 @@ Portal to the next tower section	通往塔的下一區段的傳送門
 Prepare at the save point before confirming the white portal. It leads into the final sequence.	確認白色傳送門之前，先在保存點做好準備。它將通往最終的劇情。
 Press Confirm to use the highlighted Resonance	按確認發動選取的共鳴
 Pressed switch	已按下的開關
+Price {0}	價格{0}
 Protect	物防護
 Push side of the loose crate	鬆動木箱的推動側
 Pushable obstacle	可推動的障礙物
 Pushable wooden crate	可推動的木箱
+Quantity {0}	數量{0}
 Quest marker	任務標記
 Quest prompt in the inn	旅店內的任務提示
 Raegen	雷根
@@ -1326,6 +1336,7 @@ west crossing lift	西側橫渡升降機
 {0} Some targets could not be read.	{0} 部分目標無法讀取。
 {0} The selection is retained; try again.	{0} 已保留選取。請重試。
 {0} damage	{0}點傷害
+{0} gil	{0} GIL
 {0} in a straight line	直線距離{0}
 {0} is unavailable from here.	從這裡無法前往{0}。
 {0} limit gauge gained	極限量表增加{0}

@@ -88,6 +88,7 @@ At {0}. Use the game's interaction control to board.	Bei {0} angekommen. Nutze d
 At {0}. Use the game's interaction control to continue.	Bei {0} angekommen. Nutze die Interaktionstaste des Spiels, um weiterzugehen.
 At {0}. Use the game's interaction control to disembark.	Bei {0} angekommen. Nutze die Interaktionstaste des Spiels, um von Bord zu gehen.
 At {0}. {1}	Bei {0} angekommen. {1}
+Attack	Angriff
 Audio setting applied for this session. Could not save audio settings.	Audioeinstellung für diese Sitzung übernommen. Die Audioeinstellungen konnten nicht gespeichert werden.
 Automatic Story walking off.	Automatisches Gehen zum Storyziel deaktiviert.
 Automatic Story walking stopped. Start it again to continue.	Automatisches Gehen zum Storyziel gestoppt. Starte es erneut, um fortzufahren.
@@ -282,6 +283,7 @@ Debuffs	Schwächungen
 Debuffs unavailable	Schwächungen nicht verfügbar
 Decoy	Köder
 Defaith	Degener
+Defense	Verteidigung
 Delete	Entf
 Delivery attendant	Lieferdienst
 Demon Form	Dämonengestalt
@@ -617,7 +619,10 @@ Lower shrine story marker	Storymarkierung im unteren Schrein
 Lower the ladder beside the pedestal to return to the hall.	Lass die Leiter neben dem Podest herunter, um in die Halle zurückzukehren.
 MP unavailable	MP nicht verfügbar
 MP {0}	{0} MP
+Magic	Magie
+Magic Attack	Magieangriff
 Magic Barrier	Magiebarriere
+Magic Defense	Magieabwehr
 Mailbox by the inn	Briefkasten beim Gasthaus
 Man	Mann
 Man in blue	Mann in Blau
@@ -728,6 +733,7 @@ Ordinary walking directions are unavailable during vertical travel.	Gewöhnliche
 Overclock	Übertaktung
 Overclock Zero	Übertaktung Null
 Overheat	Überhitzung
+Owned {0}	Im Besitz {0}
 Page Down	Bild ab
 Page Up	Bild auf
 Painted floor number: {0}.	Aufgemalte Stockwerksnummer: {0}.
@@ -812,6 +818,8 @@ Pedestal on the high walkway	Podest auf dem hohen Laufsteg
 Pedestal on the west ramp	Podest auf der westlichen Rampe
 People	Personen
 Petrify	Stein
+Physical Attack	Physischer Angriff
+Physical Defense	Physische Verteidigung
 Physical controls could not be read.	Die physischen Eingaben konnten nicht gelesen werden.
 Pick up the Level 1 Lab Key Card.	Nimm den Labor-Schl. St. 1 auf.
 Pick up the Level 2 Lab Key Card.	Nimm den Labor-Schl. St. 2 auf.
@@ -831,10 +839,12 @@ Portal to the next tower section	Portal zum nächsten Turmabschnitt
 Prepare at the save point before confirming the white portal. It leads into the final sequence.	Bereite dich am Speicherpunkt vor, bevor du das weiße Portal bestätigst. Es führt in die letzte Sequenz.
 Press Confirm to use the highlighted Resonance	Bestätigen, um die markierte Resonanz einzusetzen
 Pressed switch	Gedrückter Schalter
+Price {0}	Preis {0}
 Protect	Protes
 Push side of the loose crate	Schiebeseite der losen Kiste
 Pushable obstacle	Verschiebbares Hindernis
 Pushable wooden crate	Verschiebbare Holzkiste
+Quantity {0}	Menge {0}
 Quest marker	Auftragsmarkierung
 Quest prompt in the inn	Auftragshinweis im Gasthaus
 Raegen	Raegen
@@ -1326,6 +1336,7 @@ west crossing lift	Der westliche Querlift
 {0} Some targets could not be read.	{0} Einige Ziele konnten nicht gelesen werden.
 {0} The selection is retained; try again.	{0} Die Auswahl bleibt bestehen. Versuche es erneut.
 {0} damage	{0} Schaden
+{0} gil	{0} Gil
 {0} in a straight line	{0} Luftlinie
 {0} is unavailable from here.	{0} ist von hier aus nicht erreichbar.
 {0} limit gauge gained	Limit-Leiste um {0} erhöht

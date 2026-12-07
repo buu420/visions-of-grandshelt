@@ -88,6 +88,7 @@ At {0}. Use the game's interaction control to board.	Arrivée à {0}. Utilisez l
 At {0}. Use the game's interaction control to continue.	Arrivée à {0}. Utilisez la commande d’interaction du jeu pour continuer.
 At {0}. Use the game's interaction control to disembark.	Arrivée à {0}. Utilisez la commande d’interaction du jeu pour débarquer.
 At {0}. {1}	Arrivée à {0}. {1}
+Attack	Attaque
 Audio setting applied for this session. Could not save audio settings.	Réglage audio appliqué pour cette session. Les paramètres audio n’ont pas pu être enregistrés.
 Automatic Story walking off.	Marche automatique du scénario désactivée.
 Automatic Story walking stopped. Start it again to continue.	Marche automatique du scénario interrompue. Relancez-la pour continuer.
@@ -282,6 +283,7 @@ Debuffs	Malus
 Debuffs unavailable	Malus indisponibles
 Decoy	Leurre
 Defaith	Débilité
+Defense	Défense
 Delete	Suppr
 Delivery attendant	Préposé aux livraisons
 Demon Form	Forme démoniaque
@@ -617,7 +619,10 @@ Lower shrine story marker	Repère de scénario du temple inférieur
 Lower the ladder beside the pedestal to return to the hall.	Déployez l’échelle à côté du piédestal pour retourner dans la salle.
 MP unavailable	PM indisponibles
 MP {0}	{0} PM
+Magic	Magie
+Magic Attack	Attaque magique
 Magic Barrier	Barrière magique
+Magic Defense	Défense magique
 Mailbox by the inn	Boîte aux lettres près de l’auberge
 Man	Homme
 Man in blue	Homme en bleu
@@ -728,6 +733,7 @@ Ordinary walking directions are unavailable during vertical travel.	Les directio
 Overclock	Surcadençage
 Overclock Zero	Surcadençage zéro
 Overheat	Surchauffe
+Owned {0}	En possession {0}
 Page Down	Page suivante
 Page Up	Page précédente
 Painted floor number: {0}.	Numéro peint au sol : {0}.
@@ -812,6 +818,8 @@ Pedestal on the high walkway	Piédestal sur la passerelle haute
 Pedestal on the west ramp	Piédestal sur la rampe ouest
 People	Personnes
 Petrify	Pétrification
+Physical Attack	Attaque physique
+Physical Defense	Défense physique
 Physical controls could not be read.	Les commandes physiques n’ont pas pu être lues.
 Pick up the Level 1 Lab Key Card.	Ramassez la Carte du labo. niv. 1.
 Pick up the Level 2 Lab Key Card.	Ramassez la Carte du labo. niv. 2.
@@ -831,10 +839,12 @@ Portal to the next tower section	Portail vers la section suivante de la tour
 Prepare at the save point before confirming the white portal. It leads into the final sequence.	Préparez-vous au point de sauvegarde avant de confirmer le portail blanc. Il mène à la séquence finale.
 Press Confirm to use the highlighted Resonance	Confirmez pour lancer la résonance sélectionnée
 Pressed switch	Interrupteur enfoncé
+Price {0}	Prix {0}
 Protect	Bouclier
 Push side of the loose crate	Côté à pousser de la caisse libre
 Pushable obstacle	Obstacle à pousser
 Pushable wooden crate	Caisse en bois à pousser
+Quantity {0}	Quantité {0}
 Quest marker	Marqueur de quête
 Quest prompt in the inn	Point de quête dans l’auberge
 Raegen	Raegen
@@ -1326,6 +1336,7 @@ west crossing lift	L’ascenseur de traversée ouest
 {0} Some targets could not be read.	{0} Certaines cibles n’ont pas pu être lues.
 {0} The selection is retained; try again.	{0} La sélection est conservée. Réessayez.
 {0} damage	{0} dégâts
+{0} gil	{0} gils
 {0} in a straight line	{0} en ligne droite
 {0} is unavailable from here.	{0} n’est pas accessible d’ici.
 {0} limit gauge gained	Jauge de limite, gain de {0}

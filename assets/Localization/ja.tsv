@@ -88,6 +88,7 @@ At {0}. Use the game's interaction control to board.	{0}に着きました。ゲ
 At {0}. Use the game's interaction control to continue.	{0}に着きました。ゲームの調べる操作で先へ進みます。
 At {0}. Use the game's interaction control to disembark.	{0}に着きました。ゲームの調べる操作で降ります。
 At {0}. {1}	{0}に着きました。{1}
+Attack	攻撃力
 Audio setting applied for this session. Could not save audio settings.	音声設定をこのセッションに適用しました。音声設定を保存できませんでした。
 Automatic Story walking off.	ストーリーの自動歩行をオフにしました。
 Automatic Story walking stopped. Start it again to continue.	ストーリーの自動歩行を停止しました。続けるには、もう一度開始してください。
@@ -282,6 +283,7 @@ Debuffs	弱体効果
 Debuffs unavailable	弱体効果を確認できません
 Decoy	ぶんしん
 Defaith	デフェイ
+Defense	防御力
 Delete	Delete
 Delivery attendant	配送係
 Demon Form	魔人の本領
@@ -617,7 +619,10 @@ Lower shrine story marker	神殿下層のストーリーの目印
 Lower the ladder beside the pedestal to return to the hall.	台座の横のはしごを降ろしてホールへ戻ってください。
 MP unavailable	MPを確認できません
 MP {0}	MP {0}
+Magic	魔力
+Magic Attack	魔法攻撃力
 Magic Barrier	マバリア
+Magic Defense	魔法防御力
 Mailbox by the inn	宿屋のそばのポスト
 Man	男性
 Man in blue	青い服の男
@@ -728,6 +733,7 @@ Ordinary walking directions are unavailable during vertical travel.	上下移動
 Overclock	オーバークロック
 Overclock Zero	オーバークロック零式
 Overheat	オーバーヒート
+Owned {0}	所持数{0}
 Page Down	Page Down
 Page Up	Page Up
 Painted floor number: {0}.	床に描かれた番号：{0}。
@@ -812,6 +818,8 @@ Pedestal on the high walkway	高い通路の上の台座
 Pedestal on the west ramp	西側のスロープの台座
 People	人物
 Petrify	石化
+Physical Attack	物理攻撃力
+Physical Defense	物理防御力
 Physical controls could not be read.	物理的な操作入力を読み取れませんでした。
 Pick up the Level 1 Lab Key Card.	研究所カードキー　レベル１を拾ってください。
 Pick up the Level 2 Lab Key Card.	研究所カードキー　レベル２を拾ってください。
@@ -831,10 +839,12 @@ Portal to the next tower section	塔の次の区画へのポータル
 Prepare at the save point before confirming the white portal. It leads into the final sequence.	白いポータルを決定する前に、セーブポイントで準備をしてください。先は最終局面です。
 Press Confirm to use the highlighted Resonance	決定ボタンで選択中のレゾナンスを発動
 Pressed switch	押されたスイッチ
+Price {0}	価格{0}
 Protect	プロテス
 Push side of the loose crate	動く木箱を押す側
 Pushable obstacle	押せる障害物
 Pushable wooden crate	押せる木箱
+Quantity {0}	数量{0}
 Quest marker	クエストマーカー
 Quest prompt in the inn	宿屋内のクエストの合図
 Raegen	レーゲン
@@ -1326,6 +1336,7 @@ west crossing lift	西の渡りリフト
 {0} Some targets could not be read.	{0} 一部の対象を読み取れません。
 {0} The selection is retained; try again.	{0} 選択はそのままです。もう一度お試しください。
 {0} damage	{0}ダメージ
+{0} gil	{0}ギル
 {0} in a straight line	直線距離{0}
 {0} is unavailable from here.	ここからは{0}へ進めません。
 {0} limit gauge gained	リミットゲージが{0}増加

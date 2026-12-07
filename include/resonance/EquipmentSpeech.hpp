@@ -2,6 +2,7 @@
 
 #include "resonance/Localization.hpp"
 
+#include <cctype>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -38,6 +39,21 @@ inline std::string equipment_candidate_label(const EquipmentCandidate& candidate
     return prefix.empty() ? candidate.name : prefix + ". " + candidate.name;
 }
 
+inline std::string equipment_stat_label(std::string_view label) {
+    std::string abbreviation;
+    for (unsigned char c : label) {
+        if (c != ' ' && c != '.') abbreviation += static_cast<char>(std::tolower(c));
+    }
+    if (abbreviation == "atk") return tr("Attack");
+    if (abbreviation == "mag") return tr("Magic");
+    if (abbreviation == "def") return tr("Defense");
+    if (abbreviation == "physatk") return tr("Physical Attack");
+    if (abbreviation == "physdef") return tr("Physical Defense");
+    if (abbreviation == "magatk") return tr("Magic Attack");
+    if (abbreviation == "magdef") return tr("Magic Defense");
+    return std::string(label);
+}
+
 inline std::string equipment_change_speech(const std::vector<EquipmentStatChange>& changes) {
     std::string result;
     for (const auto& change : changes) {
@@ -46,7 +62,8 @@ inline std::string equipment_change_speech(const std::vector<EquipmentStatChange
         const auto difference = static_cast<std::int64_t>(change.after) - change.before;
         const auto amount = std::to_string(gain ? difference : -difference);
         if (!result.empty()) result += ". ";
-        result += trf(gain ? "{0} increases by {1}" : "{0} decreases by {1}", {change.stat, amount});
+        result += trf(gain ? "{0} increases by {1}" : "{0} decreases by {1}",
+            {equipment_stat_label(change.stat), amount});
     }
     return result;
 }

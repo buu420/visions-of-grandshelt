@@ -30,14 +30,17 @@ int main() {
         require(equipment_candidate_label({"", true, false, {}}).empty(), "a blank row must stay blank");
 
         // Compared stats: only the affected stat and the point difference.
-        require(equipment_change_speech({{"Phys. Def.", 5, 8}}) == "Phys. Def. increases by 3",
+        require(equipment_change_speech({{"Phys. Def.", 5, 8}}) == "Physical Defense increases by 3",
             "a higher value must report the increase");
-        require(equipment_change_speech({{"Phys. Def.", 5, 3}}) == "Phys. Def. decreases by 2",
+        require(equipment_change_speech({{"Phys. Def.", 5, 3}}) == "Physical Defense decreases by 2",
             "a lower value must report the decrease");
         require(equipment_change_speech({{"Phys. Def.", 5, 5}}).empty(), "an unchanged stat must stay silent");
         require(equipment_change_speech({{"", 5, 9}}).empty(), "an unnamed stat must not be invented");
         require(equipment_change_speech({{"HP", 432, 502}, {"Phys. Atk.", 21, 21}, {"Mag. Def.", 3, 1}}) ==
-            "HP increases by 70. Mag. Def. decreases by 2", "several changes must be joined in display order");
+            "HP increases by 70. Magic Defense decreases by 2", "several changes must be joined in display order");
+        require(equipment_change_speech({{"Atk", 26, 30}, {"Mag atk", 20, 22}, {"Mag.", 10, 11}}) ==
+            "Attack increases by 4. Magic Attack increases by 2. Magic increases by 1",
+            "shop and equipment abbreviations must speak as full stat labels");
         require(equipment_change_speech({}).empty(), "no comparison must stay silent");
 
         // Displayed numbers as the native text blocks render them.

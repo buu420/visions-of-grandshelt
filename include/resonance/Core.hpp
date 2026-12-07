@@ -19,6 +19,9 @@ struct MenuSnapshot {
     // records a confirmed close, so reopening it can speak the same text.
     std::optional<std::string> details;
     std::optional<JournalPassage> journal;
+    // Still include the value on focus and review. On the same focus, speak
+    // only the new value, as with the shop's independent quantity control.
+    bool speak_value_only_on_change{};
 };
 struct OptionObservation {
     std::string label;
@@ -73,7 +76,7 @@ public:
     void output_epoch(unsigned long long);
     const std::string& repeat() const { return last_; }
 private:
-    std::string context_, menu_, menu_text_, details_, hints_, dialogue_, last_;
+    std::string context_, menu_, menu_value_, menu_text_, details_, hints_, dialogue_, last_;
     std::optional<JournalPassage> journal_page_;
     unsigned long long journal_moved_at_{}, journal_read_input_{};
     bool journal_opening_read_{};
