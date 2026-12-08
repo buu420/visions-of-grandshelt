@@ -21,18 +21,14 @@ std::string narrow(const std::wstring& text) {
     WideCharToMultiByte(CP_UTF8,0,text.data(),static_cast<int>(text.size()),result.data(),size,nullptr,nullptr);
     return result;
 }
-std::wstring path(UObject* o) {
-    if(!o) return {};
-    auto name=o->GetFullName(); const auto pos=name.find(L' ');
-    return pos==std::wstring::npos?name:name.substr(pos+1);
-}
+std::wstring path(UObject* o) {return o?o->GetPathName():std::wstring{};}
 constexpr std::uint32_t excluded_flags=0x10u|0x20u|0x8000u|0x10000u; // CDO, archetype, garbage/unreachable.
 bool live(UObject* o) {
     return o&&UObjectGlobals::IsValidObjectForFindXOf(o)&&(static_cast<std::uint32_t>(o->GetObjectFlags())&excluded_flags)==0;
 }
 bool is(UObject* o,const wchar_t* type) {
     if(!o) return false;
-    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c;c=c->GetSuperStruct()) if(path(c)==type) return true;
+    for(auto* c=static_cast<UStruct*>(o->GetClassPrivate());c;c=c->GetSuperStruct()) if(type_path(c)==type) return true;
     return false;
 }
 std::vector<UObject*> instances(const wchar_t* type) {
@@ -44,7 +40,7 @@ void* reflected(UObject* o,const wchar_t* name,int offset,int size) {
     if(!live(o)) return nullptr;
     auto* p=o->GetPropertyByNameInChain(name);
     if(!p||p->GetOffset_Internal()!=offset||p->GetSize()!=size) return nullptr;
-    return o->GetValuePtrByPropertyNameInChain(name);
+    return o->GetValuePtr(p);
 }
 // nullopt: property mismatch. Inner nullptr: property valid but empty/dead.
 std::optional<UObject*> reflected_object(UObject* o,const wchar_t* name,int offset) {

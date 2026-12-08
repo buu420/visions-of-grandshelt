@@ -36,9 +36,13 @@ public:
 class UObject : public UObjectBase {
 public:
     std::wstring GetFullName() const;
+    // GetFullName without the leading class name.
+    std::wstring GetPathName() const;
     UFunction* GetFunctionByNameInChain(const wchar_t*);
     FProperty* GetPropertyByNameInChain(const wchar_t*);
     void* GetValuePtrByPropertyNameInChain(const wchar_t*);
+    // The same address for a property already found on this object.
+    void* GetValuePtr(FProperty*);
     void ProcessEvent(UFunction*, void*);
 };
 class UField : public UObject {};
@@ -49,6 +53,9 @@ public:
     FProperty* FindProperty(FName);
 };
 class UClass : public UStruct {};
+// GetPathName for a class, struct or function, without rebuilding the text each
+// time. The reference is valid until this thread's next type_path call.
+const std::wstring& type_path(const UStruct*);
 class UScriptStruct : public UStruct {};
 enum class EFunctionFlags : std::uint32_t {};
 class UFunction : public UStruct {
