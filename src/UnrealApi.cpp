@@ -8,9 +8,11 @@
 #include <cstddef>
 #include <cstring>
 #include <climits>
+#include <functional>
 #include <stdexcept>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 namespace resonance::unreal {
 namespace {
@@ -65,6 +67,45 @@ UStruct* struct_for(UObject* object) {
     return object->GetClassPrivate();
 }
 
+struct NativeString {
+    wchar_t* data{};
+    int count{}, capacity{};
+
+    ~NativeString() { if (data) FMemory::Free(data); }
+    std::wstring value() const {
+        if (!data || count <= 0 || count > 65536 || capacity < count) return {};
+        return std::wstring(data, static_cast<std::size_t>(count - (data[count - 1] == L'\0')));
+    }
+};
+static_assert(sizeof(NativeString) == 16);
+
+struct TextHash {
+    using is_transparent = void;
+    std::size_t operator()(std::wstring_view text) const { return std::hash<std::wstring_view>{}(text); }
+};
+
+std::uint64_t name_key(FName name) {
+    return (static_cast<std::uint64_t>(name.Number) << 32) | name.ComparisonIndex;
+}
+
+// Valid until this thread's next name_text call. Empty before binding.
+const std::wstring& name_text(FName name) {
+    static const std::wstring unbound;
+    using Convert = NativeString*(*)(const FName*, NativeString*);
+    const auto convert = image_address<Convert>(name_to_string_rva);
+    if (!convert) return unbound;
+
+    thread_local std::unordered_map<std::uint64_t, std::wstring> cache;
+    const auto key = name_key(name);
+    if (const auto found = cache.find(key); found != cache.end()) return found->second;
+
+    NativeString result;
+    convert(&name, &result);
+    auto text = result.value();
+    if (cache.size() >= 8192) cache.clear();
+    return cache.emplace(key, std::move(text)).first->second;
+}
+
 std::wstring object_path(UObject* object) {
     std::array<UObject*, 64> outers{};
     std::size_t depth = 0;
@@ -82,10 +123,32 @@ std::wstring object_path(UObject* object) {
                 class_is(outer->GetOuterPrivate(), cast_package);
             result.push_back(subobject ? L':' : L'.');
         }
-        result += current->GetNamePrivate().ToString();
+        result += name_text(current->GetNamePrivate());
     }
     return result;
 }
+
+// Everything that determines the path of an object nested at most three deep.
+// Types always are: package.type, or package.type:function. Names are never
+// removed from the game's name pool, so a path cached under these names stays
+// correct even when the type is unloaded and its address is reused.
+struct TypePathKey {
+    std::array<std::uint64_t, 3> names{};
+    unsigned depth{};
+    bool subobject{};
+    bool operator==(const TypePathKey&) const = default;
+};
+
+struct TypePathHash {
+    std::size_t operator()(const TypePathKey& key) const {
+        std::uint64_t hash = key.depth * 2 + key.subobject;
+        for (const auto name : key.names) {
+            hash = (hash ^ name) * 0x9e3779b97f4a7c15ull;
+            hash ^= hash >> 32;
+        }
+        return static_cast<std::size_t>(hash);
+    }
+};
 
 struct ObjectItem {
     UObject* object;
@@ -155,14 +218,25 @@ struct IndexedObject {
 
 using ClassIndex = std::unordered_map<UClass*, std::vector<UObject*>>;
 thread_local ClassIndex class_index;
+// Classes in class_index that are, or inherit from, each requested name.
+thread_local std::unordered_map<std::uint64_t, std::vector<const ClassIndex::value_type*>> class_matches;
 thread_local bool indexed{};
 thread_local unsigned frame_depth{};
 thread_local std::unordered_map<std::wstring, IndexedObject> named_objects;
 
 const ClassIndex& indexed_classes() {
     if (!indexed) {
-        visit_objects([](UObject* object) {
-            if (auto* type = object->GetClassPrivate()) class_index[type].push_back(object);
+        // Neighbouring objects often share a class.
+        UClass* last_type = nullptr;
+        std::vector<UObject*>* last_objects = nullptr;
+        visit_objects([&](UObject* object) {
+            auto* type = object->GetClassPrivate();
+            if (!type) return false;
+            if (type != last_type) {
+                last_objects = &class_index[type];
+                last_type = type;
+            }
+            last_objects->push_back(object);
             return false;
         });
         indexed = true;
@@ -176,6 +250,23 @@ bool type_matches(UClass* type, FName name) {
         if (cls->GetNamePrivate() == name) return true;
     }
     return false;
+}
+
+const std::vector<const ClassIndex::value_type*>& matching_classes(FName name) {
+    const auto& classes = indexed_classes();
+    const auto key = name_key(name);
+    if (const auto found = class_matches.find(key); found != class_matches.end()) return found->second;
+    std::vector<const ClassIndex::value_type*> matches;
+    for (const auto& item : classes) {
+        if (type_matches(item.first, name)) matches.push_back(&item);
+    }
+    return class_matches.emplace(key, std::move(matches)).first->second;
+}
+
+void clear_object_index() {
+    class_matches.clear();
+    class_index.clear();
+    indexed = false;
 }
 
 FProperty* first_property(UStruct* type) {
@@ -193,18 +284,6 @@ FProperty* own_property(UStruct* type, FName name) {
     }
     return nullptr;
 }
-
-struct NativeString {
-    wchar_t* data{};
-    int count{}, capacity{};
-
-    ~NativeString() { if (data) FMemory::Free(data); }
-    std::wstring value() const {
-        if (!data || count <= 0 || count > 65536 || capacity < count) return {};
-        return std::wstring(data, static_cast<std::size_t>(count - (data[count - 1] == L'\0')));
-    }
-};
-static_assert(sizeof(NativeString) == 16);
 
 struct TextConversion {
     UObject* library{};
@@ -236,17 +315,11 @@ void bind_exact_image(std::uintptr_t image) {
 }
 
 ObjectFrame::ObjectFrame() {
-    if (frame_depth++ == 0) {
-        class_index.clear();
-        indexed = false;
-    }
+    if (frame_depth++ == 0) clear_object_index();
 }
 
 ObjectFrame::~ObjectFrame() {
-    if (--frame_depth == 0) {
-        class_index.clear();
-        indexed = false;
-    }
+    if (--frame_depth == 0) clear_object_index();
 }
 
 bool verify_live_bindings() {
@@ -265,25 +338,24 @@ bool verify_live_bindings() {
 
 FName::FName(const wchar_t* name, EFindName mode) {
     using Find = FName*(*)(FName*, const wchar_t*, int);
-    if (const auto find = image_address<Find>(name_find_rva); find && name) find(this, name, mode);
-}
+    const auto find = image_address<Find>(name_find_rva);
+    if (!find || !name) return;
 
-std::wstring FName::ToString() const {
-    using Convert = NativeString*(*)(const FName*, NativeString*);
-    const auto convert = image_address<Convert>(name_to_string_rva);
-    if (!convert) return {};
-
-    thread_local std::unordered_map<std::uint64_t, std::wstring> cache;
-    const std::uint64_t key = (static_cast<std::uint64_t>(Number) << 32) | ComparisonIndex;
-    if (const auto found = cache.find(key); found != cache.end()) return found->second;
-
-    NativeString result;
-    convert(this, &result);
-    auto name = result.value();
+    thread_local std::unordered_map<std::wstring, FName, TextHash, std::equal_to<>> cache;
+    const std::wstring_view text(name);
+    if (const auto found = cache.find(text); found != cache.end()) {
+        *this = found->second;
+        return;
+    }
+    find(this, name, mode);
+    // A missing name may be registered later, so only cache names that exist.
+    // Number is set even for a missing "Base_N"; only the index tells them apart.
+    if (!ComparisonIndex) return;
     if (cache.size() >= 8192) cache.clear();
-    cache.emplace(key, name);
-    return name;
+    cache.emplace(text, *this);
 }
+
+std::wstring FName::ToString() const { return name_text(*this); }
 
 UClass*& UObjectBase::GetClassPrivate() { return member<UClass*>(this, 0x10); }
 UObject*& UObjectBase::GetOuterPrivate() { return member<UObject*>(this, 0x20); }
@@ -296,6 +368,42 @@ std::wstring UObject::GetFullName() const {
     auto path = object_path(const_cast<UObject*>(this));
     if (path.empty()) return {};
     return type->GetNamePrivate().ToString() + L" " + path;
+}
+
+std::wstring UObject::GetPathName() const {
+    if (!member<UClass*>(this, 0x10)) return {};
+    return object_path(const_cast<UObject*>(this));
+}
+
+const std::wstring& type_path(const UStruct* type) {
+    thread_local std::unordered_map<TypePathKey, std::wstring, TypePathHash> cache;
+    thread_local std::wstring uncached;
+
+    auto* object = const_cast<UStruct*>(type);
+    if (!object || !object->GetClassPrivate()) return uncached = {};
+    std::array<UObject*, 3> outers{};
+    std::array<FName, 3> names{};
+    TypePathKey key;
+    for (UObject* outer = object; outer; outer = outer->GetOuterPrivate()) {
+        if (key.depth == outers.size()) return uncached = object_path(object);
+        outers[key.depth] = outer;
+        names[key.depth] = outer->GetNamePrivate();
+        key.names[key.depth] = name_key(names[key.depth]);
+        ++key.depth;
+    }
+    // object_path writes a colon only before the innermost of three names.
+    key.subobject = key.depth == 3 && !class_is(outers[1], cast_package) && class_is(outers[2], cast_package);
+    if (const auto found = cache.find(key); found != cache.end()) return found->second;
+
+    // Build the text from the key itself, so that the two always agree.
+    std::wstring path;
+    for (auto i = key.depth; i--;) {
+        if (!path.empty()) path.push_back(i == 0 && key.subobject ? L':' : L'.');
+        path += name_text(names[i]);
+    }
+    if (path.empty()) return uncached = {};
+    if (cache.size() >= 32768) cache.clear();
+    return cache.emplace(key, std::move(path)).first->second;
 }
 
 UFunction* UObject::GetFunctionByNameInChain(const wchar_t* name) {
@@ -319,7 +427,10 @@ FProperty* UObject::GetPropertyByNameInChain(const wchar_t* name) {
 }
 
 void* UObject::GetValuePtrByPropertyNameInChain(const wchar_t* name) {
-    auto* property = GetPropertyByNameInChain(name);
+    return GetValuePtr(GetPropertyByNameInChain(name));
+}
+
+void* UObject::GetValuePtr(FProperty* property) {
     if (!property || property->GetOffset_Internal() < 0) return nullptr;
     return &member<std::byte>(this, static_cast<std::size_t>(property->GetOffset_Internal()));
 }
@@ -463,9 +574,8 @@ void FindAllOf(const wchar_t* name, std::vector<UObject*>& result) {
     if (wanted == FName{}) return;
     const ObjectFrame frame;
     const auto first = result.size();
-    for (const auto& [type, objects] : indexed_classes()) {
-        if (!type_matches(type, wanted)) continue;
-        for (auto* object : objects) {
+    for (const auto* item : matching_classes(wanted)) {
+        for (auto* object : item->second) {
             if (IsValidObjectForFindXOf(object)) result.push_back(object);
         }
     }
