@@ -2,7 +2,9 @@
 #include <windows.h>
 #include "resonance/Speech.hpp"
 #include <chrono>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <stdexcept>
 using namespace resonance;
 void require(bool condition,const char* message) {if(!condition) throw std::runtime_error(message);}
@@ -27,6 +29,32 @@ int main(int argc,char** argv) {
         auto output=[&]{char value[4096]{};read(value,sizeof(value));return std::string(value);};
         auto interrupts=[&]{char value[4096]{};read_interrupts(value,sizeof(value));return std::string(value);};
         set_log_path(folder/L"speech-test.log");
+        log("first launch");set_log_path(folder/L"speech-test.log");log("START second launch");log("next line");
+        {
+            std::ifstream previous(folder/L"speech-test.previous.log"),current(folder/L"speech-test.log");
+            std::string old_start,start,next;std::getline(previous,old_start);std::getline(current,start);std::getline(current,next);
+            const auto stamp=start.find(' ')+1;
+            require(old_start.ends_with(" first launch"),"a new log must keep the last one as the previous log");
+            require(start.size()>stamp+20&&start[stamp+4]=='-'&&start[stamp+13]==':'&&start.substr(stamp+20)=="START second launch","the first line of a new log must carry the date and time");
+            require(next.substr(next.find(' ')+1)=="next line","later lines must carry only the tick count");
+        }
+        {
+            auto text=[&](const wchar_t* name){std::ifstream in(folder/name);return std::string(std::istreambuf_iterator<char>(in),{});};
+            {
+                std::ifstream held(folder/L"speech-test.previous.log");
+                set_log_path(folder/L"speech-test.log");log("kept after a failed rename");
+            }
+            const auto appended=text(L"speech-test.log");
+            require(appended.find("next line")<appended.find("kept after a failed rename"),"a log that cannot be renamed must be appended to, not erased");
+            std::ofstream(folder/L"speech-locked.log",std::ios::binary)<<"kept before the lock\n";
+            const auto locked=CreateFileW((folder/L"speech-locked.log").c_str(),GENERIC_READ,0,nullptr,OPEN_EXISTING,0,nullptr);
+            require(locked!=INVALID_HANDLE_VALUE,"test must lock the log");
+            set_log_path(folder/L"speech-locked.log");log("lost while locked");
+            CloseHandle(locked);log("written after unlock");
+            const auto resumed=text(L"speech-locked.log");
+            require(resumed.starts_with("kept before the lock\n")&&resumed.ends_with(" written after unlock\n")&&resumed.find("lost while locked")==std::string::npos,
+                "logging must resume once the log can be opened");
+        }
         {
             Speech speech(folder);
             std::this_thread::sleep_for(std::chrono::milliseconds(100));

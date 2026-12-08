@@ -1,6 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#include "ReaderLog.hpp"
+
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -37,27 +39,16 @@ fs::path module_path(HMODULE module) {
     return file;
 }
 
-std::uintmax_t log_length(const fs::path& path) {
-    std::error_code error;
-    const auto size = fs::file_size(path, error);
-    return error ? 0 : size;
-}
-
-void wait_for_reader(const fs::path& log, std::uintmax_t offset) {
+void wait_for_reader(const fs::path& log, std::uint64_t started) {
     const auto deadline = GetTickCount64() + 90000;
     do {
-        std::ifstream file(log, std::ios::binary);
-        if (file) {
-            file.seekg(static_cast<std::streamoff>(offset));
-            std::string line;
-            while (std::getline(file, line)) {
-                if (line.find("HOOK native Unreal bindings verified on the game thread") != std::string::npos)
-                    return;
-                if (line.find("ERROR unsupported game executable") != std::string::npos)
-                    throw std::runtime_error("This Steam game build needs updated accessibility bindings.");
-                if (line.find(" ERROR ") != std::string::npos)
-                    throw std::runtime_error("The native reader could not start. See ResonanceAccess.log.");
-            }
+        switch (resonance::reader_start(log, started, GetTickCount64())) {
+        case resonance::ReaderStart::Ready: return;
+        case resonance::ReaderStart::Unsupported:
+            throw std::runtime_error("This Steam game build needs updated accessibility bindings.");
+        case resonance::ReaderStart::Failed:
+            throw std::runtime_error("The native reader could not start. See ResonanceAccess.log.");
+        case resonance::ReaderStart::Waiting: break;
         }
         Sleep(200);
     } while (GetTickCount64() < deadline);
@@ -84,10 +75,10 @@ DWORD WINAPI start_reloaded(void*) {
         const auto start = reinterpret_cast<Start>(GetProcAddress(host, "StartResonanceReloaded"));
         if (!start) throw std::runtime_error("The Resonance Reloaded host has no startup export.");
         const auto reader_log = reloaded / L"Mods" / L"Resonance.Access" / L"ResonanceAccess.log";
-        const auto offset = log_length(reader_log);
+        const auto started = GetTickCount64();
         if (start(nullptr) != 0)
             throw std::runtime_error("Reloaded could not start Resonance Access. See ResonanceReloaded.log.");
-        wait_for_reader(reader_log, offset);
+        wait_for_reader(reader_log, started);
         return 0;
     } catch (const std::exception& error) {
         if (!log.empty()) std::ofstream(log, std::ios::app) << error.what() << '\n';
