@@ -2904,9 +2904,24 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
         PathSnapshot& path,std::uint64_t path_id,const GroundBudget& budget,std::string& reason,std::size_t& bypass_rejoin,
         GroundProof proof=GroundProof::MeshFirst,std::size_t prefix_legs=0) {
     const auto started=std::chrono::steady_clock::now();
+    const auto since=[](std::chrono::steady_clock::time_point from) {
+        return std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-from).count();
+    };
+    // Phase costs, logged only when a check holds the game thread this long.
+    constexpr double slow_us=250000;
+    double mesh_us{},capsule_us{},detour_us{},surface_us{};
+    const auto phases=[&](double elapsed) {
+        return elapsed<slow_us?std::string{}:" mesh_us="+std::to_string(mesh_us)+" capsule_us="+std::to_string(capsule_us)+
+            " detour_us="+std::to_string(detour_us)+" surface_us="+std::to_string(surface_us);
+    };
     const auto scale=path.world_to_metres;
     reason.clear();
-    const auto fail=[&](const char* message)->std::optional<GroundCoverage>{reason=message;return {};};
+    const auto fail=[&](const char* message)->std::optional<GroundCoverage>{
+        reason=message;
+        if(const auto elapsed=since(started);elapsed>=slow_us)
+            log("NAV ground failed cost_us="+std::to_string(elapsed)+phases(elapsed)+" reason="+message);
+        return {};
+    };
     if(!std::isfinite(scale)||scale<=0||!path_id)return fail("The walking-ground inspection could not be prepared.");
     auto* world=actor_world(pawn);
     if(!world||!current_walking_mesh(pawn,library,mesh))return fail("The walking area changed before its ground check.");
@@ -3003,7 +3018,9 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
         }
         return covered&&total<=scale*12.;
     };
+    const auto mesh_started=std::chrono::steady_clock::now();
     auto coverage=rechecking_bypass||capsule_only?std::nullopt:plan_ground_coverage(path,path_id,*local_budget,probe);
+    mesh_us=since(mesh_started);
     const auto covers_rejoin=[](const GroundCoverage& ground,std::size_t rejoin) {
         return ground.end.segment>rejoin||(ground.end.segment==rejoin&&ground.end.fraction==1.);
     };
@@ -3094,10 +3111,13 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                     if(checked&&checked->limit==GroundLimit::Obstruction&&contact) {
                         capsule_failure="capsule contact at "+coordinates(contact->from)+" to "+coordinates(contact->to)+
                             " normal="+coordinates(contact->normal)+" penetrating="+std::to_string(contact->penetrating);
+                        checked->penetrating_contact=contact->penetrating;
                     }
                     return checked;
                 };
+                const auto capsule_started=std::chrono::steady_clock::now();
                 physical=verify(path);
+                capsule_us=since(capsule_started);
                 const bool plaza_corner=contact&&!contact->penetrating&&olderion_plaza_floor(world,contact->from);
                 const bool extend=(proof==GroundProof::CapsuleSweep&&world_capsule)||plaza_corner;
                 const unsigned repairs=extend?3:rechecking_bypass||proof==GroundProof::SweptTurn||proof==GroundProof::CapsulePrefix?0:1;
@@ -3116,6 +3136,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                         floor.swept_floor_tolerance};
                 };
                 const auto search=budgeted_floor(repair_probes),corridor=budgeted_floor(corridor_probes);
+                const auto detour_started=std::chrono::steady_clock::now();
                 for(unsigned attempt=0;attempt<repairs&&physical;++attempt) {
                     if(physical->limit!=GroundLimit::Obstruction&&physical->limit!=GroundLimit::Projection)break;
                     if(bypass_rejoin&&!covers_rejoin(*physical,bypass_rejoin))break;
@@ -3182,6 +3203,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                     physical=repaired;bypassed=true;
                     if(!extend)capsule_failure.clear();
                 }
+                detour_us=since(detour_started);
                 if(physical)physical->native_calls+=mesh_projections;
             } else capsule_failure="initial capsule clearance or height";
         } else capsule_failure="initial capsule or start height";
@@ -3208,7 +3230,9 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
             const auto funded=surface?surface_window_budget(path,*surface):std::nullopt;
             if(!funded)return fail("The walking surface inspection could not be prepared.");
             corner_retry.remaining=max_corner_rechecks;
+            const auto surface_started=std::chrono::steady_clock::now();
             coverage=plan_ground_coverage(path,path_id,*funded,probe);
+            surface_us=since(surface_started);
             if(coverage)coverage->native_calls+=max_corner_rechecks-corner_retry.remaining;
             if(physical&&(!coverage||physical->metres>coverage->metres)) {coverage=physical;used_capsule=true;}
             else if(physical&&coverage)coverage->swept_ground=physical->swept_ground;
@@ -3231,14 +3255,15 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
             " hit="+point((*obstruction)[2]);
         if(message!=previous){previous=message;log("NAV ground obstruction "+message);}
     }
-    const auto elapsed=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-started).count();
+    const auto elapsed=since(started);
     static unsigned completed{};
-    if(++completed==1||completed%20==0||verified_corners||used_capsule)log("NAV ground cost_us="+std::to_string(elapsed)+
+    if(++completed==1||completed%20==0||verified_corners||used_capsule||elapsed>=slow_us)log("NAV ground cost_us="+std::to_string(elapsed)+
         " calls="+std::to_string(coverage->native_calls)+" verified_metres="+std::to_string(coverage->metres)+
         " initial_calls="+std::to_string(initial_calls)+" surface="+std::to_string(coverage->follow_surface)+
         " corners_rechecked="+std::to_string(verified_corners)+" capsule_floor="+std::to_string(used_capsule)+
         " bypass="+std::to_string(bypassed)+" retained_bypass="+std::to_string(rechecking_bypass)+
-        " reaches_end="+std::to_string(coverage->reaches_end)+" limit="+std::to_string(static_cast<int>(coverage->limit)));
+        " reaches_end="+std::to_string(coverage->reaches_end)+" limit="+std::to_string(static_cast<int>(coverage->limit))+
+        phases(elapsed));
     return coverage;
 }
 constexpr const char* hall_door_arrival="At the door to the hall. Walk through the door, then start the next route.";
@@ -7543,6 +7568,13 @@ bool rowing_lane(const CapsuleSweep& sweep,Vec3 from,Vec3 to) {
     }
     return true;
 }
+// Stamp a frame after the mod's own synchronous work. The game thread was
+// held since the previous stamp, so that time is a stall, not lost progress.
+double restamp_after_check(NavigationFrame& frame) {
+    const auto now=static_cast<double>(GetTickCount64())/1000.;
+    frame.stall_seconds+=std::max(0.,now-frame.sample_seconds);
+    return frame.sample_seconds=now;
+}
 }
 NavigationFrame UnrealReader::rowing_frame(UObject* pawn,NavigationFrame frame,bool refresh) {
     frame.field_eligible=!frame.world.empty();
@@ -7630,7 +7662,7 @@ NavigationFrame UnrealReader::rowing_frame(UObject* pawn,NavigationFrame frame,b
         }
         if(approach)navigation_activation_arrival_metres_=crossing->landing?
             std::min(.08,approach->arrival_metres):approach->arrival_metres;
-        navigation_path_sample_=frame.sample_seconds=static_cast<double>(GetTickCount64())/1000.;
+        navigation_path_sample_=restamp_after_check(frame);
     }
     frame.path=navigation_path_;frame.path_id=navigation_path_id_;
     frame.path_sample_seconds=navigation_path_sample_;
@@ -7877,8 +7909,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
             if(axes&&renew_capsule_lane(pawn,navigation_capsule_mesh_,*position,*leg,scale,navigation_capsule_room_)) {
                 renewed=true;
                 navigation_path_.right=axes->right;navigation_path_.up=axes->up;
-                frame.sample_seconds=static_cast<double>(GetTickCount64())/1000.;
-                navigation_path_sample_=frame.sample_seconds;
+                navigation_path_sample_=restamp_after_check(frame);
             }
         }
     }
@@ -7924,7 +7955,8 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
                         const auto ground=ordinary_ground_path(pawn,library,mesh,snapshot,navigation_path_id_,
                             policy->budget,reason,bypass.rejoin,proof);
                         if(!ground)return {};
-                        if(ground->limit==GroundLimit::Obstruction&&ground->metres<=policy->stop_margin_metres+1.5&&
+                        if(ground->limit==GroundLimit::Obstruction&&ground->metres<=
+                               walking_stop_metres(policy->stop_margin_metres,policy->brake_reserve_metres)+1.5&&
                            is_titan_sealing_stone(live_target)) {
                             // Replan before the live braking margin stops the
                             // walk at the next blocked turn after a detour.
@@ -7960,7 +7992,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         }
         // The synchronous query holds the game thread, so stamp the completed
         // proof here. A slow check must not force another replan before a step.
-        frame.sample_seconds=static_cast<double>(GetTickCount64())/1000.;
+        restamp_after_check(frame);
         navigation_activation_arrival_metres_=current?current->activation_arrival_metres:std::nullopt;
         navigation_room_door_=current?std::move(current->room_door):std::string{};
         navigation_door_approach_=current&&current->door_approach;
@@ -8060,8 +8092,10 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     frame.ground_unavailable_reason=navigation_ground_reason_;
     if(automatic&&frame.path.valid) {
         const auto policy=capture_ground_policy(pawn,frame.path.world_to_metres);
-        if(policy)frame.ground_stop_margin_metres=policy->stop_margin_metres;
-        else {frame.walking_path=false;frame.ground_unavailable_reason="The character's walking and braking state could not be read.";}
+        if(policy) {
+            frame.ground_stop_margin_metres=policy->stop_margin_metres;
+            frame.ground_brake_reserve_metres=policy->brake_reserve_metres;
+        } else {frame.walking_path=false;frame.ground_unavailable_reason="The character's walking and braking state could not be read.";}
     }
     frame.route_unavailable_reason=navigation_path_reason_;
     return frame;
@@ -8098,12 +8132,14 @@ bool UnrealReader::recheck_floor_turn(UObject* pawn,NavigationFrame& frame,std::
     }
     if(!checked)return false;
     const auto clearance=horizontal_arc_metres(turn,checked->end);
-    if(!clearance||(!checked->reaches_end&&*clearance<=policy->stop_margin_metres))return false;
-    frame.sample_seconds=frame.path_sample_seconds=navigation_path_sample_=static_cast<double>(GetTickCount64())/1000.;
+    if(!clearance||(!checked->reaches_end&&*clearance<=walking_stop_metres(policy->stop_margin_metres,policy->brake_reserve_metres)))
+        return false;
+    frame.path_sample_seconds=navigation_path_sample_=restamp_after_check(frame);
     frame.path=std::move(turn);navigation_path_=frame.path;
     frame.path_id=navigation_path_id_=next_path_id;
     frame.ground=navigation_ground_=checked;
     frame.ground_stop_margin_metres=policy->stop_margin_metres;
+    frame.ground_brake_reserve_metres=policy->brake_reserve_metres;
     frame.bypass_rejoin=navigation_bypass_rejoin_=bypass_rejoin;
     log("NAV swept turn verified from="+coordinates(frame.position)+" waypoint="+coordinates(frame.path.points[1])+
         " path_id="+std::to_string(frame.path_id));
@@ -8384,23 +8420,38 @@ void UnrealReader::movement_tick() {
     const bool checking_floor_turn=update.floor_turn_waypoint!=0;
     if(checking_floor_turn) {
         frame.hold_floor_turn=!recheck_floor_turn(guard.pawn,frame,update.floor_turn_waypoint);
+        // A passing recheck stamps its own work; a failed one is still a stall.
+        if(frame.hold_floor_turn)restamp_after_check(frame);
         update=navigation_.observe(frame);
     }
+    const auto blocked_progress=[&frame](const NavigationBlockedProgress& blocked) {
+        return " elapsed="+std::to_string(blocked.seconds)+" moved="+std::to_string(blocked.metres)+
+            " stall="+std::to_string(frame.stall_seconds);
+    };
     if(update.replan!=NavigationReplan::None) {
         constexpr std::array refresh_reasons{
             "NAV refreshing route",
             "NAV refreshing route after deviation",
             "NAV refreshing route after blocked progress",
             "NAV renewing the verified ground ahead"};
-        log(refresh_reasons[static_cast<std::size_t>(update.replan)]);
+        std::string reason=refresh_reasons[static_cast<std::size_t>(update.replan)];
+        if(update.blocked_progress)reason+=blocked_progress(*update.blocked_progress);
+        log(reason);
         frame=navigation_frame(guard.pawn,true,guard.eligible,guard.foreground,guard.physical_input,automatic);
         frame.beginning_movement=beginning_movement;
         frame.ground_replanned=true;
         update=navigation_.observe(frame);
     }
     if(update.stopped_auto&&previous_leg) {
+        const auto velocity=read<Vec3>(object(guard.pawn,L"CharacterMovement"),L"Velocity",L"StructProperty");
         log("NAV stop sample from="+coordinates(frame.position)+" previous_waypoint="+coordinates(previous_leg->second)+
-            " path_id="+std::to_string(frame.path_id)+" points="+std::to_string(frame.path.points.size()));
+            " path_id="+std::to_string(frame.path_id)+" points="+std::to_string(frame.path.points.size())+
+            (frame.ground?" limit="+std::to_string(static_cast<int>(frame.ground->limit))+
+                " penetrating="+std::to_string(frame.ground->penetrating_contact):"")+
+            (update.movement_ground_metres?" remaining="+std::to_string(*update.movement_ground_metres):"")+
+            " margin="+std::to_string(frame.ground_stop_margin_metres)+
+            (update.blocked_progress?" route_blocked"+blocked_progress(*update.blocked_progress):"")+
+            (velocity?" speed="+std::to_string(std::hypot(velocity->x,velocity->y,velocity->z)/frame.path.world_to_metres):""));
     }
     if(automatic&&update.mode==NavigationMode::Off) {
         const bool needs_ground_recheck=frame.path.valid&&(update.stopped_for_projection||!frame.ground||

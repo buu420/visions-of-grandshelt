@@ -315,6 +315,232 @@ void arrival_and_explicit_mode_switch() {
 NavigationFrame at(double now,Vec3 position,std::vector<Vec3> points) {
     auto f=frame(now,position);f.path.points=std::move(points);checked_ground(f);return f;
 }
+NavigationFrame obstructed(double now,Vec3 position,double margin,bool penetrating=false,GroundLimit limit=GroundLimit::Obstruction) {
+    // Verified ground ends 1 metre into the second leg, 3 metres along the route.
+    auto f=frame(now,position);
+    f.ground=GroundCoverage{1,{2,.25},{-200,100,0},3,false,limit,10};
+    f.ground->penetrating_contact=penetrating;
+    f.ground_stop_margin_metres=margin;
+    return f;
+}
+void grazing_obstruction_holds_before_stopping() {
+    NavigationFollower nav;
+    require(nav.start(Mode::Automatic,frame()).movement.has_value(),"clear ground starts walking");
+    auto out=nav.observe(obstructed(.1,{0,0,0},3.5));
+    require(out.mode==Mode::Automatic&&!out.movement&&!out.stopped_auto&&out.speech.empty(),
+        "a grazing contact inside the live braking margin holds input instead of stopping");
+    out=nav.observe(obstructed(.6,{-30,0,0},3.5));
+    require(out.mode==Mode::Automatic&&!out.movement&&!out.stopped_auto,"a player still coasting keeps the hold open");
+    out=nav.observe(obstructed(1.2,{-30,0,0},1.5));
+    require(out.mode==Mode::Automatic&&out.movement&&out.movement_ground_metres&&near(*out.movement_ground_metres,2.7-1.5),
+        "at rest the shorter margin resumes walking and the speed limit keeps the fixed reserve");
+    out=nav.observe(obstructed(1.5,{-60,0,0},1.5));
+    require(out.mode==Mode::Automatic&&out.movement,"real progress after a hold keeps walking");
+    out=nav.observe(obstructed(2,{-60,0,0},3));
+    require(out.mode==Mode::Automatic&&!out.movement,"a later grazing contact holds again");
+    out=nav.observe(obstructed(2.5,{-60,0,0},3));
+    require(out.mode==Mode::Automatic&&!out.movement&&out.speech.empty(),"less than a second at rest keeps waiting for a replan");
+    out=nav.observe(obstructed(3.01,{-60,0,0},3));
+    require(out.mode==Mode::Off&&out.stopped_auto&&speech(out).find("ground ahead is blocked")!=std::string::npos,
+        "a second at rest against the same obstruction announces the block");
+    require(out.movement_ground_metres&&near(*out.movement_ground_metres,2.4),"the ground stop reports its remaining verified distance");
+
+    NavigationFollower penetrating;penetrating.start(Mode::Automatic,frame());
+    out=penetrating.observe(obstructed(.1,{0,0,0},3.5,true));
+    require(out.mode==Mode::Off&&out.stopped_auto&&speech(out).find("ground ahead is blocked")!=std::string::npos,
+        "a penetrating contact is a real block and stops at once");
+    NavigationFollower surface;surface.start(Mode::Automatic,frame());
+    out=surface.observe(obstructed(.1,{0,0,0},3.5,false,GroundLimit::Surface));
+    require(out.mode==Mode::Off&&out.stopped_auto,"other ground limits keep stopping at the margin");
+    NavigationFollower held_start;
+    out=held_start.start(Mode::Automatic,obstructed(0,{0,0,0},3.5));
+    require(out.mode==Mode::Off&&speech(out).find("ground ahead is blocked")!=std::string::npos&&
+        speech(out).find("Automatic walking on")==std::string::npos,
+        "starting at rest beside an obstruction reports the block instead of turning on");
+
+    // Remaining distance dithering around the margin must not keep the walker silent.
+    NavigationFollower dither;dither.start(Mode::Automatic,frame());
+    out={};
+    double stopped_at=-1;
+    for(int i=1;i<=40&&stopped_at<0;++i) {
+        const double now=i*.25;
+        out=dither.observe(obstructed(now,{-30,0,0},i%2?2.71:2.69));
+        if(out.mode==Mode::Off)stopped_at=now;
+        else require(out.speech.empty(),"a dithering hold stays quiet until it stops");
+    }
+    require(stopped_at>0&&stopped_at<=1.25+1e-9&&speech(out).find("ground ahead is blocked")!=std::string::npos,
+        "passing frames without progress do not restart the rest timer");
+
+    // Slow drift beside the obstruction is capped.
+    NavigationFollower drift;drift.start(Mode::Automatic,frame());
+    stopped_at=-1;
+    for(int i=1;i<=40&&stopped_at<0;++i) {
+        const double now=i*.3;
+        out=drift.observe(obstructed(now,{-12.*(i/3),0,0},3.5)); // 0.12 metres every 0.9 seconds.
+        if(out.mode==Mode::Off)stopped_at=now;
+        else require(out.speech.empty(),"a drifting hold stays quiet until the cap");
+    }
+    require(stopped_at>=3.3-1e-9&&stopped_at<=3.3+1e-9&&speech(out).find("ground ahead is blocked")!=std::string::npos,
+        "movement restarts the rest timer, but the hold ends 3 seconds after it began");
+
+    // Sideways sway on a moving base, with the remaining distance dithering at
+    // the margin, is not progress toward the block; the hold cap still applies.
+    for(const bool alternate:{true,false}) {
+        NavigationFollower sway;sway.start(Mode::Automatic,frame());
+        stopped_at=-1;
+        for(int i=1;i<=40&&stopped_at<0;++i) {
+            const double now=i*.25;
+            const bool inside=alternate?i%2==1:i==1;
+            out=sway.observe(obstructed(now,{-30,12.*(i%4),0},inside?2.71:2.69));
+            if(out.mode==Mode::Off)stopped_at=now;
+            else require(out.speech.empty(),"a swaying hold stays quiet until the cap");
+        }
+        require(stopped_at>0&&stopped_at<=.25+3+.25+1e-9&&speech(out).find("ground ahead is blocked")!=std::string::npos,
+            "sideways movement cannot restart a hold beside the block");
+    }
+
+    // Hold frames count toward the ordinary blocked-progress timer.
+    NavigationFollower timer;timer.start(Mode::Automatic,frame(0,{-30,0,0}));
+    for(double now:{.25,.5,.75})timer.observe(obstructed(now,{-30,0,0},2.71));
+    for(double now:{1.,1.25})require(timer.observe(obstructed(now,{-30,0,0},1)).replan==NavigationReplan::None,"passing frame before the timer");
+    require(timer.observe(obstructed(1.5,{-30,0,0},1)).replan==NavigationReplan::Blocked,
+        "a hold does not restart the blocked-progress timer");
+
+    // stop() ends a hold, so a new walk starts a fresh one.
+    NavigationFollower restart;restart.start(Mode::Automatic,frame());
+    restart.observe(obstructed(.1,{0,0,0},3.5));
+    out=restart.start(Mode::Automatic,frame(5));
+    require(out.mode==Mode::Automatic&&out.movement,"a restart beside clear ground walks");
+    out=restart.observe(obstructed(5.1,{0,0,0},3.5));
+    require(out.mode==Mode::Automatic&&!out.movement&&out.speech.empty(),"a restart begins a new hold");
+
+    // A walker settled where the verified ground only just exceeds the
+    // margin would get no usable input; hold and announce the block.
+    NavigationFollower settled;settled.start(Mode::Automatic,frame());
+    out=settled.observe(obstructed(.25,{-145,0,0},1.5));
+    require(out.mode==Mode::Automatic&&!out.movement,"no input is sent for less than a step of verified ground");
+    out=settled.observe(obstructed(1.3,{-145,0,0},1.5));
+    require(out.mode==Mode::Off&&speech(out).find("ground ahead is blocked")!=std::string::npos,
+        "a settled walker hears the block within the hold");
+
+    // The speed limit reserves the reaction distance the gate includes.
+    NavigationFollower reserve;reserve.start(Mode::Automatic,frame());
+    auto fast=obstructed(.25,{0,0,0},2);fast.ground_brake_reserve_metres=1.7;
+    out=reserve.observe(fast);
+    require(out.movement&&out.movement_ground_metres&&near(*out.movement_ground_metres,3-1.7),
+        "the speed limit subtracts the reserve plus the speed-dependent reaction distance");
+}
+NavigationFrame stalled(NavigationFrame f,double stall) {f.stall_seconds=stall;return f;}
+void stall_credit_edges() {
+    // A floor-turn recheck passes the same frame again with a later stamp and
+    // a larger stall; only the new 0.1 seconds is credited the second time.
+    NavigationFollower turn;turn.start(Mode::Automatic,frame());
+    require(turn.observe(stalled(frame(1.4),.3)).replan==NavigationReplan::None,"a stalled frame is not lost progress");
+    require(turn.observe(stalled(frame(1.5),.4)).replan==NavigationReplan::None,"the turn recheck stall is credited");
+    require(turn.observe(frame(1.85)).replan==NavigationReplan::None,"1.45 seconds outside checks is not yet blocked");
+    auto out=turn.observe(frame(1.95));
+    require(out.replan==NavigationReplan::Blocked&&out.blocked_progress&&std::abs(out.blocked_progress->seconds-1.55)<1e-9,
+        "a re-observed frame credits each stalled interval once");
+
+    // Checks of a second between frames do not count toward the hold cap,
+    // even while sideways sway keeps restarting the rest timer.
+    NavigationFollower hold;hold.start(Mode::Automatic,frame());
+    require(!hold.observe(obstructed(.1,{-30,0,0},3.5)).movement,"a grazing contact holds input");
+    for(int k=1;k<=12;++k) {
+        out=hold.observe(stalled(obstructed(.1+1.25*k,{-30,12.*(k%2),0},3.5),1));
+        if(k<12)require(out.mode==Mode::Automatic&&out.speech.empty(),"check time is not time in the hold");
+    }
+    require(out.mode==Mode::Off&&speech(out).find("ground ahead is blocked")!=std::string::npos,
+        "the hold still ends after three seconds outside the checks");
+
+    // A verified end that moves a metre or more is a different obstruction:
+    // the hold and its rest timer start again.
+    NavigationFollower moved;moved.start(Mode::Automatic,frame());
+    require(!moved.observe(obstructed(.1,{-30,0,0},3.5)).movement,"a grazing contact holds input");
+    auto further=obstructed(.6,{-30,0,0},2.71);
+    further.ground=GroundCoverage{1,{2,.5},{-200,200,0},4,false,GroundLimit::Obstruction,10};
+    require(moved.observe(further).movement.has_value(),"a metre more of verified ground walks on");
+    out=moved.observe(obstructed(1.2,{-30,0,0},3.5));
+    require(out.mode==Mode::Automatic&&!out.movement&&out.speech.empty(),"a new obstruction point starts a new hold");
+}
+void real_block_under_repeated_checks() {
+    // Each frame carries a 2-second check and 0.25 s of game time. A player
+    // who cannot move still hears about it within the 8-second wall cap.
+    NavigationFollower stuck;stuck.start(Mode::Automatic,frame());
+    double blocked_at=-1,stopped_at=-1;
+    for(int k=1;k<=20&&stopped_at<0;++k) {
+        const double now=2.25*k;
+        const auto out=stuck.observe(stalled(frame(now),2));
+        if(out.replan==NavigationReplan::Blocked&&blocked_at<0)blocked_at=now;
+        if(out.mode==Mode::Off)stopped_at=now;
+    }
+    require(blocked_at>0&&blocked_at<=8+2.25+1e-9,"a real block under long checks replans within the wall cap");
+    require(stopped_at>0&&stopped_at-blocked_at<=8+2.25+1e-9,"its retry stops within the wall cap as well");
+
+    // The Olderion pattern: 1.9-second checks every 0.25 s of game time. A
+    // slow walker gaining 0.1 m only every second frame never reaches it.
+    NavigationFollower slow;slow.start(Mode::Automatic,frame());
+    for(int k=1;k<=28;++k) {
+        const auto out=slow.observe(stalled(frame(2.15*k,{-5.*k,0,0}),1.9));
+        require(out.mode==Mode::Automatic&&out.replan==NavigationReplan::None,"a moving walker under long checks is not blocked");
+    }
+}
+void failed_floor_turn_renews_expired_proof() {
+    NavigationFollower nav;
+    auto approach=frame();
+    approach.check_route_turns=true;
+    require(nav.start(Mode::Automatic,approach).movement.has_value(),"the verified approach starts walking");
+
+    auto turn=frame(.2,{-195,0,0});
+    turn.check_route_turns=true;
+    require(nav.observe(turn).floor_turn_waypoint!=0,"the follower requests a check before the turn");
+
+    turn.hold_floor_turn=true;
+    turn.sample_seconds+=2.;
+    turn.stall_seconds=2.;
+    const auto renewal=nav.observe(turn);
+    require(renewal.mode==Mode::Automatic&&renewal.replan==NavigationReplan::GroundHorizon&&!renewal.movement,
+        "a slow failed turn check requests a fresh proof without using an expired route");
+
+    auto fresh=frame(2.21,turn.position);
+    fresh.path.points={turn.position,{-200,400,0}};
+    checked_ground(fresh);
+    fresh.ground_replanned=true;
+    require(nav.observe(fresh).movement.has_value(),"auto-walk resumes after a fresh route is verified");
+}
+void own_ground_check_is_not_lost_progress() {
+    // The mod's own ground check can hold the game thread for seconds; the
+    // reader reports that time as stall_seconds before the frame's stamp.
+    for(const double stall:{2.,0.}) {
+        NavigationFollower nav;
+        require(nav.start(Mode::Automatic,frame()).movement.has_value(),"clear ground starts walking");
+        nav.observe(frame(.25,{-20,0,0}));nav.observe(frame(.5,{-40,0,0}));
+        auto out=nav.observe(stalled(frame(2.6,{-45,0,0}),stall));
+        if(stall>0) require(out.mode==Mode::Automatic&&out.replan==NavigationReplan::None&&out.movement,
+            "time spent in the mod's own ground check is not time without progress");
+        else require(out.mode==Mode::Automatic&&out.replan==NavigationReplan::Blocked,
+            "two seconds without progress still asks for a route from the actual position");
+        out=nav.observe(stalled(frame(4.7,{-45,0,0}),stall));
+        if(stall>0) require(out.mode==Mode::Automatic&&out.replan==NavigationReplan::None&&out.movement,
+            "a second long ground check does not stop the walk");
+        else require(out.mode==Mode::Off&&speech(out).find("Route is blocked")!=std::string::npos,
+            "a real blockage still stops after its retry");
+    }
+    NavigationFollower held;held.start(Mode::Automatic,frame());
+    require(!held.observe(obstructed(.1,{0,0,0},3.5)).movement,"a grazing contact holds input");
+    auto out=held.observe(stalled(obstructed(2.6,{0,0,0},3.5),2.4));
+    require(out.mode==Mode::Automatic&&!out.movement&&out.speech.empty(),
+        "the hold does not count the mod's own check as time at rest");
+    for(const double bad:{-1.,std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN()}) {
+        NavigationFollower invalid;invalid.start(Mode::Automatic,frame());
+        require(invalid.observe(stalled(frame(2),bad)).mode==Mode::Off,"an unusable stall time cannot pause the timers");
+    }
+    NavigationFollower clamped;clamped.start(Mode::Automatic,frame());
+    require(clamped.observe(stalled(frame(2),10)).replan==NavigationReplan::None,"a stall covers the time since the last frame");
+    out=clamped.observe(frame(3.6));
+    require(out.replan==NavigationReplan::Blocked&&out.blocked_progress&&std::abs(out.blocked_progress->seconds-1.6)<1e-9,
+        "a stall longer than the time since the last frame credits only that time");
+}
 void surface_following_corridor_and_progress() {
     auto pending=frame();pending.ground->requires_surface=true;NavigationFollower unfinished;
     require(unfinished.start(Mode::Automatic,pending).mode==Mode::Off,"coarse slope relaxation is not sufficient proof for automatic movement");
@@ -848,8 +1074,9 @@ void directional_beacon() {
 }
 int main() {
     try {
+        failed_floor_turn_renews_expired_proof();
         native_walking_basis();activation_endpoint_arrival();native_agent_and_speed_policy();capsule_speed_bound();manual_and_auto();corners_and_replanning();cancellation_guards();freshness_blocking_and_geometry();arrival_and_explicit_mode_switch();
-        chatter_and_turns();manual_without_ground_proof();active_target_following();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();surface_following_corridor_and_progress();
+        chatter_and_turns();manual_without_ground_proof();active_target_following();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();grazing_obstruction_holds_before_stopping();own_ground_check_is_not_lost_progress();stall_credit_edges();real_block_under_repeated_checks();surface_following_corridor_and_progress();
         verified_capsule_routes();walking_path_around_a_town_building();nearby_target_does_not_require_a_route();capsule_route_renewal_keeps_the_turn();
         slow_progress_into_a_narrow_interaction();reroute_from_live_position();directional_beacon();manual_beacon_tracks_live_position();rowing_around_obstacles();
         std::cout<<"Navigation follower checks passed\n";return 0;

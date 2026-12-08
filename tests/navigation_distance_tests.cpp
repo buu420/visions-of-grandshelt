@@ -108,6 +108,10 @@ void speed_policy() {
         normal->budget.horizon_metres>=full_speed->stop_margin_metres+13*.6+2,
         "lookahead must support full speed while braking uses the current velocity");
     require(normal->budget.max_native_calls>160,"per-update work allowance must support the live speed, independent of journey length");
+    require(std::abs(idle->brake_reserve_metres-1.5)<1e-9&&std::abs(normal->brake_reserve_metres-2.25)<1e-9,
+        "the brake reserve is the fixed reserve plus 0.1 seconds of the current speed");
+    require(std::abs(walking_stop_metres(1.5,2.25)-2.35)<1e-9&&std::abs(walking_stop_metres(6,2.25)-6)<1e-9,
+        "every stop check needs a step of ground past the brake reserve, or the live margin when larger");
     const auto impulse=walking_ground_policy(1300,2000,2048,100);
     require(impulse&&impulse->stop_margin_metres>normal->stop_margin_metres,"current velocity above the retained speed must increase the stopping margin");
     require(!walking_ground_policy(1300,0,0,100)&&!walking_ground_policy(1300,0,2048,0),"unreadable braking or world scale cannot guess coverage");

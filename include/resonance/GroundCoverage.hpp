@@ -34,6 +34,9 @@ struct GroundCoverage {
     // Retain the extent of live capsule/floor proof separately. A longer
     // mesh-only fallback cannot authorize treating a baked height as floor.
     std::optional<SweptGroundPrefix> swept_ground;
+    // An Obstruction from a live capsule contact that started inside geometry.
+    // A grazing contact without penetration may clear after a replan.
+    bool penetrating_contact{};
 };
 // Per-update work bounds supplied by the caller (sized from speed/braking, never
 // from total journey length). Distances are metres along the route's 3D arc.
