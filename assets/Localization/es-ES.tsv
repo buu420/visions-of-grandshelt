@@ -565,7 +565,6 @@ Landing by the large crystal pedestal	Embarcadero junto al gran pedestal de cris
 Landing by the tower ladder	Embarcadero junto a la escalera de la torre
 Landing is available here.	Puedes aterrizar aquí.
 Landing is unavailable here.	No puedes aterrizar aquí.
-Landing on the far bank	Embarcadero en la orilla opuesta
 Large crystal pedestal	Pedestal de cristal grande
 Lasswell	Lasswell
 Leave Amore by the north bridge toward Warden's Cape.	Sal de Amur por el puente norte hacia el Cabo del Guardián.
@@ -692,7 +691,6 @@ No active exit leads to the next Battlefield section.	Ninguna salida activa llev
 No buffs	Sin bonificaciones
 No captured selection or dialogue	No hay una selección ni un diálogo para repetir
 No clear route across the rotating walkways. Try the rotation pedestals.	No hay una ruta despejada por las pasarelas giratorias. Prueba con los pedestales de rotación.
-No current Story crossing could be verified.	No se ha podido comprobar ninguna travesía actual de la historia.
 No current main-story objective is displayed.	No se muestra ningún objetivo de la historia principal.
 No current story objective is displayed.	No se muestra ningún objetivo actual de la historia.
 No debuffs	Sin penalizaciones
@@ -726,7 +724,6 @@ Olderion innkeeper	Responsable de la posada de Olderion
 Olderion soldier	Soldado de Olderion
 On	Activado
 Only available option	Única opción disponible
-Only ordinary walking is supported in this scene.	En esta escena solo se admite la marcha normal.
 Open the door to Jake's office.	Abre la puerta del despacho de Jake.
 Open the door to the elder's home.	Abre la puerta de la casa de la anciana.
 Open the door when the game's interaction appears.	Abre la puerta cuando aparezca la interacción del juego.
@@ -807,7 +804,6 @@ Passage to the first pool	Pasaje al primer estanque
 Passage to the guarded cells	Pasaje a las celdas vigiladas
 Passage to the lower trial	Pasaje a la prueba inferior
 Passage to the main hall	Pasaje al salón principal
-Passage to the pedestal room	Paso a la sala del pedestal
 Passage to the second pool	Pasaje al segundo estanque
 Passage to the summit rest stop	Pasaje al descanso de la cima
 Passage to the third pool	Paso al tercer estanque
@@ -1004,8 +1000,6 @@ Story objective is unavailable in the current scene.	El objetivo de la historia 
 Story passage	Pasaje de la historia
 Story trail near the Wandering Lands	Sendero de la historia cerca de las Tierras errantes
 Story. No current crossing could be verified.	Historia. No se ha podido comprobar ninguna travesía actual.
-Story. No current flight destination could be verified.	Historia. No se ha podido comprobar ningún destino de vuelo actual.
-Story. {0}	Historia. {0}
 Story. {0} Use manual guidance for the route.	Historia. {0} Usa la guía manual para la ruta.
 Streetcar timetable	Horario del tranvía
 Superior Guard	Guardia superior
@@ -1108,7 +1102,6 @@ The game is paused.	El juego está en pausa.
 The game's navigation system is unavailable in this area.	El sistema de navegación del juego no está disponible en esta zona.
 The ground ahead could not be inspected.	No se ha podido comprobar el suelo que hay delante.
 The inn door is open. Continue through it when the passage is clear.	La puerta de la posada está abierta. Pasa por ella cuando el paso esté libre.
-The left, centre and right pedestals turn the walkways.	Los pedestales izquierdo, central y derecho giran las pasarelas.
 The lift is not ready to board.	El ascensor no está listo para subir.
 The local walking controller could not be verified.	No se ha podido verificar el control de movimiento actual.
 The lower stairs are open. Take the ladder down to the elevator landing.	Las escaleras inferiores están despejadas. Baja por la escalera a la plataforma del ascensor.
@@ -1368,7 +1361,6 @@ Critically weakened	Gravemente debilitado
 {0}, target point {1} higher	{0}, el objetivo está {1} más arriba
 {0}, target point {1} lower	{0}, el objetivo está {1} más abajo
 {0}.	{0}.
-{0}. Checking reachable targets.	{0}. Buscando objetivos alcanzables.
 {0}. {1}	{0}. {1}
 {0}. {1} passage. {2}	{0}. {1} paso. {2}
 {0}. {1} passages. {2}	{0}. {1} pasos. {2}
@@ -1418,3 +1410,8 @@ Equipped by {0}	Equipado por {0}
 another party member	otro miembro del grupo
 {0} increases by {1}	{0} aumenta en {1}
 {0} decreases by {1}	{0} disminuye en {1}
+Connect the centre and right walkways to reach the upper bridge pedestal.	Conecta las pasarelas central y derecha para llegar al pedestal superior del puente.
+Turn the centre pedestal once.	Gira el pedestal central una vez.
+Turn the centre pedestal {0} more times.	Gira el pedestal central {0} veces más.
+Turn the right pedestal once.	Gira el pedestal derecho una vez.
+Turn the right pedestal {0} more times.	Gira el pedestal derecho {0} veces más.

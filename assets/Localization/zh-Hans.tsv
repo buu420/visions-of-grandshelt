@@ -565,7 +565,6 @@ Landing by the large crystal pedestal	大水晶台座旁的靠岸点
 Landing by the tower ladder	高塔梯子旁的靠岸点
 Landing is available here.	可以在此着陆。
 Landing is unavailable here.	无法在此着陆。
-Landing on the far bank	对岸的靠岸点
 Large crystal pedestal	大水晶台座
 Lasswell	拉斯韦尔
 Leave Amore by the north bridge toward Warden's Cape.	从北桥离开阿穆尔镇，前往守护者海角。
@@ -692,7 +691,6 @@ No active exit leads to the next Battlefield section.	没有可用出口通往�
 No buffs	无增益
 No captured selection or dialogue	没有可复读的选项或对话
 No clear route across the rotating walkways. Try the rotation pedestals.	没有穿过旋转走道的畅通路线。请尝试旋转台座。
-No current Story crossing could be verified.	无法确认当前的剧情渡水。
 No current main-story objective is displayed.	当前没有显示主线剧情目标。
 No current story objective is displayed.	没有显示当前剧情目标。
 No debuffs	无减益
@@ -726,7 +724,6 @@ Olderion innkeeper	奥尔德里昂的旅店店主
 Olderion soldier	奥尔德里昂士兵
 On	开启
 Only available option	唯一可用选项
-Only ordinary walking is supported in this scene.	此场景仅支持普通行走。
 Open the door to Jake's office.	打开杰科办公室的门。
 Open the door to the elder's home.	打开婆婆家的门。
 Open the door when the game's interaction appears.	当游戏的互动提示出现时打开门。
@@ -807,7 +804,6 @@ Passage to the first pool	通往第一个水池的通道
 Passage to the guarded cells	通往有守卫的牢房的通道
 Passage to the lower trial	通往下层试炼的通道
 Passage to the main hall	通往大厅的通道
-Passage to the pedestal room	通往台座房间的通道
 Passage to the second pool	通往第二个水池的通道
 Passage to the summit rest stop	通往顶层休息点的通道
 Passage to the third pool	通往第三处水池的通道
@@ -1004,8 +1000,6 @@ Story objective is unavailable in the current scene.	当前场景无法获取剧
 Story passage	剧情通道
 Story trail near the Wandering Lands	漂浮大陆附近的剧情小路
 Story. No current crossing could be verified.	剧情。无法确认当前的渡水。
-Story. No current flight destination could be verified.	剧情。无法确认当前的飞行目的地。
-Story. {0}	剧情。{0}
 Story. {0} Use manual guidance for the route.	剧情。{0}此路线请使用手动引导。
 Streetcar timetable	路面电车时刻表
 Superior Guard	坚实防御
@@ -1108,7 +1102,6 @@ The game is paused.	游戏已暂停。
 The game's navigation system is unavailable in this area.	该区域无法使用游戏的导航系统。
 The ground ahead could not be inspected.	无法检查前方地面。
 The inn door is open. Continue through it when the passage is clear.	旅店的门已打开。待通道畅通时穿过去。
-The left, centre and right pedestals turn the walkways.	左、中、右三个台座可以转动通道。
 The lift is not ready to board.	升降机尚未准备好搭乘。
 The local walking controller could not be verified.	无法确认当前的行走控制。
 The lower stairs are open. Take the ladder down to the elevator landing.	下层楼梯已畅通。沿梯子下到电梯平台。
@@ -1368,7 +1361,6 @@ Critically weakened	濒危
 {0}, target point {1} higher	{0}，目标高出{1}
 {0}, target point {1} lower	{0}，目标低{1}
 {0}.	{0}。
-{0}. Checking reachable targets.	{0}。正在检查可到达的目标。
 {0}. {1}	{0}。{1}
 {0}. {1} passage. {2}	{0}。经过{1}个通道。{2}
 {0}. {1} passages. {2}	{0}。经过{1}个通道。{2}
@@ -1418,3 +1410,8 @@ Equipped by {0}	{0}已装备
 another party member	其他队员
 {0} increases by {1}	{0}增加{1}
 {0} decreases by {1}	{0}减少{1}
+Connect the centre and right walkways to reach the upper bridge pedestal.	连接中央和右侧的走道，前往上层桥的台座。
+Turn the centre pedestal once.	转动中央台座一次。
+Turn the centre pedestal {0} more times.	再转动中央台座 {0} 次。
+Turn the right pedestal once.	转动右侧台座一次。
+Turn the right pedestal {0} more times.	再转动右侧台座 {0} 次。

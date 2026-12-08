@@ -565,7 +565,6 @@ Landing by the large crystal pedestal	큰 크리스털 받침대 옆 선착장
 Landing by the tower ladder	탑 사다리 옆 선착장
 Landing is available here.	여기에 착륙할 수 있습니다.
 Landing is unavailable here.	여기에는 착륙할 수 없습니다.
-Landing on the far bank	건너편 선착장
 Large crystal pedestal	큰 크리스털 받침대
 Lasswell	라스웰
 Leave Amore by the north bridge toward Warden's Cape.	북쪽 다리로 아무르 마을을 떠나 수호자의 곶으로 가세요.
@@ -692,7 +691,6 @@ No active exit leads to the next Battlefield section.	전장의 다음 구역으
 No buffs	강화 효과 없음
 No captured selection or dialogue	다시 읽을 선택 항목이나 대화가 없음
 No clear route across the rotating walkways. Try the rotation pedestals.	회전 통로를 건너는 막힘 없는 경로가 없습니다. 회전 받침대를 사용해 보세요.
-No current Story crossing could be verified.	현재 스토리 수상 이동을 확인할 수 없었습니다.
 No current main-story objective is displayed.	현재 표시된 메인 스토리 목표가 없습니다.
 No current story objective is displayed.	현재 스토리 목표가 표시되어 있지 않습니다.
 No debuffs	약화 효과 없음
@@ -726,7 +724,6 @@ Olderion innkeeper	올데리온 숙소 주인
 Olderion soldier	올데리온 병사
 On	켜기
 Only available option	선택 가능한 유일한 옵션
-Only ordinary walking is supported in this scene.	이 장면에서는 일반 걷기만 지원됩니다.
 Open the door to Jake's office.	제이크의 사무실 문을 여세요.
 Open the door to the elder's home.	할머니의 집 문을 여세요.
 Open the door when the game's interaction appears.	게임의 상호작용 표시가 나타나면 문을 여세요.
@@ -807,7 +804,6 @@ Passage to the first pool	첫 번째 물웅덩이로 가는 통로
 Passage to the guarded cells	경비가 있는 감방으로 가는 통로
 Passage to the lower trial	아래쪽 시련으로 가는 통로
 Passage to the main hall	중앙 홀로 가는 통로
-Passage to the pedestal room	받침대가 있는 방으로 가는 통로
 Passage to the second pool	두 번째 물웅덩이로 가는 통로
 Passage to the summit rest stop	정상 휴식처로 가는 통로
 Passage to the third pool	세 번째 물웅덩이로 가는 통로
@@ -1004,8 +1000,6 @@ Story objective is unavailable in the current scene.	현재 장면에서는 스�
 Story passage	스토리 통로
 Story trail near the Wandering Lands	부유 대륙 근처의 스토리 길
 Story. No current crossing could be verified.	스토리. 현재 수상 이동을 확인할 수 없었습니다.
-Story. No current flight destination could be verified.	스토리. 현재 비행 목적지를 확인할 수 없었습니다.
-Story. {0}	스토리. {0}
 Story. {0} Use manual guidance for the route.	스토리. {0} 이 경로에는 수동 안내를 사용하세요.
 Streetcar timetable	노면 전차 시간표
 Superior Guard	수페리어 가드
@@ -1108,7 +1102,6 @@ The game is paused.	게임이 일시 정지되었습니다.
 The game's navigation system is unavailable in this area.	이 지역에서는 게임의 길 찾기 시스템을 사용할 수 없습니다.
 The ground ahead could not be inspected.	앞쪽 지면을 확인할 수 없습니다.
 The inn door is open. Continue through it when the passage is clear.	숙소 문이 열려 있습니다. 통로가 비면 지나가세요.
-The left, centre and right pedestals turn the walkways.	왼쪽, 중앙, 오른쪽 받침대로 통로를 회전시킬 수 있습니다.
 The lift is not ready to board.	리프트에 아직 탑승할 수 없습니다.
 The local walking controller could not be verified.	현재 보행 조작을 확인할 수 없습니다.
 The lower stairs are open. Take the ladder down to the elevator landing.	아래쪽 계단이 열렸습니다. 사다리를 타고 엘리베이터 승강장으로 내려가세요.
@@ -1368,7 +1361,6 @@ Critically weakened	빈사 상태
 {0}, target point {1} higher	{0}, 목표 지점은 {1} 더 높습니다
 {0}, target point {1} lower	{0}, 목표 지점은 {1} 더 낮습니다
 {0}.	{0}.
-{0}. Checking reachable targets.	{0}. 도달할 수 있는 대상을 확인하고 있습니다.
 {0}. {1}	{0}. {1}
 {0}. {1} passage. {2}	{0}. 통과 지점 {1}곳. {2}
 {0}. {1} passages. {2}	{0}. 통과 지점 {1}곳. {2}
@@ -1418,3 +1410,8 @@ Equipped by {0}	{0} 장착 중
 another party member	다른 파티원
 {0} increases by {1}	{0} {1} 증가
 {0} decreases by {1}	{0} {1} 감소
+Connect the centre and right walkways to reach the upper bridge pedestal.	중앙과 오른쪽 통로를 연결해 위쪽 다리 받침대로 가세요.
+Turn the centre pedestal once.	중앙 받침대를 한 번 돌리세요.
+Turn the centre pedestal {0} more times.	중앙 받침대를 {0}번 더 돌리세요.
+Turn the right pedestal once.	오른쪽 받침대를 한 번 돌리세요.
+Turn the right pedestal {0} more times.	오른쪽 받침대를 {0}번 더 돌리세요.

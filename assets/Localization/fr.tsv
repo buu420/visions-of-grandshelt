@@ -565,7 +565,6 @@ Landing by the large crystal pedestal	Débarcadère près du grand piédestal de
 Landing by the tower ladder	Débarcadère près de l’échelle de la tour
 Landing is available here.	Vous pouvez atterrir ici.
 Landing is unavailable here.	Vous ne pouvez pas atterrir ici.
-Landing on the far bank	Débarcadère sur la rive opposée
 Large crystal pedestal	Grand piédestal de cristal
 Lasswell	Lasswell
 Leave Amore by the north bridge toward Warden's Cape.	Quittez Amore par le pont nord, vers le Cap du Gardien.
@@ -692,7 +691,6 @@ No active exit leads to the next Battlefield section.	Aucune sortie active ne m�
 No buffs	Aucun bonus
 No captured selection or dialogue	Aucune sélection ni aucun dialogue à relire
 No clear route across the rotating walkways. Try the rotation pedestals.	Aucun itinéraire dégagé à travers les passerelles rotatives. Essayez les socles de rotation.
-No current Story crossing could be verified.	Aucune traversée actuelle du scénario n’a pu être vérifiée.
 No current main-story objective is displayed.	Aucun objectif principal n’est affiché actuellement.
 No current story objective is displayed.	Aucun objectif du scénario n’est affiché.
 No debuffs	Aucun malus
@@ -726,7 +724,6 @@ Olderion innkeeper	Aubergiste d’Olderion
 Olderion soldier	Soldat d’Olderion
 On	Activé
 Only available option	Seul choix possible
-Only ordinary walking is supported in this scene.	Seule la marche ordinaire est prise en charge dans cette scène.
 Open the door to Jake's office.	Ouvrez la porte du bureau de Jake.
 Open the door to the elder's home.	Ouvrez la porte de la maison de l’Ancienne.
 Open the door when the game's interaction appears.	Ouvrez la porte quand l’interaction du jeu apparaît.
@@ -807,7 +804,6 @@ Passage to the first pool	Passage vers le premier bassin
 Passage to the guarded cells	Passage vers les cellules gardées
 Passage to the lower trial	Passage vers l’épreuve inférieure
 Passage to the main hall	Passage vers la grande salle
-Passage to the pedestal room	Passage vers la salle du piédestal
 Passage to the second pool	Passage vers le deuxième bassin
 Passage to the summit rest stop	Passage vers la halte du sommet
 Passage to the third pool	Passage vers le troisième bassin
@@ -1004,8 +1000,6 @@ Story objective is unavailable in the current scene.	L’objectif du scénario e
 Story passage	Passage du scénario
 Story trail near the Wandering Lands	Sentier du scénario près des Terres errantes
 Story. No current crossing could be verified.	Scénario. Aucune traversée actuelle n’a pu être vérifiée.
-Story. No current flight destination could be verified.	Scénario. Aucune destination de vol actuelle n’a pu être vérifiée.
-Story. {0}	Scénario. {0}
 Story. {0} Use manual guidance for the route.	Scénario. {0} Utilisez le guidage manuel pour l’itinéraire.
 Streetcar timetable	Horaires du tramway
 Superior Guard	Garde supérieure
@@ -1108,7 +1102,6 @@ The game is paused.	Le jeu est en pause.
 The game's navigation system is unavailable in this area.	Le système de navigation du jeu est indisponible dans cette zone.
 The ground ahead could not be inspected.	Le sol devant vous n’a pas pu être vérifié.
 The inn door is open. Continue through it when the passage is clear.	La porte de l’auberge est ouverte. Franchissez-la quand le passage est libre.
-The left, centre and right pedestals turn the walkways.	Les piédestaux gauche, central et droit font tourner les passerelles.
 The lift is not ready to board.	L’ascenseur n’est pas prêt pour l’embarquement.
 The local walking controller could not be verified.	La commande de déplacement actuelle n’a pas pu être confirmée.
 The lower stairs are open. Take the ladder down to the elevator landing.	L’escalier inférieur est dégagé. Prenez l’échelle pour descendre au palier de l’ascenseur.
@@ -1368,7 +1361,6 @@ Critically weakened	Gravement affaibli
 {0}, target point {1} higher	{0}, cible située {1} plus haut
 {0}, target point {1} lower	{0}, cible située {1} plus bas
 {0}.	{0}.
-{0}. Checking reachable targets.	{0}. Recherche des cibles accessibles.
 {0}. {1}	{0}. {1}
 {0}. {1} passage. {2}	{0}. {1} passage. {2}
 {0}. {1} passages. {2}	{0}. {1} passages. {2}
@@ -1418,3 +1410,8 @@ Equipped by {0}	Équipé par {0}
 another party member	un autre membre de l’équipe
 {0} increases by {1}	{0} augmente de {1}
 {0} decreases by {1}	{0} diminue de {1}
+Connect the centre and right walkways to reach the upper bridge pedestal.	Reliez les passerelles centrale et droite pour atteindre le piédestal supérieur du pont.
+Turn the centre pedestal once.	Tournez le piédestal central une fois.
+Turn the centre pedestal {0} more times.	Tournez le piédestal central encore {0} fois.
+Turn the right pedestal once.	Tournez le piédestal de droite une fois.
+Turn the right pedestal {0} more times.	Tournez le piédestal de droite encore {0} fois.
