@@ -1551,21 +1551,31 @@ struct NavigationProjection {
     bool on_mesh{};
     Vec3 position;
 };
-std::optional<NavigationProjection> project_navigation(UObject* pawn,UObject* system,UObject* mesh,
-        Vec3 point,Vec3 extent={}) {
-    alignas(16) std::array<std::byte,104> params{};
+using ProjectionParams=std::array<std::byte,104>;
+UFunction* projection_function(UObject* system) {
+    return navigation_function(system,L"K2_ProjectPointToNavigation",96,static_cast<int>(sizeof(ProjectionParams)));
+}
+// For many projections in one synchronous check: function comes from
+// projection_function(system) at the start of that check. The system is still
+// checked on every call; only the function lookup is shared.
+std::optional<NavigationProjection> project_navigation_with(UFunction* function,UObject* pawn,UObject* system,
+        UObject* mesh,Vec3 point,Vec3 extent={}) {
+    if(!function||!valid(system))return {};
+    alignas(16) ProjectionParams params{};
     nav_put(params,0,pawn);
     nav_put(params,8,point);
     nav_put(params,56,mesh);
     nav_put(params,72,extent);
-    auto* function=navigation_function(system,L"K2_ProjectPointToNavigation",96,static_cast<int>(params.size()));
-    if(!function)return {};
     stage="native navigation K2_ProjectPointToNavigation";
     system->ProcessEvent(function,params.data());
     if(!nav_get<bool>(params,96))return NavigationProjection{};
     const auto surface=nav_get<Vec3>(params,32);
     if(!finite(surface))return {};
     return NavigationProjection{true,surface};
+}
+std::optional<NavigationProjection> project_navigation(UObject* pawn,UObject* system,UObject* mesh,
+        Vec3 point,Vec3 extent={}) {
+    return project_navigation_with(projection_function(system),pawn,system,mesh,point,extent);
 }
 direct_nav::Api direct_navigation_api() {
     return direct_nav::exact_build_api([](const void* weak)->void* {
@@ -2913,19 +2923,29 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
     constexpr std::size_t max_corner_rechecks=8;
     direct_nav::SurfaceRayRetry corner_retry{scale*.025,0};
     std::size_t verified_corners=0;
+    // All mesh rays of this check share one pointer validation.
+    direct_nav::RaySession rays(mesh);
+    bool fine_proof=false;
     probe.blocked=[&](Vec3 a,Vec3 b)->std::optional<bool> {
         if(!valid(mesh))return {};
         stage="native selected-mesh ground ray";
         Vec3 hit;
         const auto retries=corner_retry.remaining;
-        const auto blocked=direct_nav::raycast(mesh,a,b,&hit,&corner_retry);
+        const auto blocked=rays.raycast(a,b,&hit,&corner_retry);
         if(retries!=corner_retry.remaining&&blocked&&!*blocked)++verified_corners;
         if(blocked&&*blocked)obstruction=std::array{a,b,hit};
         return blocked;
     };
+    // One function lookup serves every projection of this synchronous check.
+    auto* const projection=projection_function(library);
+    std::size_t projections=0;
+    double project_us=0;
     probe.project=[&](Vec3 point)->std::optional<Vec3> {
         stage="native selected-mesh ground projection";
-        const auto surface=project_navigation(pawn,library,mesh,point,extent);
+        const auto projection_started=std::chrono::steady_clock::now();
+        const auto surface=project_navigation_with(projection,pawn,library,mesh,point,extent);
+        ++projections;
+        project_us+=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-projection_started).count();
         return surface&&surface->on_mesh?std::optional<Vec3>{surface->position}:std::nullopt;
     };
     const auto local_budget=ground_window_budget(path,native_budget);
@@ -3176,6 +3196,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
         } else {
             // Preserve the existing fine mesh proof for ground the native
             // mover can step onto, where a straight capsule sweep stops.
+            fine_proof=true;
             const auto surface=surface_following_budget(native_budget);
             const auto funded=surface?surface_window_budget(path,*surface):std::nullopt;
             if(!funded)return fail("The walking surface inspection could not be prepared.");
@@ -3189,6 +3210,13 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
     if(actor_world(pawn)!=world||!current_walking_mesh(pawn,library,mesh))return fail("The walking area changed during its ground check.");
     if(!coverage)return fail("The ground ahead could not be inspected.");
     report_capsule_failure();
+    // After a fine surface proof, log the native ray and projection cost of
+    // the whole check and the part of the ray time spent validating pointers.
+    if(const auto& cost=rays.stats();fine_proof)
+        log("NAV ground rays rays="+std::to_string(cost.rays)+" validations="+std::to_string(cost.validations)+
+            " ray_us="+std::to_string(cost.ray_us)+" validate_us="+std::to_string(cost.validate_us)+
+            " max_ray_us="+std::to_string(cost.max_ray_us)+" projections="+std::to_string(projections)+
+            " project_us="+std::to_string(project_us));
     if(!used_capsule&&coverage->limit==GroundLimit::Obstruction&&obstruction) {
         const auto point=[](Vec3 p){return std::to_string(p.x)+","+std::to_string(p.y)+","+std::to_string(p.z);};
         static std::string previous;

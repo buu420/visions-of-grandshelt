@@ -3,6 +3,7 @@
 #include "resonance/DirectNavigation.hpp"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -192,20 +193,54 @@ std::optional<ProjectedPoint> project_point(void* mesh,Vec3 point) {
     return result.polygon&&finite(result.position)?std::optional{result}:std::nullopt;
 }
 std::optional<bool> raycast(void* mesh,Vec3 start,Vec3 end,Vec3* impact,SurfaceRayRetry* retry) {
-    using Ray=bool (__fastcall*)(void*,const Vec3*,const Vec3*,Vec3*,void*,Shared*,const void*);
+    return RaySession(mesh).raycast(start,end,impact,retry);
+}
+namespace {
+using Ray=bool (__fastcall*)(void*,const Vec3*,const Vec3*,Vec3*,void*,Shared*,const void*);
+struct RayPointers {Ray callback{};Shared filter;RaySlots slots{};};
+// Plain reads only, done for every ray. The VirtualQuery checks are in
+// ray_pointers_valid. Live reference counts must stay positive on every ray.
+std::optional<RayPointers> ray_pointers(void* mesh) {
+    const auto callback=read<Ray>(mesh,0x378);
+    const auto filter=read<Shared>(mesh,0x400);
+    if(!callback||!*callback||!filter||!filter->object||!filter->controller)return {};
+    const auto controller=filter->controller;
+    const auto strong=read<LONG>(controller,8),weak=read<LONG>(controller,12);
+    const auto table=read<void*>(controller);
+    if(!strong||*strong<=0||!weak||*weak<=0||!table||!*table)return {};
+    const auto destroy=read<void*>(*table),erase=read<void*>(*table,8);
+    if(!destroy||!erase)return {};
+    return RayPointers{*callback,*filter,
+        {reinterpret_cast<const void*>(*callback),filter->object,controller,*table,*destroy,*erase}};
+}
+bool ray_pointers_valid(const RaySlots& slots) {
+    return executable(slots[0])&&writable_counts(slots[2])&&executable(slots[4])&&executable(slots[5]);
+}
+}
+std::optional<bool> RaySession::raycast(Vec3 start,Vec3 end,Vec3* impact,SurfaceRayRetry* retry) {
+    const auto started=std::chrono::steady_clock::now();
+    struct Timer {
+        RayStats& stats;std::chrono::steady_clock::time_point started;
+        ~Timer() {
+            const auto us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-started).count();
+            stats.ray_us+=us;stats.max_ray_us=std::max(stats.max_ray_us,us);
+        }
+    } timer{validation_.stats,started};
+    auto* const mesh=mesh_;
     if(!finite(start)||!finite(end))return {};
     struct NativeRay {Vec3 hit;bool blocked;};
     const auto query=[&](Vec3 a,Vec3 b,bool* end_in_corridor=nullptr)->std::optional<NativeRay> {
-        const auto callback=read<Ray>(mesh,0x378);
-        const auto filter=default_filter(mesh);
-        if(!callback||!executable(reinterpret_cast<void*>(*callback))||!filter)return {};
-        Shared transferred=*filter;
+        const auto pointers=ray_pointers(mesh);
+        if(!pointers||!validation_.check(pointers->slots,ray_pointers_valid))return {};
+        const auto callback=pointers->callback;
+        ++validation_.stats.rays;
+        Shared transferred=pointers->filter;
         InterlockedIncrement(reinterpret_cast<volatile LONG*>(static_cast<std::byte*>(transferred.controller)+8));
         const auto unwritten=std::numeric_limits<double>::quiet_NaN();
         Vec3 hit{unwritten,unwritten,unwritten};
         // The callback consumes this copy and optionally writes the native
         // FNavigationRaycastAdditionalResults endpoint-in-corridor byte.
-        const bool blocked=(*callback)(mesh,&a,&b,&hit,end_in_corridor,&transferred,nullptr);
+        const bool blocked=callback(mesh,&a,&b,&hit,end_in_corridor,&transferred,nullptr);
         if(!finite(hit))return {};
         return NativeRay{hit,blocked};
     };

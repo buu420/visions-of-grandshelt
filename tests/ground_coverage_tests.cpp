@@ -1,4 +1,5 @@
 #include "resonance/GroundCoverage.hpp"
+#include "resonance/RayValidation.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -447,6 +448,78 @@ void unlimited_call_budget_still_stops_at_the_horizon() {
     require(u.limit==GroundLimit::Horizon&&near(u.metres,12)&&u.native_calls==s.native_calls,
         "a maximal call budget is bounded by the horizon, not overflowed");
 }
+// The rays of one ground check share one pointer validation. The fine proof
+// must be the same, sample for sample, as when every ray validates again.
+namespace session {
+const int callback{},filter{},replaced{};
+struct Native {RaySlots slots{&callback,&filter,&filter,&filter,&callback,&callback};bool valid{true};std::size_t validated{};};
+struct Run {GroundCoverage coverage;Probe probe;};
+Run run(Native& native,bool shared_session,std::function<void(std::size_t,Native&)> before_ray={}) {
+    RayValidation shared;std::size_t rays=0;
+    Run result;result.probe.surface=ground(terrain_break);
+    result.probe.ray=[&](Vec3,Vec3)->std::optional<bool> {
+        if(before_ray)before_ray(rays,native);
+        ++rays;
+        RayValidation fresh;
+        auto& validation=shared_session?shared:fresh;
+        if(!validation.check(native.slots,[&](const RaySlots&){++native.validated;return native.valid;}))return std::nullopt;
+        return false;
+    };
+    result.coverage=plan(path({{0,0,0},{1000,0,200}}),result.probe,fine(30));
+    return result;
+}
+bool equal(const Run& a,const Run& b) {
+    const auto& x=a.coverage;const auto& y=b.coverage;
+    return x.limit==y.limit&&x.metres==y.metres&&x.reaches_end==y.reaches_end&&x.native_calls==y.native_calls&&
+        x.end.segment==y.end.segment&&x.end.fraction==y.end.fraction&&same(x.end_point,y.end_point,0)&&
+        x.follow_surface==y.follow_surface&&a.probe.rays.size()==b.probe.rays.size()&&
+        a.probe.projections.size()==b.probe.projections.size()&&
+        std::equal(a.probe.rays.begin(),a.probe.rays.end(),b.probe.rays.begin(),
+            [](const auto& p,const auto& q){return same(p.first,q.first,0)&&same(p.second,q.second,0);});
+}
+Run per_ray() {
+    Native native;auto result=run(native,false);
+    require(result.coverage.reaches_end&&result.probe.rays.size()>500&&native.validated==result.probe.rays.size(),
+        "without a session every fine-proof ray validates its pointers");
+    return result;
+}
+}
+void ray_session_validates_once_and_keeps_the_proof() {
+    session::Native once;
+    const auto with=session::run(once,true);
+    require(session::equal(session::per_ray(),with),"a ray session leaves the fine proof unchanged");
+    require(once.validated==1,"a ray session validates its pointers once for all rays of the check");
+}
+void ray_session_revalidates_a_changed_slot() {
+    session::Native moved;
+    const auto swapped=session::run(moved,true,[](std::size_t ray,session::Native& native){if(ray==200)native.slots[1]=&session::replaced;});
+    require(session::equal(session::per_ray(),swapped)&&moved.validated==2,"a changed pointer slot is validated again before its ray");
+    for(std::size_t slot=0;slot<RaySlots{}.size();++slot) {
+        RayValidation validation;session::Native native;
+        const auto check=[&]{return validation.check(native.slots,[&](const RaySlots&){++native.validated;return native.valid;});};
+        require(check()&&check()&&native.validated==1,"unchanged slots are validated once");
+        native.slots[slot]=&session::replaced;
+        require(check()&&native.validated==2,"each pointer slot alone is validated again when it changes");
+    }
+}
+void ray_session_failed_validation_reports_no_ray() {
+    const auto full=session::per_ray();
+    session::Native broken;
+    const auto failed=session::run(broken,true,[](std::size_t ray,session::Native& native) {
+        if(ray==200){native.slots[1]=&session::replaced;native.valid=false;}
+    });
+    require(failed.coverage.limit==GroundLimit::Unreadable&&failed.coverage.metres>0&&
+        failed.coverage.metres<full.coverage.metres&&failed.probe.rays.size()==201&&broken.validated==2,
+        "a failed validation ends the proof as unreadable, never as a clear ray");
+    // A slot that failed must fail again on the next ray; it is never cached as passed.
+    RayValidation validation;session::Native native;
+    const auto check=[&]{return validation.check(native.slots,[&](const RaySlots&){++native.validated;return native.valid;});};
+    require(check(),"valid slots pass");
+    native.slots[0]=&session::replaced;native.valid=false;
+    require(!check()&&!check()&&native.validated==3,"failed slots are validated again and fail on every ray");
+    native.slots[0]=&session::callback;native.valid=true;
+    require(check()&&native.validated==4,"restored slots are validated again before they pass");
+}
 }
 void aligned_terraces_cannot_bypass_surface_verification() {
     const auto stairs=path({{0,0,0},{2000,0,200}});
@@ -488,7 +561,7 @@ void capsule_floor_uses_live_support_without_skipping_obstacles() {
         "a different floor cannot verify the native route");
 }
 int main() {
-    const std::array<std::pair<const char*,void(*)()>,27> tests{{
+    const std::array<std::pair<const char*,void(*)()>,30> tests{{
         {"long_paths_have_equal_near_prefix_cost",long_paths_have_equal_near_prefix_cost},
         {"short_path_reaches_true_end",short_path_reaches_true_end},
         {"dense_collinear_vertices_are_resampled_along_the_arc",dense_collinear_vertices_are_resampled_along_the_arc},
@@ -515,7 +588,10 @@ int main() {
         {"aligned_terraces_cannot_bypass_surface_verification",aligned_terraces_cannot_bypass_surface_verification},
         {"capsule_floor_uses_live_support_without_skipping_obstacles",capsule_floor_uses_live_support_without_skipping_obstacles},
         {"coincident_spacing_is_an_invalid_budget",coincident_spacing_is_an_invalid_budget},
-        {"unlimited_call_budget_still_stops_at_the_horizon",unlimited_call_budget_still_stops_at_the_horizon}}};
+        {"unlimited_call_budget_still_stops_at_the_horizon",unlimited_call_budget_still_stops_at_the_horizon},
+        {"ray_session_validates_once_and_keeps_the_proof",ray_session_validates_once_and_keeps_the_proof},
+        {"ray_session_revalidates_a_changed_slot",ray_session_revalidates_a_changed_slot},
+        {"ray_session_failed_validation_reports_no_ray",ray_session_failed_validation_reports_no_ray}}};
     int failures=0;
     for(const auto& [name,test]:tests) {
         std::cout<<"RUN  "<<name<<std::endl; // Flushed so a crash still names its group.

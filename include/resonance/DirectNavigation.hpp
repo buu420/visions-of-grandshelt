@@ -1,5 +1,6 @@
 #pragma once
 #include "resonance/Core.hpp"
+#include "resonance/RayValidation.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -42,4 +43,18 @@ struct SurfaceRayRetry {double max_length{};std::size_t remaining{};};
 // True means a hit before the requested end. On a readable result, hit reports
 // the forward native impact position, including when the segment reaches its end.
 std::optional<bool> raycast(void* mesh,Vec3 start,Vec3 end,Vec3* hit=nullptr,SurfaceRayRetry* retry=nullptr);
+// The rays of one synchronous check on one mesh, on the game thread. Each ray
+// reads the native pointers and reference counts again. Page protection is
+// checked on the first ray and again only when a pointer value changes, so a
+// session must not outlive one check, for example by being kept across frames.
+// A ray whose pointers fail reports no result.
+class RaySession {
+public:
+    explicit RaySession(void* mesh):mesh_(mesh){}
+    std::optional<bool> raycast(Vec3 start,Vec3 end,Vec3* hit=nullptr,SurfaceRayRetry* retry=nullptr);
+    const RayStats& stats() const {return validation_.stats;}
+private:
+    void* mesh_{};
+    RayValidation validation_;
+};
 }
