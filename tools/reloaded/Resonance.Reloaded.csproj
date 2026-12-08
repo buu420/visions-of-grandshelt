@@ -4,8 +4,11 @@
     <AssemblyName>Resonance.Reloaded</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ReloadedSdk Condition="'$(ReloadedSdk)' == ''">D:/FFRSAccess/deps/reloaded-streamlined-x64/Loader/X64</ReloadedSdk>
   </PropertyGroup>
+  <Target Name="RequireReloadedSdk" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(ReloadedSdk)' == '' Or !Exists('$(ReloadedSdk)/Reloaded.Mod.Loader.dll')"
+      Text="Set -p:ReloadedSdk=&lt;folder&gt; to the Reloaded 1.30.1 Loader/X64 folder; see docs/BUILD.md." />
+  </Target>
   <ItemGroup>
     <Reference Include="Reloaded.Mod.Loader" HintPath="$(ReloadedSdk)/Reloaded.Mod.Loader.dll" />
     <Reference Include="Reloaded.Mod.Loader.IO" HintPath="$(ReloadedSdk)/Reloaded.Mod.Loader.IO.dll" />
