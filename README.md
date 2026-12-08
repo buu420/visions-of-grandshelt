@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+In 0.2.92, auto-walk renews an expired route after a slow turn check. Ground checks and reader lookups reuse more of their work, and each launch keeps the preceding session’s log. [0.2.92 beta notes](docs/release-notes-0.2.92.md)
+
 In 0.2.91, you can browse destinations, revealed map markers and tracked side quests while flying the Enterprise. Shop menus read prices in gil, owned counts and the selected quantity. [0.2.91 beta notes](docs/release-notes-0.2.91.md)
 
 In 0.2.90, Story guides you through the Weapons Factory rotation puzzle. Equipment reads the equipped marker and the previewed stat changes, and auto-walk can cross the reported narrow ramp in Kolobos Ruins. [0.2.90 beta notes](docs/release-notes-0.2.90.md)
