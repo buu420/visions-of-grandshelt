@@ -35,6 +35,7 @@ A switch's	Interruptor
 A treasure chest's	Cofre
 A walking route to {0} is unavailable from here.	No hay una ruta a pie disponible desde aquí hasta {0}.
 Ability	Habilidad
+Above {0}.	Sobre {0}.
 Accessibility Options	Opciones de accesibilidad
 Accessibility Options is in the System menu. In battle, Home and End choose an ally to review. H reads HP, M reads MP, L reads gauges, F2 reads buffs, and F3 reads debuffs. Press the left stick in battle for controller status.	Opciones de accesibilidad está en el menú Sistema. En combate, Inicio y Fin eligen un aliado para consultar su estado. H lee la VIT. M lee los PM. L lee las barras. F2 lee las bonificaciones y F3 las penalizaciones. Pulsa la palanca izquierda en combate para consultar el estado con el mando.
 Accessibility Options. Left and right adjust the selected value. Back returns to System Menu.	Opciones de accesibilidad. Izquierda y derecha ajustan el valor seleccionado. Atrás vuelve al menú de pausa.
@@ -188,6 +189,7 @@ Checked	Marcado
 Chocobo	Chocobo
 Choose a destination first.	Elige primero un destino.
 Choose a target with Page Up or Page Down, or F6 and F7.	Elige un objetivo con Re Pág o Av Pág, o con F6 y F7.
+Choose a visible flight target.	Elige un destino visible para el vuelo.
 Circle	botón Círculo
 Climb back onto the shelf.	Vuelve a subir al estante.
 Climb back up from the lower ledge.	Vuelve a subir desde el saliente inferior.
@@ -561,6 +563,8 @@ Landing below the water pedestal	Embarcadero bajo el pedestal del nivel del agua
 Landing by the central hall passage	Embarcadero junto al pasadizo a la sala central
 Landing by the large crystal pedestal	Embarcadero junto al gran pedestal de cristal
 Landing by the tower ladder	Embarcadero junto a la escalera de la torre
+Landing is available here.	Puedes aterrizar aquí.
+Landing is unavailable here.	No puedes aterrizar aquí.
 Landing on the far bank	Embarcadero en la orilla opuesta
 Large crystal pedestal	Pedestal de cristal grande
 Lasswell	Lasswell
@@ -697,6 +701,7 @@ No enabled story continuation is available in this area.	No hay ninguna continua
 No enabled tutorial controls are shown.	No se muestra ningún control habilitado del tutorial.
 No reachable targets in this area.	No hay objetivos alcanzables en esta zona.
 No supported capsule overlap at this exit could be verified.	No se ha podido comprobar en esta salida un solapamiento compatible con la cápsula del personaje.
+No visible flight targets.	No hay destinos de vuelo visibles.
 North bridge out of Amore	Puente norte para salir de Amur
 North entrance to Amore	Entrada norte a Amur
 North entrance to Waterfall Way	Entrada norte al Paso de la catarata

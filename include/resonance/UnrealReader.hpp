@@ -195,6 +195,12 @@ private:
     std::uint64_t controller_epoch_{1};
     std::string navigation_speech_stop_pending_;
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
+    std::size_t flight_category_{};
+    std::array<std::string,4> flight_targets_;
+    std::optional<StoryFlightDestination> flight_marker_;
+    std::string flight_marker_player_;
+    std::uint64_t flight_marker_sample_{};
+    bool flight_selection_commands(resonance::unreal::UObject*,unsigned commands);
     NavigationFrame flight_frame(resonance::unreal::UObject*,NavigationFrame,bool refresh);
     bool raft_exit_commands(resonance::unreal::UObject*,unsigned commands);
     NavigationFrame rowing_frame(resonance::unreal::UObject*,NavigationFrame,bool refresh);

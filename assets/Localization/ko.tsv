@@ -35,6 +35,7 @@ A switch's	스위치
 A treasure chest's	보물상자
 A walking route to {0} is unavailable from here.	여기에서 {0}까지 걸어갈 경로가 없습니다.
 Ability	어빌리티
+Above {0}.	{0} 상공입니다.
 Accessibility Options	접근성 옵션
 Accessibility Options is in the System menu. In battle, Home and End choose an ally to review. H reads HP, M reads MP, L reads gauges, F2 reads buffs, and F3 reads debuffs. Press the left stick in battle for controller status.	접근성 옵션은 시스템 메뉴에 있습니다. 배틀 중 Home과 End로 상태를 확인할 아군을 고릅니다. H는 HP, M은 MP, L은 게이지, F2는 강화 효과, F3는 약화 효과를 읽습니다. 배틀 중 왼쪽 스틱을 눌러 컨트롤러로 상태를 확인하세요.
 Accessibility Options. Left and right adjust the selected value. Back returns to System Menu.	접근성 옵션입니다. 좌우로 선택한 값을 조절합니다. 뒤로 가면 시스템 메뉴로 돌아갑니다.
@@ -188,6 +189,7 @@ Checked	선택됨
 Chocobo	초코보
 Choose a destination first.	먼저 목적지를 선택하세요.
 Choose a target with Page Up or Page Down, or F6 and F7.	Page Up이나 Page Down 또는 F6과 F7로 대상을 선택하세요.
+Choose a visible flight target.	표시된 비행 목적지를 선택하세요.
 Circle	동그라미 버튼
 Climb back onto the shelf.	선반 위로 다시 올라가세요.
 Climb back up from the lower ledge.	아래쪽 턱에서 다시 올라가세요.
@@ -561,6 +563,8 @@ Landing below the water pedestal	수위 조절 받침대 아래 선착장
 Landing by the central hall passage	중앙 홀 통로 옆 선착장
 Landing by the large crystal pedestal	큰 크리스털 받침대 옆 선착장
 Landing by the tower ladder	탑 사다리 옆 선착장
+Landing is available here.	여기에 착륙할 수 있습니다.
+Landing is unavailable here.	여기에는 착륙할 수 없습니다.
 Landing on the far bank	건너편 선착장
 Large crystal pedestal	큰 크리스털 받침대
 Lasswell	라스웰
@@ -697,6 +701,7 @@ No enabled story continuation is available in this area.	이 지역에는 활성
 No enabled tutorial controls are shown.	사용할 수 있는 튜토리얼 조작이 표시되어 있지 않습니다.
 No reachable targets in this area.	이 지역에 도달할 수 있는 대상이 없습니다.
 No supported capsule overlap at this exit could be verified.	이 출구에서 캐릭터 캡슐과의 지원되는 겹침을 확인할 수 없었습니다.
+No visible flight targets.	표시된 비행 목적지가 없습니다.
 North bridge out of Amore	아무르에서 나가는 북쪽 다리
 North entrance to Amore	아무르 마을 북쪽 입구
 North entrance to Waterfall Way	폭포의 회랑 북쪽 입구

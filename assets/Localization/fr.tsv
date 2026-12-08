@@ -35,6 +35,7 @@ A switch's	Interrupteur
 A treasure chest's	Coffre au trésor
 A walking route to {0} is unavailable from here.	Aucun itinéraire à pied vers {0} n’est disponible d’ici.
 Ability	Aptitude
+Above {0}.	Au-dessus de {0}.
 Accessibility Options	Options d’accessibilité
 Accessibility Options is in the System menu. In battle, Home and End choose an ally to review. H reads HP, M reads MP, L reads gauges, F2 reads buffs, and F3 reads debuffs. Press the left stick in battle for controller status.	Les Options d’accessibilité se trouvent dans le menu Système. En combat, Début et Fin sélectionnent un allié à examiner. H lit les PV. M lit les PM. L lit les jauges. F2 lit les bonus et F3 les malus. Enfoncez le stick gauche pour ouvrir l’état de l’équipe à la manette.
 Accessibility Options. Left and right adjust the selected value. Back returns to System Menu.	Options d’accessibilité. Gauche et droite règlent la valeur sélectionnée. Retour ramène au menu système.
@@ -188,6 +189,7 @@ Checked	Coché
 Chocobo	Chocobo
 Choose a destination first.	Choisissez d’abord une destination.
 Choose a target with Page Up or Page Down, or F6 and F7.	Choisissez une cible avec Page précédente ou Page suivante, ou avec F6 et F7.
+Choose a visible flight target.	Choisissez une destination visible pour le vol.
 Circle	Touche Rond
 Climb back onto the shelf.	Remontez sur la plateforme de rangement.
 Climb back up from the lower ledge.	Remontez depuis la corniche inférieure.
@@ -561,6 +563,8 @@ Landing below the water pedestal	Débarcadère sous le piédestal du niveau de l
 Landing by the central hall passage	Débarcadère près du passage vers la salle centrale
 Landing by the large crystal pedestal	Débarcadère près du grand piédestal de cristal
 Landing by the tower ladder	Débarcadère près de l’échelle de la tour
+Landing is available here.	Vous pouvez atterrir ici.
+Landing is unavailable here.	Vous ne pouvez pas atterrir ici.
 Landing on the far bank	Débarcadère sur la rive opposée
 Large crystal pedestal	Grand piédestal de cristal
 Lasswell	Lasswell
@@ -697,6 +701,7 @@ No enabled story continuation is available in this area.	Aucune suite de scénar
 No enabled tutorial controls are shown.	Aucune commande disponible du didacticiel n’est affichée.
 No reachable targets in this area.	Aucune cible accessible dans cette zone.
 No supported capsule overlap at this exit could be verified.	Aucun chevauchement pris en charge de la capsule du personnage avec cette sortie n’a pu être vérifié.
+No visible flight targets.	Aucune destination de vol visible.
 North bridge out of Amore	Pont nord à la sortie d’Amore
 North entrance to Amore	Entrée nord d’Amore
 North entrance to Waterfall Way	Entrée nord du Passage de la cascade

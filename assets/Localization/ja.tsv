@@ -35,6 +35,7 @@ A switch's	スイッチ
 A treasure chest's	宝箱
 A walking route to {0} is unavailable from here.	ここから{0}への歩行経路を利用できません。
 Ability	アビリティ
+Above {0}.	{0}の上空。
 Accessibility Options	アクセシビリティ設定
 Accessibility Options is in the System menu. In battle, Home and End choose an ally to review. H reads HP, M reads MP, L reads gauges, F2 reads buffs, and F3 reads debuffs. Press the left stick in battle for controller status.	アクセシビリティ設定はシステムメニューにあります。バトル中はHomeとEndで確認する味方を選びます。HでHP、MでMP、Lでゲージ、F2で強化効果、F3で弱体効果を読み上げます。バトル中に左スティックを押し込むと、コントローラーでステータスを確認できます。
 Accessibility Options. Left and right adjust the selected value. Back returns to System Menu.	アクセシビリティ設定。左右で選択中の値を調整します。戻るとシステムメニューに戻ります。
@@ -188,6 +189,7 @@ Checked	チェック済み
 Chocobo	チョコボ
 Choose a destination first.	まず目的地を選んでください。
 Choose a target with Page Up or Page Down, or F6 and F7.	Page UpかPage Down、またはF6とF7で目的を選んでください。
+Choose a visible flight target.	表示されている飛行先を選択してください。
 Circle	○ボタン
 Climb back onto the shelf.	棚の上に登り直してください。
 Climb back up from the lower ledge.	下の岩棚から登り直してください。
@@ -561,6 +563,8 @@ Landing below the water pedestal	水位を変える台座の下にある船着�
 Landing by the central hall passage	中央広間への通路脇の船着き場
 Landing by the large crystal pedestal	大きなクリスタルの台座脇の船着き場
 Landing by the tower ladder	塔のはしご脇の船着き場
+Landing is available here.	ここに着陸できます。
+Landing is unavailable here.	ここには着陸できません。
 Landing on the far bank	対岸の船着き場
 Large crystal pedestal	大きなクリスタルの台座
 Lasswell	ラスウェル
@@ -697,6 +701,7 @@ No enabled story continuation is available in this area.	このエリアには�
 No enabled tutorial controls are shown.	利用できるチュートリアル操作は表示されていません。
 No reachable targets in this area.	このエリアに到達できる目的地はありません。
 No supported capsule overlap at this exit could be verified.	この出口で、キャラクターのカプセルとの対応する重なりを確認できませんでした。
+No visible flight targets.	表示されている飛行先がありません。
 North bridge out of Amore	アムールから出る北の橋
 North entrance to Amore	アムールの町の北の入口
 North entrance to Waterfall Way	滝の回廊の北の入口

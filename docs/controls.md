@@ -87,7 +87,9 @@ Use Page Up/Down or RB and D-pad Up/Down to choose a Story target. Start auto-wa
 
 In the Village of Kol, Story guides you to the inn door, the innkeeper, and the Chocobo Stablehand as the objective advances. While riding a chocobo on the world map, use the field controls for target browsing, F8 directions, the beacon, and auto-walk. The beacon recalculates from where you steer the chocobo, and manual movement cancels auto-walk.
 
-When Story sends you to the helm of the Enterprise, follow the deck door and the helm route. Once the airship is flying, press Delete or hold RB and click the left stick to turn on the beacon for the tornado over Pharm. Steer with the game's movement controls. Story offers the entrance to Sian when field control returns after the encounter.
+While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, and tracked Side Quests when the game shows those targets. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. F8 reads the heading and distance. Delete or RB with the left-stick click starts the beacon. F9 reads whether the game currently allows landing. Steer and land with the game's controls.
+
+When Story sends you to the helm of the Enterprise, follow the deck door and the helm route. Select Story in flight and start the beacon for the tornado over Pharm. Story offers the entrance to Sian when field control returns after the encounter.
 
 After Umbra, follow Story to the helm again. Once the Enterprise is airborne, press Delete or hold RB and click the left stick. Steer toward the Crystal Tower with the beacon. In the tower, Story announces the next passage or interaction as the game opens it. Use Exits to find the side chamber, the Middle Reach and Upper Reach landings, and the summit rest stop.
 

@@ -35,6 +35,7 @@ A switch's	Schalter
 A treasure chest's	Schatztruhe
 A walking route to {0} is unavailable from here.	Von hier ist kein Fußweg nach {0} verfügbar.
 Ability	Fähigkeit
+Above {0}.	Über {0}.
 Accessibility Options	Barrierefreiheit
 Accessibility Options is in the System menu. In battle, Home and End choose an ally to review. H reads HP, M reads MP, L reads gauges, F2 reads buffs, and F3 reads debuffs. Press the left stick in battle for controller status.	Barrierefreiheit findest du im Systemmenü. Im Kampf wählen Pos1 und Ende ein Gruppenmitglied zur Abfrage aus. H liest LP, M liest MP, L liest die Leisten, F2 liest Verstärkungen und F3 Schwächungen vor. Drücke im Kampf den linken Stick, um den Status per Controller abzufragen.
 Accessibility Options. Left and right adjust the selected value. Back returns to System Menu.	Barrierefreiheit. Links und rechts ändern den gewählten Wert. Zurück öffnet wieder das Systemmenü.
@@ -188,6 +189,7 @@ Checked	Aktiviert
 Chocobo	Chocobo
 Choose a destination first.	Wähle zuerst ein Reiseziel.
 Choose a target with Page Up or Page Down, or F6 and F7.	Wähle ein Ziel mit Bild auf oder Bild ab, oder mit F6 und F7.
+Choose a visible flight target.	Wähle ein sichtbares Flugziel.
 Circle	Kreis-Taste
 Climb back onto the shelf.	Klettere zurück auf das Regal.
 Climb back up from the lower ledge.	Klettere vom unteren Vorsprung wieder hinauf.
@@ -561,6 +563,8 @@ Landing below the water pedestal	Anlegestelle unter dem Wasserstandssockel
 Landing by the central hall passage	Anlegestelle am Durchgang zur Haupthalle
 Landing by the large crystal pedestal	Anlegestelle am großen Kristallsockel
 Landing by the tower ladder	Anlegestelle an der Turmleiter
+Landing is available here.	Hier kannst du landen.
+Landing is unavailable here.	Hier kannst du nicht landen.
 Landing on the far bank	Anlegestelle am anderen Ufer
 Large crystal pedestal	Großes Kristallpodest
 Lasswell	Lasswell
@@ -697,6 +701,7 @@ No enabled story continuation is available in this area.	In diesem Gebiet ist ke
 No enabled tutorial controls are shown.	Es werden keine nutzbaren Tutorialbefehle angezeigt.
 No reachable targets in this area.	Keine erreichbaren Ziele in diesem Gebiet.
 No supported capsule overlap at this exit could be verified.	An diesem Ausgang konnte keine unterstützte Überlappung mit der Kapsel des Charakters überprüft werden.
+No visible flight targets.	Keine sichtbaren Flugziele.
 North bridge out of Amore	Nordbrücke aus Amore hinaus
 North entrance to Amore	Nordeingang nach Amore
 North entrance to Waterfall Way	Nordeingang zum Wasserfallweg

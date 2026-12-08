@@ -1424,6 +1424,7 @@ constexpr std::size_t markers_category=7;
 constexpr std::size_t side_quests_category=8;
 constexpr std::array<const char*,9> target_categories={
     "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests"};
+constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category};
 struct Target { TargetSnapshot snapshot; UObject* actor; double distance;std::size_t category;std::wstring type;std::optional<Vec3> position;bool story{};std::string story_detail; };
 std::optional<StorySpatialContext> story_spatial_context(UObject* pawn) {
     auto* world=actor_world(pawn);
@@ -1476,7 +1477,7 @@ bool navigation_field_surface(UObject* top) {
     return is(top,L"/Game/UI/Battle/Widget/WBP_BattleSequencerLay.WBP_BattleSequencerLay_C")&&
         is(top,L"/Script/mucha.CPP_WBP_BattleSequencer")&&!boolean(top,L"bCanReceiveInput",true);
 }
-std::vector<NativeMapMarker> presented_map_markers(UObject* pawn,std::string_view only_id,std::string_view selected_esper) {
+std::vector<NativeMapMarker> presented_map_markers(UObject* pawn,std::string_view only_id,std::string_view selected_esper,bool flying) {
     auto* world=actor_world(pawn);
     auto* instance=object(world,L"OwningGameInstance");
     auto* controller=object(pawn,L"Controller");
@@ -1506,7 +1507,7 @@ std::vector<NativeMapMarker> presented_map_markers(UObject* pawn,std::string_vie
         if(model&&model!=vm)return {};
         model=vm;
     }
-    return model?capture_map_markers(pawn,instance,model,only_id,selected_esper):std::vector<NativeMapMarker>{};
+    return model?capture_map_markers(pawn,instance,model,only_id,selected_esper,flying):std::vector<NativeMapMarker>{};
 }
 UObject* nav_library(UObject* pawn) {
     auto* world=actor_world(pawn);if(!world)return nullptr;
@@ -6981,6 +6982,21 @@ bool native_airship(UObject* pawn) {
     return is(pawn,L"/Script/mucha.CPP_MapUnit_AirShip")&&read<unsigned char>(pawn,L"m_MapMovementMethod")==2&&
         path(actor_world(pawn))==L"/Game/Map/Wld/Wld_PL.Wld_PL";
 }
+std::string airship_landing_status(UObject* pawn) {
+    auto* shadow=object(pawn,L"m_pShadowDecalMaterialIntanceDynamic");
+    if(!is(shadow,L"/Script/Engine.MaterialInstanceDynamic"))return {};
+    // The native landing check writes CanLanding to the rendered ship shadow.
+    const FName parameter(L"CanLanding",FNAME_Find);
+    if(!parameter.ComparisonIndex)return {};
+    Call state(shadow,L"K2_GetScalarParameterValue",12,8);
+    if(!state)return {};
+    state.put(0,parameter);
+    state.invoke(shadow);
+    const auto value=state.get<float>(8);
+    if(value==1.f)return tr("Landing is available here.");
+    if(value==0.f)return tr("Landing is unavailable here.");
+    return {};
+}
 UObject* navigation_blocking_widget() {
     auto* top=top_widget();if(!top)return nullptr;
     if(!navigation_field_surface(top))return top;
@@ -7287,13 +7303,14 @@ void UnrealReader::apply_story_update(const StoryUpdate& update) {
     for(auto& [key,selection]:navigation_selections_)selection.targets[story_category].clear();
 }
 std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std::string_view only_id) {
+    const bool flying=native_airship(pawn);
     std::optional<NativeMapMarker> encounter;
-    if(!thunderclap_esper_id_.empty()&&(only_id.empty()||only_id==thunderclap_esper_id_)) {
+    if(!flying&&!thunderclap_esper_id_.empty()&&(only_id.empty()||only_id==thunderclap_esper_id_)) {
         encounter=capture_thunderclap_esper(pawn,thunderclap_esper_id_);
         if(encounter&&!only_id.empty())return {std::move(*encounter)};
     }
-    auto markers=presented_map_markers(pawn,only_id,thunderclap_esper_id_);
-    if(only_id.empty()&&world_map(actor_world(pawn))) {
+    auto markers=presented_map_markers(pawn,only_id,thunderclap_esper_id_,flying);
+    if(!flying&&only_id.empty()&&world_map(actor_world(pawn))) {
         std::erase_if(markers,[&](const NativeMapMarker& marker) {
             if(marker.interactable||!is(marker.actor,L"/Script/mucha.CPP_MapTransitionTrigger"))return false;
             const auto route=route_snapshot(pawn,marker.actor,marker.position,false,nullptr,0,false);
@@ -7625,30 +7642,126 @@ bool UnrealReader::raft_exit_commands(UObject* pawn,unsigned commands) {
         trf("{0} of {1}",{std::to_string(index+1),std::to_string(count)}));
     return true;
 }
-NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,bool refresh) {
-    const auto& story=story_.snapshot();
-    frame.field_eligible=!frame.world.empty();
+bool flight_marker_matches(const NativeMapMarker& marker,std::size_t category) {
+    if(category==side_quests_category)return marker.side_quest;
+    if(category==destination_category)return !marker.side_quest&&marker.destination;
+    return category==markers_category&&!marker.side_quest&&!marker.destination;
+}
+bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
+    const bool previous_category=(commands&PreviousCategory)!=0;
+    const bool category_changed=previous_category||(commands&NextCategory);
+    const bool previous=(commands&(Previous|PreviousPageTarget))!=0;
+    const bool next=(commands&(Next|NextPageTarget))!=0;
+    if(!category_changed&&!previous&&!next&&!(commands&ReviewNavigation))return false;
 
-    frame.target_available=story.ready&&story.field_control&&story.flight_destination&&
-        story.world==frame.world&&story.player==frame.player;
-    if(!frame.target_available) {
-        frame.target_unavailable_reason="The current Story flight destination could not be verified.";
-        return frame;
+    auto markers=flight_category_||category_changed?navigation_markers(pawn):std::vector<NativeMapMarker>{};
+    if(category_changed) {
+        stop_navigation("");
+        const auto count=flight_categories.size();
+        const auto step=previous_category?count-1:1;
+        do flight_category_=(flight_category_+step)%count;
+        while(flight_category_&&std::none_of(markers.begin(),markers.end(),[&](const auto& marker) {
+            return flight_marker_matches(marker,flight_categories[flight_category_]);
+        }));
     }
-    const auto& destination=*story.flight_destination;
-    frame.target=destination.id;
-    frame.target_label=destination.label;
+    const auto category=flight_categories[flight_category_];
+    if(category==story_category) {
+        const auto& story=story_.snapshot();
+        auto review=tr("Story")+". "+story_status(story);
+        if((commands&ReviewNavigation)&&story.flight_destination)
+            append_menu_text(review,story.flight_destination->label);
+        if(commands&ReviewNavigation)append_menu_text(review,airship_landing_status(pawn));
+        speech_.say(review);
+        return true;
+    }
+    std::erase_if(markers,[&](const auto& marker){return !flight_marker_matches(marker,category);});
+    if(markers.empty()) {
+        stop_navigation("");
+        flight_targets_[flight_category_].clear();
+        speech_.say(tr(target_categories[category])+". "+tr("No visible flight targets."));
+        return true;
+    }
+    const auto spatial=story_spatial_context(pawn);
+    if(!spatial) {
+        speech_.say(tr("The airship's steering directions could not be read."));
+        return true;
+    }
+    const auto distance=[&](const NativeMapMarker& marker) {
+        return std::hypot(marker.position.x-spatial->origin.x,marker.position.y-spatial->origin.y);
+    };
+    std::sort(markers.begin(),markers.end(),[&](const auto& a,const auto& b) {
+        const auto first=distance(a),second=distance(b);
+        return first==second?a.id<b.id:first<second;
+    });
+    auto& target=flight_targets_[flight_category_];
+    const auto found=std::find_if(markers.begin(),markers.end(),[&](const auto& marker){return marker.id==target;});
+    const auto count=markers.size();
+    auto index=found==markers.end()?(previous?count-1:0):static_cast<std::size_t>(found-markers.begin());
+    if(found!=markers.end()&&(previous||next))index=(index+(previous?count-1:1))%count;
+    const auto& marker=markers[index];
+    if(target!=marker.id) {
+        stop_navigation("");
+        flight_marker_sample_=0;
+        target=marker.id;
+    }
+    auto message=(category_changed||(commands&ReviewNavigation)?tr(target_categories[category])+". ":"")+marker.label;
+    const Vec3 above{marker.position.x,marker.position.y,spatial->origin.z};
+    append_menu_text(message,describe_field_position(above,*spatial));
+    append_menu_text(message,trf("{0} of {1}",{std::to_string(index+1),std::to_string(count)}));
+    if(commands&ReviewNavigation)append_menu_text(message,airship_landing_status(pawn));
+    speech_.say(SpeechEvent{std::move(message),true,SpeechDelivery::LatestSelection});
+    return true;
+}
+NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,bool refresh) {
+    frame.field_eligible=!frame.world.empty();
+    const auto category=flight_categories[flight_category_];
+    const StoryFlightDestination* destination=nullptr;
+    if(category==story_category) {
+        const auto& story=story_.snapshot();
+        if(story.ready&&story.field_control&&story.flight_destination&&story.world==frame.world&&story.player==frame.player)
+            destination=&*story.flight_destination;
+        else frame.target_unavailable_reason="The current Story flight destination could not be verified.";
+    } else {
+        frame.target=flight_targets_[flight_category_];
+        const auto now=GetTickCount64();
+        if(refresh||flight_marker_player_!=frame.player||now-flight_marker_sample_>=200) {
+            flight_marker_.reset();
+            flight_marker_player_=frame.player;
+            flight_marker_sample_=now;
+            if(!frame.target.empty())for(const auto& marker:navigation_markers(pawn,frame.target)) {
+                if(marker.id!=frame.target||!flight_marker_matches(marker,category))continue;
+                auto arrival=marker.flight_interaction?
+                    trf("At {0}. Use the game's interaction control to continue.",{marker.label}):std::string{};
+                flight_marker_=StoryFlightDestination{marker.position,marker.id,marker.label,std::move(arrival)};
+                break;
+            }
+        }
+        if(flight_marker_&&flight_marker_->id==frame.target)destination=&*flight_marker_;
+        else frame.target_unavailable_reason=frame.target.empty()?"Choose a visible flight target.":"The map no longer shows this marker.";
+    }
+    if(!destination)return frame;
+    frame.target_available=true;
+    frame.target=destination->id;
+    frame.target_label=destination->label;
     const auto spatial=story_spatial_context(pawn);
     if(!spatial) {
         frame.route_unavailable_reason="The airship's steering directions could not be read.";
         return frame;
     }
     frame.position=spatial->origin;
-    const Vec3 goal{destination.position.x,destination.position.y,frame.position.z};
+    const Vec3 goal{destination->position.x,destination->position.y,frame.position.z};
     frame.path={{frame.position,goal},spatial->right,spatial->up,spatial->world_to_metres,true,false};
     frame.path_id=1;
     frame.path_sample_seconds=frame.sample_seconds;
-    frame.arrival_message=destination.arrival_message;
+    frame.arrival_message=destination->arrival_message;
+    if(category!=story_category&&std::hypot(goal.x-frame.position.x,goal.y-frame.position.y)<=
+        frame.arrival_metres*spatial->world_to_metres) {
+        frame.activation_reached=true;
+        if(frame.arrival_message.empty()) {
+            frame.arrival_message=trf("Above {0}.",{frame.target_label});
+            append_menu_text(frame.arrival_message,airship_landing_status(pawn));
+        }
+    }
     if(refresh)log("NAV flight "+frame.target+" from="+coordinates(frame.position)+" goal="+coordinates(goal));
     return frame;
 }
@@ -8018,14 +8131,11 @@ unsigned UnrealReader::controller_commands() {
     const auto guard=capture_navigation_guard(true);
     const auto context=guard.pawn?utf8(path(actor_world(guard.pawn)))+"|"+utf8(path(guard.pawn)):std::string{};
     if(context!=controller_context_) {controller_context_=context;++controller_epoch_;}
-    const auto& story=story_.snapshot();
     bool crossing_ready=!guard.rowing;
     if(guard.rowing) {
         const auto hull=getter<Vec3>(guard.pawn,L"K2_GetActorLocation");
         crossing_ready=hull&&!chapter_three::raft_exits(raft_map(guard.pawn),*hull).empty();
     }
-    if(guard.flying)crossing_ready=story.ready&&story.field_control&&story.flight_destination&&
-        controller_context_==story.world+"|"+story.player;
     const bool permitted=guard.eligible&&guard.controller_allowed&&speech_.ready()&&crossing_ready;
     controller_unavailable_reason_=!guard.eligible?guard.reason:!guard.controller_allowed?
         "The modifier has another game binding or its binding could not be read.":!crossing_ready?
@@ -9138,6 +9248,10 @@ void UnrealReader::tick(unsigned commands) {
             if(frame.menu&&frame.menu->ready)append_menu_text(screen,frame.menu->label);
         }
         append_menu_text(screen,frame.menu_hints);
+        if(native_airship(p)&&navigation_field_surface(top)&&!frame.dialogue) {
+            const auto control=capture_navigation_guard(true);
+            if(control.eligible)append_menu_text(screen,airship_landing_status(p));
+        }
         if(const auto timer=displayed_timer();!timer.empty())screen+=(screen.empty()?"":". ")+timer;
         if(const auto& snapshot=story_.snapshot();snapshot.field_control&&!snapshot.nearby_clue.empty())
             screen+=(screen.empty()?"":". ")+snapshot.nearby_clue;
@@ -9235,6 +9349,7 @@ void UnrealReader::tick(unsigned commands) {
             return;
         }
         if(guard.rowing&&raft_exit_commands(guard.pawn,commands))return;
+        if(guard.flying&&flight_selection_commands(guard.pawn,commands))return;
         if(commands&ToggleGuidance&&navigation_.mode()==NavigationMode::Manual) {
             if(commands&ControllerOrigin)speech_.say(tr("Guidance is already on."));
             else navigation_output(navigation_.toggle(NavigationMode::Manual,{}));
@@ -9244,13 +9359,24 @@ void UnrealReader::tick(unsigned commands) {
             auto rowing=navigation_frame(guard.pawn,true,true,guard.foreground,false,false);
             if(commands&Route) {
                 const auto directions=describe_route(rowing.path);
-                speech_.say(rowing.activation_reached?rowing.arrival_message:
+                auto message=rowing.activation_reached?rowing.arrival_message:
                     directions?rowing.target_label+". "+*directions:
                     !rowing.target_unavailable_reason.empty()?tr(rowing.target_unavailable_reason):
                     !rowing.route_unavailable_reason.empty()?tr(rowing.route_unavailable_reason):
-                    tr("A route for the current Story crossing is unavailable."));
+                    tr("A route for the current Story crossing is unavailable.");
+                if(guard.flying&&!rowing.activation_reached)append_menu_text(message,airship_landing_status(guard.pawn));
+                speech_.say(message);
             }
             if(commands&ToggleGuidance) {
+                if(guard.flying) {
+                    if(!rowing.target_available) {
+                        if(!(commands&Route))speech_.say(tr(rowing.target_unavailable_reason));
+                        return;
+                    }
+                    target_id_=rowing.target;
+                    target_type_.clear();
+                    navigation_selection_context_.clear();
+                }
                 const auto update=navigation_.toggle(NavigationMode::Manual,rowing);
                 navigation_controller_=update.mode!=NavigationMode::Off&&(commands&ControllerOrigin);
                 navigation_output(update);
@@ -9259,9 +9385,7 @@ void UnrealReader::tick(unsigned commands) {
         }
         if(commands&navigation_commands) {
             const auto& story=story_.snapshot();
-            if(guard.flying) {
-                speech_.say(story.flight_destination?trf("Story. {0}",{story.next_step}):tr("Story. No current flight destination could be verified."));
-            } else speech_.say(story.crossing?trf("Story. {0} Use manual guidance for the route.",{story.next_step}):
+            if(guard.rowing)speech_.say(story.crossing?trf("Story. {0} Use manual guidance for the route.",{story.next_step}):
                 tr("Story. No current crossing could be verified."));
         }
         return;

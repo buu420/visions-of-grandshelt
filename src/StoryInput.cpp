@@ -3313,7 +3313,7 @@ std::optional<NativeMapMarker> capture_thunderclap_esper(UObject* pawn,std::stri
     return {};
 }
 std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_instance,UObject* minimap_vm,
-        std::string_view only_id,std::string_view selected_esper) {
+        std::string_view only_id,std::string_view selected_esper,bool flying) {
     std::vector<NativeMapMarker> result;
     try {
         auto* world=actor_world(pawn);
@@ -3421,29 +3421,48 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             auto marker_id=marker_identity_text({side_quest,side_quest?*tracked:-1,id,type,key});
             const bool titan_rumor=!side_quest&&*map==1000&&type==5&&key==1&&
                 path(actor)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_DestAreaBox_C_0";
-            // The revealed Sealing Stone is visible on the world map beyond
-            // the minimap crop. Keep it selectable after changing mounts.
-            const bool retained=titan_rumor||(marker_id==selected_esper&&thunderclap_esper_marker(actor));
-            if(!side_quest&&!edge&&!retained&&!marker_within_minimap_range(std::hypot(position->x-origin->x,position->y-origin->y),
-                *projection,*zoom,range_x,range_y))continue;
+            // Flight uses revealed world-map pins beyond the minimap crop.
+            // On foot only keep the explicit rumor exceptions outside it.
+            const bool retained=titan_rumor||
+                (marker_id==selected_esper&&thunderclap_esper_marker(actor));
+            if(!flying&&!side_quest&&!edge&&!retained&&!marker_within_minimap_range(
+                std::hypot(position->x-origin->x,position->y-origin->y),*projection,*zoom,range_x,range_y))continue;
             auto* target=actor;
             auto target_position=*position;
             std::string label;
+            bool destination=false;
+            bool flight_interaction=false;
             if(side_quest)label=tracked_title;
             else if(titan_rumor) {
                 // The rumor pin is centred inside the boulder. Route to its
                 // native check volume so guidance ends at an interaction.
-                const auto world_gimmicks=registered_story_gimmicks(world);
-                target=registered_gimmick(world_gimmicks,world,168,L"/Script/mucha.CPP_MapGimmick_BreakObject");
-                const auto prompt=target?capture_interaction_box(target,pawn):std::nullopt;
-                if(!prompt)continue;
-                target_position=prompt->center;
+                if(!flying) {
+                    const auto world_gimmicks=registered_story_gimmicks(world);
+                    target=registered_gimmick(world_gimmicks,world,168,L"/Script/mucha.CPP_MapGimmick_BreakObject");
+                    const auto prompt=target?capture_interaction_box(target,pawn):std::nullopt;
+                    if(!prompt)continue;
+                    target_position=prompt->center;
+                }
                 label=tr("Sealing Stone");
+            } else if(flying&&*map==1000&&type==5&&key==2&&tag_name==L"Field.Object.Interact.Type.MythicalBeast") {
+                // The revealed volcano pin is offset from the authored flight prompt.
+                auto* gate=UObjectGlobals::StaticFindObject(
+                    L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_3");
+                if(read<int>(gate,L"m_UniqueId",1040)!=49)continue;
+                const auto approach=capture_story_exit_route(pawn,gate);
+                if(!approach||approach->actor!=gate||!approach->event_only)continue;
+                target=gate;
+                target_position=approach->position;
+                label=tr(kind);
+                flight_interaction=true;
             } else if(*map==1000&&is(actor,L"/Script/mucha.CPP_MapLandmarkPoint")&&!thunderclap_esper_marker(actor)) {
                 const auto passage=capture_story_exit_route(pawn,actor);
                 if(!passage||passage->event_only)continue;
-                target=passage->actor;
-                target_position=passage->position;
+                if(!flying) {
+                    target=passage->actor;
+                    target_position=passage->position;
+                }
+                destination=true;
                 label=passage->label;
             } else if(kind&&*kind)label=tr(kind);
             else if(kind) {
@@ -3457,6 +3476,8 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             marker.actor=target;
             marker.position=target_position;
             marker.side_quest=side_quest;
+            marker.destination=destination;
+            marker.flight_interaction=flight_interaction;
             marker.interactable=(units&&std::find(units->begin(),units->end(),marker.actor)!=units->end())||
                 (gimmicks&&std::find(gimmicks->begin(),gimmicks->end(),marker.actor)!=gimmicks->end());
             result.push_back(std::move(marker));

@@ -35,6 +35,7 @@ A switch's	开关
 A treasure chest's	宝箱
 A walking route to {0} is unavailable from here.	从这里没有通往{0}的步行路线。
 Ability	能力
+Above {0}.	位于{0}上空。
 Accessibility Options	无障碍选项
 Accessibility Options is in the System menu. In battle, Home and End choose an ally to review. H reads HP, M reads MP, L reads gauges, F2 reads buffs, and F3 reads debuffs. Press the left stick in battle for controller status.	无障碍选项位于系统菜单。战斗中，Home 和 End 选择要查看的队友。H 朗读生命值，M 朗读法力值，L 朗读量表，F2 朗读增益，F3 朗读减益。战斗中按下左摇杆即可用手柄查看状态。
 Accessibility Options. Left and right adjust the selected value. Back returns to System Menu.	无障碍选项。用左右键调整选中的值。返回键可返回系统菜单。
@@ -188,6 +189,7 @@ Checked	已选中
 Chocobo	陆行鸟
 Choose a destination first.	请先选择目的地。
 Choose a target with Page Up or Page Down, or F6 and F7.	用 Page Up 或 Page Down，或 F6 和 F7 选择目标。
+Choose a visible flight target.	请选择可见的飞行目的地。
 Circle	圆圈键
 Climb back onto the shelf.	爬回货架上。
 Climb back up from the lower ledge.	从下层的岩台爬回去。
@@ -561,6 +563,8 @@ Landing below the water pedestal	水位台座下的靠岸点
 Landing by the central hall passage	中央大厅通道旁的靠岸点
 Landing by the large crystal pedestal	大水晶台座旁的靠岸点
 Landing by the tower ladder	高塔梯子旁的靠岸点
+Landing is available here.	可以在此着陆。
+Landing is unavailable here.	无法在此着陆。
 Landing on the far bank	对岸的靠岸点
 Large crystal pedestal	大水晶台座
 Lasswell	拉斯韦尔
@@ -697,6 +701,7 @@ No enabled story continuation is available in this area.	该区域没有可用�
 No enabled tutorial controls are shown.	没有显示已启用的教程操作。
 No reachable targets in this area.	本区域没有可到达的目标。
 No supported capsule overlap at this exit could be verified.	无法在此出口确认角色碰撞胶囊的有效重叠。
+No visible flight targets.	没有可见的飞行目的地。
 North bridge out of Amore	阿穆尔北侧出镇的桥
 North entrance to Amore	阿穆尔镇北入口
 North entrance to Waterfall Way	瀑布回廊北入口
