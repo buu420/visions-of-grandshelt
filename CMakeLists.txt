@@ -103,6 +103,8 @@ if(MSVC)
   target_compile_options(equipment_speech_tests PRIVATE /utf-8)
 endif()
 add_test(NAME equipment_candidate_speech COMMAND equipment_speech_tests)
+add_test(NAME reloaded_mod_version COMMAND "${CMAKE_COMMAND}" "-DCONFIG=${CMAKE_CURRENT_SOURCE_DIR}/config/reloaded-mod.json"
+  "-DVERSION=${PROJECT_VERSION}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/check-reloaded-version.cmake")
 option(BUILD_NATIVE_MOD "Build the Windows Reloaded native mod" ON)
 set(PRISM_SDK "" CACHE PATH "Prism headers")
 if(WIN32 AND BUILD_NATIVE_MOD)
@@ -150,7 +152,13 @@ if(WIN32 AND BUILD_NATIVE_MOD)
   target_sources(ResonanceAccess PRIVATE src/LanguageInput.cpp src/DialogueSource.cpp)
   target_sources(ResonanceAccess PRIVATE src/DirectNavigation.cpp src/BattleInput.cpp src/NativeWalking.cpp src/AccessibilityMenu.cpp
     src/EquipmentInput.cpp src/UnrealApi.cpp src/EngineHooks.cpp src/RouteBeaconOutput.cpp "${beacon_resource}")
-  target_include_directories(ResonanceAccess PRIVATE "${PRISM_SDK}/include" generated)
+  # The logged and file versions come from project(); "-dev" marks the reader build players report.
+  file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/version/ResonanceVersion.h" @ONLY CONTENT [[#pragma once
+#define RESONANCE_VERSION_NUMBERS @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+#define RESONANCE_FILE_VERSION "@PROJECT_VERSION@.0"
+#define RESONANCE_PRODUCT_VERSION "@PROJECT_VERSION@-dev"
+]])
+  target_include_directories(ResonanceAccess PRIVATE "${PRISM_SDK}/include" generated "${CMAKE_CURRENT_BINARY_DIR}/version")
   target_compile_definitions(ResonanceAccess PRIVATE NOMINMAX UNICODE _UNICODE)
   target_compile_options(ResonanceAccess PRIVATE /W4 /permissive- /utf-8 /wd4100 /wd4324)
   target_link_libraries(ResonanceAccess PRIVATE resonance_core resonance_minhook bcrypt ole32 user32 winmm)
