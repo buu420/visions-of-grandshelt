@@ -25,7 +25,7 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
-In 0.2.93, guidance crosses the lower street in Mysidia and reaches the resident at Victoria’s Shrine. The Story beacon resumes to the selected destination after battle when field control returns. [0.2.93 beta notes](docs/release-notes-0.2.93.md)
+In 0.2.94, Story guides you through the Nameless Ruins entrance and up to the inner chamber. The manual beacon reaches both guardian prompts and resumes after the doors open. [0.2.94 beta notes](docs/release-notes-0.2.94.md)
 
 In 0.2.91, you can browse destinations, revealed map markers and tracked side quests while flying the Enterprise. Shop menus read prices in gil, owned counts and the selected quantity. [0.2.91 beta notes](docs/release-notes-0.2.91.md)
 
