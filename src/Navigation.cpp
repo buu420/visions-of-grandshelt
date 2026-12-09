@@ -697,7 +697,10 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(!f.target_available)return stop(f.target_unavailable_reason.empty()?tr("Navigation stopped. Target is no longer available."):
         trf("Navigation stopped. {0}",{tr(f.target_unavailable_reason)}));
     if(mode_==NavigationMode::Automatic&&f.manual_input) return stop(tr("Automatic walking cancelled by movement."));
-    if(f.activation_reached)return arrive(f.arrival_message.empty()?tr("At the target's activation area."):f.arrival_message);
+    if(f.activation_reached) {
+        if(f.wait_for_door)return wait_for_route(f.arrival_message);
+        return arrive(f.arrival_message.empty()?tr("At the target's activation area."):f.arrival_message);
+    }
     if(f.interaction_available)
         return arrive(f.target_label.empty()?tr("At target. Interaction available."):
             trf("At {0}. Interaction available.",{f.target_label}));
@@ -727,6 +730,9 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(automatic&&!ground_matches(f))return stop(tr("Navigation stopped. The ground check does not match the current route."));
     credit_stall(f);
     const double scale=f.path.world_to_metres;
+    // Rechecking the same door while it moves must keep the current hold.
+    if(f.wait_for_door&&distance(f.position,f.path.points.back())<=f.arrival_metres*scale)
+        return wait_for_route(f.arrival_message);
     const bool new_path=waiting_for_route_||f.path_id!=path_id_||!same_points(points_,f.path.points);
     if(new_path) {
         const auto origin_distance=distance(f.position,f.path.points.front())/scale;

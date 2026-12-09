@@ -125,6 +125,35 @@ void activation_endpoint_arrival() {
     f.target_available=false;
     require(speech(overlapping.start(Mode::Automatic,f)).find("activation area")==std::string::npos,
         "stale target geometry cannot report arrival");
+
+    for(const auto mode:{Mode::Manual,Mode::Automatic}) {
+        NavigationFollower crossing;
+        auto leg=frame();
+        leg.use_beacon=true;
+        leg.wait_for_door=true;
+        leg.arrival_message="Wait for the door to open.";
+        require(crossing.start(mode,leg).mode==mode,"navigation must start toward the intermediate door");
+        leg.sample_seconds=.25;
+        leg.path_sample_seconds=.25;
+        leg.position=leg.path.points.back();
+        const auto at_door=crossing.observe(leg);
+        require(at_door.mode==mode&&!at_door.reached_target&&!at_door.movement&&!at_door.beacon&&
+            speech(at_door).find(leg.arrival_message)!=std::string::npos,
+            "navigation must wait at the door with the target still selected");
+        leg.sample_seconds=.35;
+        const auto still_opening=crossing.observe(leg);
+        require(still_opening.mode==mode&&still_opening.speech.empty(),
+            "the same opening door must not repeat the wait instruction");
+        auto onward=frame(.55,leg.position);
+        onward.use_beacon=true;
+        onward.path.points={leg.position,{leg.position.x,leg.position.y+200.,leg.position.z}};
+        checked_ground(onward);
+        ++onward.path_id;
+        onward.ground->path_id=onward.path_id;
+        const auto resumed=crossing.observe(onward);
+        require(resumed.mode==mode&&(mode==Mode::Manual?resumed.beacon.has_value():resumed.movement.has_value()),
+            "navigation must resume to the same target once the passage is clear");
+    }
 }
 void native_agent_and_speed_policy() {
     require(navmesh_supports_capsule(20,66.666664,20,66.666664,18.666666,33.333332),

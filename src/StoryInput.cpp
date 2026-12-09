@@ -2016,6 +2016,31 @@ bool capture_chapter_four_legs(StorySnapshot& story,UObject* pawn,UObject* world
     story_step_actor(story,sign,box->center,key,"Streetcar timetable");
     return true;
 }
+bool nameless_ruins_story(StorySnapshot& story,UObject* pawn,UObject* world,int map,int quest,
+        std::span<const FilteredPoint> points) {
+    if(map!=3180||quest!=1005||(story.main_progress!=5062&&story.main_progress!=5070)||
+       std::none_of(points.begin(),points.end(),[](const auto& point) {
+           return point.role==0&&point.map_kind==0&&point.map_id==3180&&!point.object_target;
+       }))return false;
+    const auto location=capture_field_location(pawn);
+    if(!location||location->map!=3180)return false;
+    const auto manager=world_scoped(L"CPP_MapManager",world);
+    if(manager.ambiguous||!manager.object)return false;
+    const auto gate=[&](int id,int entry,const char* key,const char* label,const char* instruction) {
+        return story_gate(story,pawn,world,manager.object,id,3180,entry,key,label,instruction);
+    };
+    if(location->area==0&&story.main_progress==5062)
+        return gate(8,3192,"nameless-ruins-first-passage","Passage deeper into the ruins",
+            "Follow the passage beyond the first barrier.");
+    if(story.main_progress==5070&&location->area==1)
+        return gate(9,6000,"nameless-ruins-guardian-passage","Passage past the guardians",
+            "Go through the opened passage past the guardians.");
+    if(story.main_progress==5070&&location->area==2)
+        return gate(3,5000,"nameless-ruins-inner-chamber","Passage to the inner chamber",
+            "Follow the ramp up to the inner chamber.");
+    return false;
+}
+
 #define RESONANCE_STORY_INPUT_SHRINE_CAPTURE
 #include "ChapterSixShrines.hpp"
 #undef RESONANCE_STORY_INPUT_SHRINE_CAPTURE
@@ -3151,6 +3176,7 @@ StorySnapshot capture_story_input(UObject* pawn) {
             if(felicitas_road_story(result,pawn,world,*map,*main_id,*points))return result;
             if(capture_chapter_two_legs(result,pawn,world,*map,*main_id,*points))return result;
             if(capture_chapter_four_legs(result,pawn,world,*map,*main_id,*points))return result;
+            if(nameless_ruins_story(result,pawn,world,*map,*main_id,*points))return result;
             if(capture_later_story_leg(result,pawn,world,game_instance,*map,*main_id,*points))return result;
         } catch(const std::exception& error) {
             static NativeProblemDeduplicator reported;

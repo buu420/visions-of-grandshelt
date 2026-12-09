@@ -5185,6 +5185,127 @@ std::optional<NativeRoute> sanctissimus_pot_ladder_route(UObject* pawn,UObject* 
         approach->arrival_metres,2400,log_query?"Sanctissimus Magic Pot ladder":"",true);
 }
 
+constexpr std::wstring_view nameless_ruins_gimmicks=
+    L"/Game/Map/Dng/07Mys/07Mys_41/GD/Dng_07Mys_41_01_GD.Dng_07Mys_41_01_GD:PersistentLevel.";
+constexpr ActivationBox nameless_guardian_hall{{1010.,-14000.,105.},{1880.,2600.,145.},0};
+
+bool nameless_ruins_world(UObject* world) {
+    return path(world)==L"/Game/Map/Dng/07Mys/07Mys_41/Dng_07Mys_41_PL.Dng_07Mys_41_PL";
+}
+
+UObject* nameless_guardian_door(bool entrance_side) {
+    const auto door_path=std::wstring(nameless_ruins_gimmicks)+(entrance_side?
+        L"BP_MapGimmick_TriggerDoor004_C_1":L"BP_MapGimmick_TriggerDoor004_C_0");
+    auto* door=UObjectGlobals::StaticFindObject(door_path.c_str());
+    const int id=entrance_side?22:21;
+    return read<int>(door,L"m_UniqueId")==id?door:nullptr;
+}
+
+std::optional<NativeRoute> nameless_door_approach(const CapsuleSweep& sweep,UObject* door,
+        const ActivationBox& bounds,Vec3 start,std::span<const Vec3> turns,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
+    const auto trigger=capture_swing_door_trigger(sweep.pawn,door);
+    if(!trigger)return {};
+    const auto approach=activation_approach(*trigger,{sweep.radius,sweep.half_height},turns.back(),scale);
+    if(!approach)return {};
+    // Reach the active overlap before pausing for the native door to move.
+    auto route=verified_walking_turns(sweep,bounds,start,turns,axes,scale,ground_check,path_id,
+        std::min(.12,approach->arrival_metres));
+    if(route)route->door_approach=true;
+    return route;
+}
+
+std::optional<NativeRoute> nameless_guardian_approach(UObject* pawn,UObject* target,Vec3 start,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
+    if(!inside_box(nameless_guardian_hall,start))return {};
+    constexpr std::wstring_view level=L"/Game/Map/Dng/07Mys/07Mys_41/EV/"
+        L"Dng_07Mys_41_01_EV.Dng_07Mys_41_01_EV:PersistentLevel.";
+    const auto name=path(target);
+    if(!name.starts_with(level))return {};
+    const auto suffix=std::wstring_view(name).substr(level.size());
+    const auto id=read<int>(target,L"m_UniqueId");
+    const bool near_guardian=id==1&&suffix==L"BP_MapUnit_NPC_C_0";
+    if(!near_guardian&&(id!=0||suffix!=L"BP_MapUnit_NPC_C_1"))return {};
+    const auto box=capture_interaction_box(target,pawn);
+    const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
+    if(!sweep)return {};
+
+    // The mesh misses the floor by the doors. Use the hall and the verified
+    // door centerlines, with live capsule clearance all the way to the prompt.
+    constexpr double floor=102.15;
+    const double door_y=near_guardian?-12046.:-16030.;
+    const double other_y=near_guardian?-16030.:-12046.;
+    const bool in_other_room=start.x>0.&&std::abs(start.y-other_y)<650.;
+    const Vec3 hall_entry{-710.,in_other_room?other_y:start.y,floor};
+    const Vec3 prompt=near_guardian?Vec3{1355.,-12056.,floor}:Vec3{1355.,-16028.,floor};
+    const std::array turns{hall_entry,Vec3{-710.,door_y,floor},Vec3{-85.,door_y,floor},prompt};
+    const auto overlap=activation_approach(*box,{sweep->radius,sweep->half_height},prompt,scale);
+    if(!overlap)return {};
+    if(start.x>160.&&std::abs(start.y-door_y)<950.) {
+        const std::array room_turn{Vec3{start.x,door_y,floor},prompt};
+        if(auto route=verified_walking_turns(*sweep,nameless_guardian_hall,start,room_turn,axes,scale,
+            ground_check,path_id,overlap->arrival_metres))return route;
+    }
+    if(auto route=verified_walking_turns(*sweep,nameless_guardian_hall,start,turns,axes,scale,
+        ground_check,path_id,overlap->arrival_metres))return route;
+
+    if(start.x<=turns[2].x||in_other_room) {
+        if(auto route=nameless_door_approach(*sweep,nameless_guardian_door(near_guardian),
+            nameless_guardian_hall,start,std::span{turns}.first<3>(),axes,scale,ground_check,path_id))return route;
+    }
+    if(in_other_room&&start.x>=170.) {
+        const std::array leave{Vec3{170.,other_y,floor}};
+        return nameless_door_approach(*sweep,nameless_guardian_door(!near_guardian),nameless_guardian_hall,
+            start,leave,axes,scale,ground_check,path_id);
+    }
+    return {};
+}
+
+std::optional<NativeRoute> nameless_passage_walk(UObject* pawn,UObject* target,Vec3 start,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
+    const auto name=path(target);
+    if(!name.starts_with(nameless_ruins_gimmicks))return {};
+    const auto suffix=std::wstring_view(name).substr(nameless_ruins_gimmicks.size());
+    const auto id=read<int>(target,L"m_UniqueId");
+    if(id==9&&suffix==L"BP_MapTransitionTrigger_C_5") {
+        double hall_entry_y=start.y;
+        if(start.x>0.&&std::abs(start.y+12000.)<650.)hall_entry_y=-12046.;
+        if(start.x>0.&&std::abs(start.y+16000.)<650.)hall_entry_y=-16030.;
+        const std::array turns{Vec3{-720.,hall_entry_y,102.15},Vec3{-720.,-14000.,102.15},
+            Vec3{2700.,-14000.,102.15}};
+        if(auto route=verified_trigger_turns(pawn,target,start,nameless_guardian_hall,turns,axes,scale,
+            ground_check,path_id))return route;
+        if(start.x>=170.&&(hall_entry_y==-12046.||hall_entry_y==-16030.))
+            if(const auto sweep=capture_capsule_sweep(pawn)) {
+                const std::array leave{Vec3{170.,hall_entry_y,102.15}};
+                return nameless_door_approach(*sweep,nameless_guardian_door(hall_entry_y==-12046.),
+                    nameless_guardian_hall,start,leave,axes,scale,ground_check,path_id);
+            }
+        return {};
+    }
+    if(id!=3||suffix!=L"BP_MapTransitionTrigger_C_12")return {};
+    constexpr ActivationBox ramp{{2490.,-25000.,300.},{1830.,860.,485.},0};
+    if(!inside_box(ramp,start))return {};
+    constexpr std::array turns{Vec3{1734.,-25500.,162.15},Vec3{1956.,-25204.,162.15},
+        Vec3{1956.,-24480.,422.15},Vec3{3404.,-24480.,682.15},
+        Vec3{3409.,-25410.,682.15},Vec3{4075.,-25410.,682.15}};
+    // Start on the current run after rounding a switchback. The longer
+    // uphill leg still needs a full sweep from the pawn's current feet.
+    std::size_t first=0;
+    if(start.z>=662.&&start.x>=3385.)first=start.y<=-25385.?5:4;
+    else if(start.z>=402.&&start.x>=1950.&&std::abs(start.y+24480.)<=50.)first=3;
+    if(auto route=verified_trigger_turns(pawn,target,start,ramp,std::span{turns}.subspan(first),
+        axes,scale,ground_check,path_id))return route;
+    auto* door=UObjectGlobals::StaticFindObject(L"/Game/Map/Dng/07Mys/07Mys_41/GD/Dng_07Mys_41_01_GD."
+        L"Dng_07Mys_41_01_GD:PersistentLevel.BP_MapGimmick_TriggerDoor_Child005_C_2");
+    if(read<int>(door,L"m_UniqueId")!=20)return {};
+    const auto sweep=capture_capsule_sweep(pawn);
+    if(!sweep)return {};
+    auto threshold=turns;
+    threshold.back()={3705.,-25390.,682.15};
+    return nameless_door_approach(*sweep,door,ramp,start,std::span{threshold}.subspan(first),axes,scale,ground_check,path_id);
+}
+
 std::optional<NativeRoute> burning_castle_ladder_route(UObject* pawn,UObject* ladder,UObject* library,UObject* mesh,
         Vec3 start,WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
     if(!is(ladder,L"/Script/mucha.CPP_MapGimmickLadder")||actor_world(ladder)!=actor_world(pawn)||
@@ -5594,6 +5715,11 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     }
     if(kolobos_ruins_world(world))
         if(auto route=kolobos_bridge_walk(p,target,*start,*axes,*scale,ground_check,path_id))return route;
+    if((transition||person)&&actor_world(target)==world&&nameless_ruins_world(world)) {
+        auto route=person?nameless_guardian_approach(p,target,*start,*axes,*scale,ground_check,path_id):
+            nameless_passage_walk(p,target,*start,*axes,*scale,ground_check,path_id);
+        if(route)return route;
+    }
     if(transition&&siren_tower_world(world)) {
         if(auto route=siren_ascent_walk(p,target,library,mesh,*start,*axes,*scale,ground_check,path_id))return route;
         if(auto route=siren_summit_return_walk(p,target,*start,*axes,*scale,ground_check,path_id))return route;
@@ -7878,7 +8004,8 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     }
     const bool shrine_bridge=is_story_shrine_bridge_goal(live_target,active_target_->position);
     const bool shrine_crate=shrine_crate_push_goal(live_target,active_target_->position);
-    frame.interaction_available=!shrine_bridge&&!navigation_door_approach_&&
+    const bool nameless_ruins=nameless_ruins_world(actor_world(pawn));
+    frame.interaction_available=!shrine_bridge&&(!navigation_door_approach_||nameless_ruins)&&
         nearby_navigation_target(pawn,live_target)&&navigation_room_door_.empty();
     if(frame.interaction_available)return frame;
     bool aligned_with_activation=false;
@@ -8031,6 +8158,10 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         frame.arrival_message=trf("At {0}. Step onto the platform to ride it.",{frame.target_label});
     if(navigation_door_approach_) {
         frame.arrival_message=tr("At the door. Start navigation again when it opens.");
+        if(nameless_ruins) {
+            frame.wait_for_door=true;
+            frame.arrival_message=tr(automatic?"Wait for the door to open.":"Walk through the doorway when it opens.");
+        }
         if(burning_castle_world(actor_world(pawn))&&is(live_target,L"/Script/mucha.CPP_MapGimmickLadder")) {
             const auto direction=cardinal_motion({1.,0.,0.},walking_input_axes(pawn));
             if(!direction.empty())frame.arrival_message=trf("At the door. Walk {0} through it, then start navigation again.",
@@ -8091,7 +8222,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         path(live_target).starts_with(L"/Game/Map/Dng/08Gro/08Gro_40/GD/")||
         wardens_cape_trigger(live_target)||water_shrine_bridge_exit(live_target)||water_shrine_dry_passage(live_target)||
         burning_castle_world(actor_world(pawn))||kol_village_world(actor_world(pawn))||kolobos_ruins_world(actor_world(pawn))||
-        oblivion_palace_world(actor_world(pawn))||
+        oblivion_palace_world(actor_world(pawn))||nameless_ruins||
         felicitas_world(actor_world(pawn))||zoldaad_slums_timetable(live_target)||siren_tower_passage(live_target)||
         mobliz_service_lift_world(actor_world(pawn))||wind_shrine_world(actor_world(pawn))))||
         swept_default_mesh(actor_world(pawn),navigation_swept_mesh_)||

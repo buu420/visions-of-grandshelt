@@ -91,6 +91,7 @@ struct NavigationFrame {
     double arrival_metres{.5}; // An owned activation-volume approach may require a smaller stop radius.
     bool activation_reached{}; // Current standing capsule overlaps the verified target volume.
     std::string arrival_message; // A local leg may end at a doorway the player crosses.
+    bool wait_for_door{}; // The verified endpoint opens an intermediate door on this route.
     bool beginning_movement{}; // The native walking input is starting.
     std::size_t bypass_rejoin{}; // Last waypoint of the capsule-checked detour, or zero.
     bool check_route_turns{}; // Require a live swept proof before following each outgoing world-map leg.
