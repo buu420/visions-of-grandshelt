@@ -139,6 +139,7 @@ std::optional<ActivationApproach> projected_activation_approach(const Activation
     Vec3 from=feet;
     if(anchor==ActivationAnchor::Centerline)from={box.center.x,box.center.y,feet.z};
     if(anchor==ActivationAnchor::CapsuleHeight)from.z+=capsule.half_height;
+    if(anchor==ActivationAnchor::NearestAtBoxHeight)from.z=box.center.z;
     if(anchor==ActivationAnchor::BoxCenter)from=box.center;
     auto closest=closest_activation_point(box,from);
     if(!closest)return std::nullopt;

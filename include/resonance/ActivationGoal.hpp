@@ -44,7 +44,7 @@ std::vector<Vec3> box_face_approaches(const ActivationBox&,double feet_z);
 // Native adapter supplied by the caller: the explicit navmesh projection of one point
 // with the default (zero) query extent; nullopt when there is no projection.
 using ActivationProjection = std::function<std::optional<Vec3>(Vec3)>;
-enum class ActivationAnchor { Nearest, Centerline, CapsuleHeight, BoxCenter };
+enum class ActivationAnchor { Nearest, Centerline, CapsuleHeight, BoxCenter, NearestAtBoxHeight };
 // Project one anchor and validate overlap. Centerline keeps the player's height,
 // clamped to the box, and uses the box's horizontal center. CapsuleHeight clamps
 // the capsule center to the box and requests projection for the feet below it.

@@ -273,6 +273,20 @@ void a_stacked_portal_projects_at_its_own_height() {
     const auto approach=projected_activation_approach(portal,capsule,upper_floor,scale,project,ActivationAnchor::BoxCenter);
     require(approach&&same(approach->point,lower_floor),"the portal center selects the lower approach");
 }
+void a_lower_street_can_project_the_near_side_of_an_raised_exit() {
+    constexpr ActivationBox exit{{3680,0,250},{1000,400,250},0};
+    constexpr Vec3 street{15629.161,4081.290,42.15};
+    constexpr Vec3 ramp{4680,336,341.25};
+    const ActivationProjection project=[&](Vec3 sample)->std::optional<Vec3> {
+        if(same(sample,{4680,400,250}))return ramp;
+        return {};
+    };
+    require(!projected_activation_approach(exit,capsule,street,scale,project),
+        "the near edge at street height misses the exit ramp");
+    const auto approach=projected_activation_approach(exit,capsule,street,scale,project,
+        ActivationAnchor::NearestAtBoxHeight);
+    require(approach&&same(approach->point,ramp),"the near edge at exit height reaches the ramp and overlaps the exit");
+}
 void shrine_attendant_has_clear_talk_corners() {
     constexpr ActivationBox inn{{-4925,-255,-200},{64,64,64},0};
     constexpr double floor=-297.85;
@@ -387,7 +401,7 @@ void walking_segment_checks_the_rotated_hazard_before_moving() {
         "a path on a separate height does not enter the trigger");
 }
 int main() {
-    const std::array<std::pair<const char*,void(*)()>,26> tests{{
+    const std::array<std::pair<const char*,void(*)()>,27> tests{{
         {"walking_segment_checks_the_rotated_hazard_before_moving",walking_segment_checks_the_rotated_hazard_before_moving},
         {"observed_exit_closest_point_is_on_the_owned_box",observed_exit_closest_point_is_on_the_owned_box},
         {"feet_inside_the_box_are_returned_unmodified",feet_inside_the_box_are_returned_unmodified},
@@ -406,6 +420,7 @@ int main() {
         {"lower_castle_passage_uses_capsule_height",lower_castle_passage_uses_capsule_height},
         {"world_map_gate_has_an_overlapping_face_approach",world_map_gate_has_an_overlapping_face_approach},
         {"a_stacked_portal_projects_at_its_own_height",a_stacked_portal_projects_at_its_own_height},
+        {"a_lower_street_can_project_the_near_side_of_an_raised_exit",a_lower_street_can_project_the_near_side_of_an_raised_exit},
         {"shrine_attendant_has_clear_talk_corners",shrine_attendant_has_clear_talk_corners},
         {"an_automatic_entrance_clears_the_wall_after_the_opening",an_automatic_entrance_clears_the_wall_after_the_opening},
         {"spiral_route_joins_the_nearest_floor",spiral_route_joins_the_nearest_floor},

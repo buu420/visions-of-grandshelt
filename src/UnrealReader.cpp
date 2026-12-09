@@ -6152,10 +6152,11 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         },anchor);
         if(log_query) {
             const bool centerline=anchor==ActivationAnchor::Centerline;
-            static std::array<std::string,4> last_approaches;
+            static std::array<std::string,static_cast<std::size_t>(ActivationAnchor::NearestAtBoxHeight)+1> last_approaches;
             auto& last_approach=last_approaches[static_cast<std::size_t>(anchor)];
             const auto outcome="target="+utf8(path(target))+" centerline="+std::to_string(centerline)+
                 " capsule_height="+std::to_string(anchor==ActivationAnchor::CapsuleHeight)+
+                " at_box_height="+std::to_string(anchor==ActivationAnchor::NearestAtBoxHeight)+
                 " projection="+std::to_string(projected.has_value())+
                 " overlap="+std::to_string(approach.has_value());
             if(outcome!=last_approach) {
@@ -6337,8 +6338,10 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             const auto floor=project_navigation(p,library,mesh,*road,extent);
             if(floor&&floor->on_mesh)approach=activation_approach(*box,capsule,floor->position,*scale);
         }
-        for(const auto anchor:{ActivationAnchor::Nearest,ActivationAnchor::CapsuleHeight,ActivationAnchor::Centerline,
-                ActivationAnchor::BoxCenter}) {
+        // A street can pass below the far end of a ramp. Project the near
+        // edge at the trigger's height before trying its center on that floor.
+        for(const auto anchor:{ActivationAnchor::Nearest,ActivationAnchor::CapsuleHeight,
+                ActivationAnchor::NearestAtBoxHeight,ActivationAnchor::Centerline,ActivationAnchor::BoxCenter}) {
             if(approach)break;
             approach=approach_from(anchor);
             if(approach) {initial_anchor=anchor;break;}
@@ -6410,6 +6413,12 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     auto preferred_approach=olderion_harbor_check(target)?std::optional{Vec3{-1984.62,4960.98,-65.}}:std::nullopt;
     const auto mountain_approach=thunderclap_collectible_approach(target);
     if(mountain_approach)preferred_approach=mountain_approach;
+    const bool victoria_resident=person&&read<int>(target,L"m_UniqueId")==0&&
+        path(target)==L"/Game/Map/Dng/07Mys/07Mys_49/EV/Dng_07Mys_49_01_EV.Dng_07Mys_49_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_1";
+    // The connected aisle turns outside the talk box. Try the standing
+    // point where the native prompt is available, with live capsule overlap.
+    if(victoria_resident)preferred_approach=Vec3{5943.,-1204.,2.15};
     const bool lab_portal=is(target,L"/Script/mucha.CPP_MapGimmick_Warp")&&
         path(target).starts_with(L"/Game/Map/Dng/08Gro/08Gro_40/GD/");
     if(lab_portal&&read<int>(target,L"m_UniqueId")==18)preferred_approach=Vec3{-31.475,-9852.154,103.215};
@@ -6419,7 +6428,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     auto approach=!boarding&&interaction&&sweep&&actor_world(target)==world?
         interaction_route_on_mesh(*sweep,library,mesh,*start,*interaction,destination.z,*scale,
             chest||mailbox||interact_door||checked_prop,elder_door?std::optional{elder_prompt}:preferred_approach,
-            lab_portal||mountain_approach.has_value()||chest_landing):std::nullopt;
+            lab_portal||mountain_approach.has_value()||chest_landing||victoria_resident):std::nullopt;
     if(!approach&&chest&&sweep&&interaction&&oblivion_first_chamber_safe(target))
         if(auto route=oblivion_safe_walk(*sweep,*interaction,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(!approach&&elder_door&&interaction&&sweep&&has_mesh) {
@@ -6568,7 +6577,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     if(box&&has_activation_goal&&!native.valid) {
         // A trigger can sit on a lower floor, and a box can overlap disconnected polygons.
         // Try both heights and keep only a complete native path into the volume.
-        for(const auto anchor:{ActivationAnchor::Centerline,ActivationAnchor::BoxCenter}) {
+        for(const auto anchor:{ActivationAnchor::NearestAtBoxHeight,ActivationAnchor::Centerline,ActivationAnchor::BoxCenter}) {
             if(anchor==initial_anchor)continue;
             const auto alternative=approach_from(anchor);
             if(!alternative||std::hypot(alternative->point.x-destination.x,alternative->point.y-destination.y,
@@ -8365,12 +8374,18 @@ void UnrealReader::movement_tick() {
         stop("Automatic walking cancelled by movement.");return;
     }
     if(automatic&&!guard.actuator){stop(trf("Automatic walking unavailable. {0}",{tr(guard.actuator_reason)}));return;}
-    if(story_target(target_id_)&&story_dirty_.exchange(false)) {
+    const bool resuming_story_beacon=!automatic&&navigation_path_sample_==0;
+    if(story_target(target_id_)&&(story_dirty_.exchange(false)||resuming_story_beacon)) {
         // Native progression callbacks revoke stale Story destinations before
         // this engine tick can submit another walking input. Speech stays pending
         // until the normal UI/description capture can establish its priority.
         stage="capture Story input for controller navigation";
-        const auto update=story_.observe(capture_story_input(guard.pawn),false,speech_.epoch());
+        const auto story_capture=capture_story_input(guard.pawn);
+        if(!automatic&&!story_capture.field_control) {
+            pause_field_guidance();
+            return;
+        }
+        const auto update=story_.observe(story_capture,false,speech_.epoch());
         apply_story_update(update);
         if(navigation_.mode()==NavigationMode::Off)return;
     }
@@ -9243,8 +9258,16 @@ void UnrealReader::tick(unsigned commands) {
         story_can_announce=story_announcement_allowed(frame,foreground==GetCurrentProcessId(),speech_.ready(),
             story_capture.field_control,description_busy_,voice.any_talk_voice_busy==NarrationFact::No);
     }
-    const auto story_update=story_.observe(story_capture,story_can_announce,speech_.epoch());
-    if(navigation_.mode()!=NavigationMode::Manual||!(battle.active||battle_results))apply_story_update(story_update);
+    StoryUpdate story_update;
+    const bool manual_story=navigation_.mode()==NavigationMode::Manual&&story_target(target_id_);
+    if(manual_story&&(!story_capture.field_control||battle.active||battle_results)) {
+        // Encounter entry can withdraw field destinations before the battle
+        // layout is visible. Keep the Story snapshot until control returns.
+        pause_field_guidance();
+    } else {
+        story_update=story_.observe(story_capture,story_can_announce,speech_.epoch());
+        apply_story_update(story_update);
+    }
     if(speech_.ready() && foreground==GetCurrentProcessId()) {
         // Capture still runs while output is unavailable so battle/world end
         // discards stale sessions. Consume current results only for delivery.
