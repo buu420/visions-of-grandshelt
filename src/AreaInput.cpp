@@ -1314,6 +1314,10 @@ std::optional<ActivationBox> capture_activation_box(UObject* actor) {
     // The Mobliz cargo trigger has a verified 0.199-degree roll.
     return owned_navigation_box(actor,root,story_trigger&&path(actor)==chapter_two::mobliz_cargo_actor_path?.5:0.);
 }
+std::optional<ActivationBox> capture_map_destination_box(UObject* actor) {
+    if(!live(actor)||!is(actor,L"/Script/mucha.CPP_DestAreaBox"))return {};
+    return owned_navigation_box(actor,object_value(actor,L"BoxComponent",768));
+}
 std::optional<ActivationBox> capture_factory_conveyor(UObject* pawn,UObject* actor) {
     auto* component=factory_conveyor_volume(actor);
     if(!component||actor_world(pawn)!=actor_world(actor))return {};

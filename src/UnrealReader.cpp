@@ -2552,10 +2552,14 @@ std::optional<ActivationBox> mobliz_walkable_floor(UObject* pawn,UObject* target
     return {};
 }
 constexpr ActivationBox laboratory_west_passage{{670.,-6540.,17.},{280.,270.,90.},0};
+constexpr ActivationBox sandworm_hunt_corner{{-14620.,16425.,640.},{260.,170.,75.},0.};
 
-bool leaves_laboratory_wall_contact(const CapsuleSweep& sweep,const CapsuleSweep::Contact& contact) {
-    if(!contact.penetrating||std::abs(contact.normal.z)>.1||!inside_box(laboratory_west_passage,contact.from)||
-       path(actor_world(sweep.pawn))!=L"/Game/Map/Dng/08Gro/08Gro_40/Dng_08Gro_40_PL.Dng_08Gro_40_PL")return false;
+bool leaves_wall_contact(const CapsuleSweep& sweep,const CapsuleSweep::Contact& contact) {
+    if(!contact.penetrating||std::abs(contact.normal.z)>.1)return false;
+    auto* world=actor_world(sweep.pawn);
+    const bool lab=inside_box(laboratory_west_passage,contact.from)&&
+        path(world)==L"/Game/Map/Dng/08Gro/08Gro_40/Dng_08Gro_40_PL.Dng_08Gro_40_PL";
+    if(!lab&&!(world_map(world)&&inside_box(sandworm_hunt_corner,contact.from)))return false;
     const auto feet=controlled_agent_position(sweep.pawn);
     if(!feet||std::hypot(feet->x-contact.from.x,feet->y-contact.from.y,feet->z-contact.from.z)>.01)return false;
     const auto dx=contact.to.x-contact.from.x,dy=contact.to.y-contact.from.y;
@@ -2601,7 +2605,7 @@ std::optional<Vec3> room_lane(const CapsuleSweep& sweep,const ActivationBox& bou
     const GroundProbe local{
         [&](Vec3 a,Vec3 b)->std::optional<bool>{
             auto blocked=permit()?live.blocked(a,b):std::nullopt;
-            if(blocked==true&&contact&&leaves_laboratory_wall_contact(sweep,*contact))blocked=false;
+            if(blocked==true&&contact&&leaves_wall_contact(sweep,*contact))blocked=false;
             if(diagnostic&&(!blocked||*blocked))
                 *diagnostic="sweep "+coordinates(a)+" to "+coordinates(b)+
                     (contact?" normal="+coordinates(contact->normal)+" penetrating="+std::to_string(contact->penetrating):"");
@@ -6296,7 +6300,9 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     const bool siren_lift=is_siren_tower_lift(target);
     const auto tower_lift=siren_lift?capture_siren_lift_entry(p,target):std::nullopt;
     if(siren_lift&&!tower_lift)return fail("The tower lift is unavailable to board.");
-    const bool activation_target=trigger_door||transition||conveyor||lab_lift||tower_lift||
+    const bool sandworm_area=world_map(world)&&is(target,L"/Script/mucha.CPP_DestAreaBox")&&
+        path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_DestAreaBox_C_11";
+    const bool activation_target=trigger_door||transition||conveyor||lab_lift||tower_lift||sandworm_area||
         is(target,L"/Script/mucha.CPP_MapGimmick_EventTrigger");
     std::optional<ActivationBox> box;
     WalkingCapsule capsule;
@@ -6331,8 +6337,10 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         std::optional<Vec3> requested,projected;
         const auto approach=projected_activation_approach(*box,capsule,*start,*scale,[&](Vec3 point)->std::optional<Vec3> {
             requested=point;
-            // Zero QueryExtent selects this mesh's own default extent.
-            const auto surface=project_navigation(p,library,mesh,point);
+            // The hunt pin floats above the terrain. Search for a nearby
+            // surface within the height range of the hunt's walkable ground.
+            const auto extent=sandworm_area?Vec3{*scale*.10,*scale*.10,*scale*3.}:Vec3{};
+            const auto surface=project_navigation(p,library,mesh,point,extent);
             if(surface&&surface->on_mesh)projected=surface->position;
             return projected;
         },anchor);
@@ -6359,7 +6367,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     auto initial_anchor=ActivationAnchor::Nearest;
     bool has_activation_goal=false;
     if(activation_target) {
-        box=conveyor?conveyor:lab_lift?lab_lift:tower_lift?tower_lift:capture_activation_box(target);
+        box=sandworm_area?capture_map_destination_box(target):
+            conveyor?conveyor:lab_lift?lab_lift:tower_lift?tower_lift:capture_activation_box(target);
         if(!box||actor_world(target)!=world)return fail("The target's activation area could not be verified.");
         auto* component=object(p,L"CapsuleComponent");
         if(!component||component!=object(p,L"RootComponent")||
@@ -6373,6 +6382,16 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         const auto height=getter<float>(component,L"GetScaledCapsuleHalfHeight");
         if(!radius||!height)return fail("The player's walking shape could not be verified.");
         capsule={*radius,*height};
+        if(sandworm_area) {
+            // The map box marks an area, with a thin presentation volume above
+            // the ground. Use its footprint and keep the feet inside the edge
+            // when the capsule reaches the smaller navigation goal.
+            const double inset=capsule.radius+*scale*.5;
+            const double top=box->center.z+box->half_extent.z;
+            const double bottom=box->center.z-*scale*3.;
+            box->center.z=(top+bottom)*.5;
+            box->half_extent={box->half_extent.x-inset,box->half_extent.y-inset,(top-bottom)*.5};
+        }
         const auto clearance=activation_clearance(*box,capsule,*start);
         if(!clearance)return fail("The player's walking shape could not be verified.");
         if(*clearance>0)return NativeRoute{.activation_reached=true,.room_door=room_door_id};
@@ -6782,6 +6801,19 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     }
     const auto world_sweep=swept_default&&box?capture_capsule_sweep(p):std::nullopt;
     if(box&&swept_default&&!world_sweep)return fail("The player's walking collision could not be verified for this approach.");
+    if(sandworm_area&&world_sweep) {
+        // The last diagonal from the southeast crosses a low wall. Follow the
+        // corner into the hunt only while both legs have live walking support.
+        constexpr std::array turns{Vec3{-14465.,16336.,637.96},Vec3{-14465.,16312.,637.39},
+            Vec3{-14622.,16337.,637.52},Vec3{-14622.,16501.6,638.22}};
+        if(const auto entry=activation_approach(*box,capsule,turns.back(),*scale))
+            if(auto route=verified_walking_turns(*world_sweep,sandworm_hunt_corner,*start,turns,*axes,*scale,ground_check,
+                    path_id,entry->arrival_metres,160);route&&route->snapshot.valid)
+                if(const auto finish=activation_approach(*box,capsule,route->snapshot.points.back(),*scale)) {
+                    route->activation_arrival_metres=finish->arrival_metres;
+                    return route;
+                }
+    }
     const auto box_endpoint=[&](const direct_nav::Path& candidate)->std::optional<ActivationApproach> {
         if(!candidate.valid||candidate.points.empty()||!box)return {};
         const auto end=candidate.points.back();

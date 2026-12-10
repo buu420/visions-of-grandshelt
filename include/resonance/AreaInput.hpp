@@ -45,6 +45,7 @@ AreaCaptureReport area_capture_report();
 std::optional<Vec3> tracked_actor_position(resonance::unreal::UObject* actor);
 // Owned box of a live transition or story trigger.
 std::optional<ActivationBox> capture_activation_box(resonance::unreal::UObject* actor);
+std::optional<ActivationBox> capture_map_destination_box(resonance::unreal::UObject* actor);
 std::optional<ActivationBox> capture_swing_door_trigger(resonance::unreal::UObject* pawn,
     resonance::unreal::UObject* actor);
 std::optional<ActivationBox> capture_factory_conveyor(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor);
