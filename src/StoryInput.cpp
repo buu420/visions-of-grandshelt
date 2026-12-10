@@ -3453,8 +3453,21 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             std::string label;
             bool destination=false;
             bool flight_interaction=false;
-            if(side_quest)label=tracked_title;
-            else if(titan_rumor) {
+            if(side_quest) {
+                label=tracked_title;
+                // The revealed next-car pin is behind the door. Use the
+                // native passage's activation box while that pin is visible.
+                if(tracked==25&&*map==3121&&path(actor)==L"/Game/Map/Dng/06Zol/06Zol_47/EV/"
+                        L"Dng_06Zol_47_EV.Dng_06Zol_47_EV:PersistentLevel.BP_MapIconPoint_C_1") {
+                    auto* gate=UObjectGlobals::StaticFindObject(L"/Game/Map/Dng/06Zol/06Zol_47/GD/"
+                        L"Dng_06Zol_47_GD.Dng_06Zol_47_GD:PersistentLevel.BP_MapTransitionTrigger_C_1");
+                    if(read<int>(gate,L"m_UniqueId",1040)!=1)continue;
+                    const auto passage=capture_story_exit_route(pawn,gate);
+                    if(!passage||passage->actor!=gate)continue;
+                    target=gate;
+                    target_position=passage->position;
+                }
+            } else if(titan_rumor) {
                 // The rumor pin is centred inside the boulder. Route to its
                 // native check volume so guidance ends at an interaction.
                 if(!flying) {

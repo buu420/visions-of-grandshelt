@@ -5185,6 +5185,61 @@ std::optional<NativeRoute> sanctissimus_pot_ladder_route(UObject* pawn,UObject* 
         approach->arrival_metres,2400,log_query?"Sanctissimus Magic Pot ladder":"",true);
 }
 
+bool phantom_train_world(UObject* world) {
+    return path(world)==L"/Game/Map/Dng/06Zol/06Zol_47/Dng_06Zol_47_PL.Dng_06Zol_47_PL";
+}
+
+constexpr ActivationBox phantom_train_first_car{{0.,3040.,8.},{820.,2240.,50.},0.};
+constexpr ActivationBox phantom_train_second_car{{0.,-1755.,8.},{820.,1955.,50.},0.};
+
+std::optional<NativeRoute> phantom_train_passage(UObject* pawn,UObject* target,Vec3 start,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
+    constexpr std::wstring_view level=L"/Game/Map/Dng/06Zol/06Zol_47/GD/"
+        L"Dng_06Zol_47_GD.Dng_06Zol_47_GD:PersistentLevel.";
+    const auto name=path(target);
+    if(!name.starts_with(level))return {};
+    const auto id=read<int>(target,L"m_UniqueId");
+    const auto actor=std::wstring_view(name).substr(level.size());
+    const bool next_car=id==1&&actor==L"BP_MapTransitionTrigger_C_1";
+    if(!next_car&&(id!=0||actor!=L"BP_MapTransitionTrigger_C_0"))return {};
+    // The train changes cars as the capsule enters the passage. The first
+    // approach enters that trigger before reaching the door's blocking box.
+    const auto& car=next_car?phantom_train_first_car:phantom_train_second_car;
+    const std::array turns{Vec3{0.,start.y,8.46},Vec3{0.,next_car?844.:160.,5.65}};
+    return verified_trigger_turns(pawn,target,start,car,turns,axes,scale,ground_check,path_id);
+}
+
+std::optional<NativeRoute> phantom_train_passenger_approach(UObject* pawn,UObject* target,Vec3 start,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
+    constexpr std::wstring_view level=L"/Game/Map/Dng/06Zol/06Zol_47/EV/"
+        L"Dng_06Zol_47_EV.Dng_06Zol_47_EV:PersistentLevel.";
+    const auto name=path(target);
+    if(!name.starts_with(level))return {};
+    struct Passenger { int id; std::wstring_view actor; Vec3 standing_point; };
+    constexpr std::array passengers{
+        Passenger{1,L"BP_MapUnit_NPC_C_2",{-343.,4421.,5.65}},
+        Passenger{2,L"BP_MapUnit_NPC_C_3",{405.,2398.,5.65}},
+        Passenger{3,L"BP_MapUnit_NPC_C_4",{-306.,1431.,5.65}},
+        Passenger{4,L"BP_MapUnit_NPC_C_5",{526.,3875.,5.65}},
+        Passenger{5,L"BP_MapUnit_NPC_C_1",{499.,-1379.,5.85}},
+        Passenger{6,L"BP_MapUnit_NPC_C_7",{483.,-3010.,5.65}}
+    };
+    const auto id=read<int>(target,L"m_UniqueId");
+    const auto actor=std::wstring_view(name).substr(level.size());
+    const auto passenger=std::find_if(passengers.begin(),passengers.end(),[&](const auto& entry) {
+        return id==entry.id&&actor==entry.actor;
+    });
+    if(passenger==passengers.end())return {};
+
+    const auto prompt=passenger->standing_point;
+    const auto& car=prompt.y>0.?phantom_train_first_car:phantom_train_second_car;
+    if(!inside_box(car,start))return {};
+    // The native mesh omits some approaches between the seats. Cross at the
+    // passenger's row and stop inside the talk box before the blocking capsule.
+    const std::array turns{Vec3{0.,start.y,8.46},Vec3{0.,prompt.y,8.46},prompt};
+    return verified_interaction_turns(pawn,target,start,car,turns,axes,scale,ground_check,path_id);
+}
+
 constexpr std::wstring_view nameless_ruins_gimmicks=
     L"/Game/Map/Dng/07Mys/07Mys_41/GD/Dng_07Mys_41_01_GD.Dng_07Mys_41_01_GD:PersistentLevel.";
 constexpr ActivationBox nameless_guardian_hall{{1010.,-14000.,105.},{1880.,2600.,145.},0};
@@ -5715,6 +5770,11 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     }
     if(kolobos_ruins_world(world))
         if(auto route=kolobos_bridge_walk(p,target,*start,*axes,*scale,ground_check,path_id))return route;
+    if((person||transition)&&actor_world(target)==world&&phantom_train_world(world)) {
+        auto route=person?phantom_train_passenger_approach(p,target,*start,*axes,*scale,ground_check,path_id):
+            phantom_train_passage(p,target,*start,*axes,*scale,ground_check,path_id);
+        if(route)return route;
+    }
     if((transition||person)&&actor_world(target)==world&&nameless_ruins_world(world)) {
         auto route=person?nameless_guardian_approach(p,target,*start,*axes,*scale,ground_check,path_id):
             nameless_passage_walk(p,target,*start,*axes,*scale,ground_check,path_id);
@@ -8222,7 +8282,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         path(live_target).starts_with(L"/Game/Map/Dng/08Gro/08Gro_40/GD/")||
         wardens_cape_trigger(live_target)||water_shrine_bridge_exit(live_target)||water_shrine_dry_passage(live_target)||
         burning_castle_world(actor_world(pawn))||kol_village_world(actor_world(pawn))||kolobos_ruins_world(actor_world(pawn))||
-        oblivion_palace_world(actor_world(pawn))||nameless_ruins||
+        oblivion_palace_world(actor_world(pawn))||nameless_ruins||phantom_train_world(actor_world(pawn))||
         felicitas_world(actor_world(pawn))||zoldaad_slums_timetable(live_target)||siren_tower_passage(live_target)||
         mobliz_service_lift_world(actor_world(pawn))||wind_shrine_world(actor_world(pawn))))||
         swept_default_mesh(actor_world(pawn),navigation_swept_mesh_)||
