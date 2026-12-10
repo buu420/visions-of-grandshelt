@@ -16,13 +16,8 @@
 
 namespace resonance::unreal {
 namespace {
-// Steam build 24250053. These native views are enabled only after the
-// executable hash and the game-thread metadata anchors have been verified.
-constexpr std::uintptr_t name_find_rva = 0x1371d00;
-constexpr std::uintptr_t name_to_string_rva = 0x1382f90;
-constexpr std::uintptr_t allocator_rva = 0x9c95350;
-constexpr std::uintptr_t object_chunks_rva = 0x9d84dd0;
-constexpr std::uintptr_t process_event_rva = 0x1592e30;
+// Native views are enabled only after the executable and game-thread
+// metadata anchors have been verified.
 constexpr std::size_t process_event_slot = 76;
 constexpr std::size_t free_slot = 9;
 constexpr std::size_t copy_slot = 30;
@@ -36,8 +31,6 @@ constexpr std::size_t chunk_size = 65536;
 constexpr int max_type_depth = 128;
 constexpr int max_fields = 4096;
 
-std::atomic<std::uintptr_t> image_base{};
-
 template<class T, class Object>
 T& member(Object* object, std::size_t offset) {
     return *reinterpret_cast<T*>(reinterpret_cast<std::uintptr_t>(object) + offset);
@@ -49,9 +42,8 @@ Function virtual_function(Object* object, std::size_t slot) {
 }
 
 template<class T>
-T image_address(std::uintptr_t rva) {
-    const auto base = image_base.load(std::memory_order_acquire);
-    return base ? reinterpret_cast<T>(base + rva) : nullptr;
+T image_address(std::uintptr_t NativeGameBuild::* member) {
+    return reinterpret_cast<T>(native_game_address(member));
 }
 
 std::uint64_t cast_flags(const UClass* type) {
@@ -92,7 +84,7 @@ std::uint64_t name_key(FName name) {
 const std::wstring& name_text(FName name) {
     static const std::wstring unbound;
     using Convert = NativeString*(*)(const FName*, NativeString*);
-    const auto convert = image_address<Convert>(name_to_string_rva);
+    const auto convert = image_address<Convert>(&NativeGameBuild::name_to_string);
     if (!convert) return unbound;
 
     thread_local std::unordered_map<std::uint64_t, std::wstring> cache;
@@ -165,7 +157,7 @@ struct ObjectChunks {
 static_assert(sizeof(ObjectChunks) == 0x20);
 
 const ObjectChunks* object_chunks() {
-    const auto* table = image_address<const ObjectChunks*>(object_chunks_rva);
+    const auto* table = image_address<const ObjectChunks*>(&NativeGameBuild::object_chunks);
     if (!table || !table->chunks || table->count <= 0 || table->count > table->capacity ||
         table->chunk_count <= 0 || table->chunk_count > table->chunk_capacity ||
         static_cast<std::size_t>(table->count) > chunk_size * static_cast<std::size_t>(table->chunk_count))
@@ -310,8 +302,8 @@ TextConversion text_conversion() {
 }
 }
 
-void bind_exact_image(std::uintptr_t image) {
-    image_base.store(image, std::memory_order_release);
+void bind_exact_image(std::uintptr_t image, const NativeGameBuild& build) {
+    bind_native_game_image(image, build);
 }
 
 ObjectFrame::ObjectFrame() {
@@ -333,12 +325,12 @@ bool verify_live_bindings() {
         return false;
     using Event = void(*)(UObject*, UFunction*, void*);
     return virtual_function<Event>(conversion.library, process_event_slot) ==
-        image_address<Event>(process_event_rva);
+        image_address<Event>(&NativeGameBuild::process_event);
 }
 
 FName::FName(const wchar_t* name, EFindName mode) {
     using Find = FName*(*)(FName*, const wchar_t*, int);
-    const auto find = image_address<Find>(name_find_rva);
+    const auto find = image_address<Find>(&NativeGameBuild::name_find);
     if (!find || !name) return;
 
     thread_local std::unordered_map<std::wstring, FName, TextHash, std::equal_to<>> cache;
@@ -535,7 +527,7 @@ std::wstring FText::ToString() const {
 }
 
 void FMemory::Free(void* pointer) {
-    auto* allocator_slot = image_address<void**>(allocator_rva);
+    auto* allocator_slot = image_address<void**>(&NativeGameBuild::allocator);
     if (pointer && allocator_slot && *allocator_slot) {
         using Free = void(*)(void*, void*);
         virtual_function<Free>(*allocator_slot, free_slot)(*allocator_slot, pointer);

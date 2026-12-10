@@ -2,6 +2,7 @@
 #include <windows.h>
 #include "NativeHook.hpp"
 #include "resonance/NativeWalking.hpp"
+#include "resonance/NativeGameBuild.hpp"
 #include "resonance/Speech.hpp"
 #include <algorithm>
 #include <array>
@@ -123,13 +124,12 @@ NativeWalkingInstall install_native_walking() {
             +(cleanup_ok?"":" (rollback incomplete)"));
         return cleanup_ok&&status==MH_ERROR_MEMORY_ALLOC?NativeWalkingInstall::Retryable:NativeWalkingInstall::Unavailable;
     };
-    auto* image=reinterpret_cast<std::byte*>(GetModuleHandleW(nullptr));
-    if(!image) {
+    auto* tick=reinterpret_cast<void*>(unreal::native_game_address(&unreal::NativeGameBuild::walking_tick));
+    auto* apply=reinterpret_cast<void*>(unreal::native_game_address(&unreal::NativeGameBuild::walking_apply));
+    if(!tick||!apply) {
         log("NAV native walking setup failed: game image unavailable");
         return NativeWalkingInstall::Unavailable;
     }
-    auto* tick=image+0x50e8830;
-    auto* apply=image+0x50e97e0;
     // These complete prologues contain no instruction-pointer-relative operands.
     // The absolute fallback copies them verbatim and resumes at the next instruction.
     const UINT8 tick_start[]={0x40,0x55,0x53,0x48,0x8d,0x6c,0x24,0xc8,0x48,0x81,0xec,0x38,0x01,0x00,0x00};

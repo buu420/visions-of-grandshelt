@@ -527,7 +527,8 @@ void start_reloaded() {
         const auto folder = std::filesystem::path(dll_path).parent_path();
         set_log_path(folder / L"ResonanceAccess.log");
         log("START Visions of Grandshelt " RESONANCE_PRODUCT_VERSION "; Reloaded native mod");
-        if (sha256(exe_path) != "b8c588e46ebadbe37feca7bdf2da0ae63a8538099d14a53ec0c2241b086e5ffa") {
+        const auto* build = unreal::native_build_for_executable(sha256(exe_path));
+        if (!build) {
             log("ERROR unsupported game executable; native reader disabled");
             return;
         }
@@ -545,8 +546,9 @@ void start_reloaded() {
         auto runtime = std::make_unique<Runtime>();
         runtime->folder = folder;
         const auto base = reinterpret_cast<std::uintptr_t>(image);
-        unreal::bind_exact_image(base);
-        if (!install_engine_hooks(base, engine_tick, before_presentation_event, presentation_event)) return;
+        unreal::bind_exact_image(base, *build);
+        log("BUILD verified Steam executable " + std::to_string(build->steam_build_id));
+        if (!install_engine_hooks(engine_tick, before_presentation_event, presentation_event)) return;
 
         // The callbacks are resident until process exit. The owning state is
         // also resident so worker threads never join under the DLL loader lock.

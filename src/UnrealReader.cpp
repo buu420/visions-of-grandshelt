@@ -772,16 +772,15 @@ static_assert(sizeof(SlateTextLine)==0x68&&offsetof(SlateTextLine,model)==0x64);
 static_assert(sizeof(SlateTextModel)==0x70&&sizeof(wchar_t)==2);
 
 std::string journal_visible_passage(UObject* summary,UObject* scroll) {
-    // Build 24250053. URichTextBlock::RefreshTextLayout (0x14363de50)
-    // follows MyRichTextBlock and its TextLayoutCache. FSlateTextLayout's
-    // own layout pass (0x141950b20) supplies the model and wrapped line arrays.
+    // RefreshTextLayout follows MyRichTextBlock and its TextLayoutCache.
+    // FSlateTextLayout provides the model and wrapped line arrays.
     if(!property(summary,L"Text",L"TextProperty",16)||summary->GetClassPrivate()->GetPropertiesSize()<0x7b0)return {};
-    const auto image=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    const auto rich_vtable=unreal::native_game_address(&unreal::NativeGameBuild::rich_text_vtable);
     const auto rich=layout_field<const void*>(summary,0x7a0).value_or(nullptr);
-    if(!image||layout_field<std::uintptr_t>(rich,0)!=image+0x7880748)return {};
+    if(!rich_vtable||layout_field<std::uintptr_t>(rich,0)!=rich_vtable)return {};
     const auto cache=layout_field<const void*>(rich,0x208).value_or(nullptr);
     const auto layout=layout_field<const void*>(cache,0).value_or(nullptr);
-    if(layout_field<std::uintptr_t>(layout,0)!=image+0x78753a0||
+    if(layout_field<std::uintptr_t>(layout,0)!=unreal::native_game_address(&unreal::NativeGameBuild::text_layout_vtable)||
        (layout_field<unsigned char>(layout,0x90).value_or(1)&1))return {};
     const auto layout_scale=layout_field<float>(layout,0x94).value_or(0);
     const auto render_scale=layout_field<float>(rich,0x600).value_or(0);
@@ -1924,8 +1923,8 @@ std::optional<CapsuleSweep> capture_capsule_sweep(UObject* pawn,bool rowing=fals
     // can leave the capsule labelled Custom with the exact Pawn filter.
     // Check the actual channel and every live response before using either name.
     using Resolve=bool (__fastcall*)(std::uint64_t,std::uint32_t*,unsigned char*);
-    const auto base=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-    const auto resolve=reinterpret_cast<Resolve>(base+0x3a7c540);
+    const auto resolve=reinterpret_cast<Resolve>(unreal::native_game_address(&unreal::NativeGameBuild::collision_profile));
+    if(!resolve)return {};
     const auto matches_capsule=[&](FName candidate) {
         static_assert(sizeof(FName)==8);
         std::uint64_t name{};
@@ -2841,9 +2840,10 @@ UObject* walking_mesh(UObject* pawn,UObject* system,Vec3 start) {
     if(!native_metadata(props_type,NativeMetadataKind::ScriptStruct)||path(props_type)!=L"/Script/Engine.NavAgentProperties"||
        props_type->GetPropertiesSize()!=56)return nullptr;
     const auto api=direct_navigation_api();
-    const auto base=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    const auto project=unreal::native_game_address(&unreal::NativeGameBuild::navigation_project);
     const auto table=*reinterpret_cast<void***>(system);
-    if(table[0x350/8]!=reinterpret_cast<void*>(api.select)||table[0x358/8]!=reinterpret_cast<void*>(base+0x4a26ca0))return nullptr;
+    if(!api.select||!project||table[0x350/8]!=reinterpret_cast<void*>(api.select)||
+       table[0x358/8]!=reinterpret_cast<void*>(project))return nullptr;
     stage="native navigation agent mesh selection";
     auto* mesh=static_cast<UObject*>(direct_nav::select_mesh(api,system,props,start));
     float agent_radius{},agent_height{};

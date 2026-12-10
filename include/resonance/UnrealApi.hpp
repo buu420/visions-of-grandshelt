@@ -1,4 +1,5 @@
 #pragma once
+#include "resonance/NativeGameBuild.hpp"
 
 #include <cstdint>
 #include <string>
@@ -98,7 +99,7 @@ namespace UObjectGlobals {
 
 // Bind only after the executable digest matches. The snapshot is refreshed on
 // the game thread and is usable only within a post-tick reader pass.
-void bind_exact_image(std::uintptr_t image);
+void bind_exact_image(std::uintptr_t image, const NativeGameBuild& build = steam_24250053);
 bool verify_live_bindings();
 class ObjectFrame {
 public:

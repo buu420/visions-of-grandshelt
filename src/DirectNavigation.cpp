@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "resonance/DirectNavigation.hpp"
+#include "resonance/NativeGameBuild.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -120,16 +121,16 @@ void copy_corner_offset(const Api& api,void* path,void* mesh,const NativeArray& 
 }
 Api exact_build_api(Api::ResolveWeak resolve) {
     // Admission is the mod's exact executable hash and game-thread/world guards.
-    // RVAs are independently retained in direct-nav-abi/DIRECT-NAV-ABI.json.
-    const auto base=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    using unreal::NativeGameBuild;
+    using unreal::native_game_address;
     constexpr std::array<unsigned char,16> offset_prologue{
         0xf2,0x0f,0x11,0x4c,0x24,0x10,0x55,0x53,0x41,0x56,0x48,0x8d,0xac,0x24,0xf0,0xfd};
-    auto offset=reinterpret_cast<Api::OffsetCorners>(base+0x4a5b630);
+    auto offset=reinterpret_cast<Api::OffsetCorners>(native_game_address(&NativeGameBuild::navigation_corner_offset));
     const auto instructions=read<std::array<unsigned char,16>>(reinterpret_cast<const void*>(offset));
     if(!instructions||*instructions!=offset_prologue)offset=nullptr;
-    return {reinterpret_cast<Api::Select>(base+0x35bfc40),reinterpret_cast<Api::Construct>(base+0x4a148f0),
-        reinterpret_cast<Api::Destroy>(base+0x4a16a20),reinterpret_cast<Api::Find>(base+0x4a24610),resolve,
-        offset,reinterpret_cast<const void*>(base+0x84c0280)};
+    return {reinterpret_cast<Api::Select>(native_game_address(&NativeGameBuild::navigation_select)),reinterpret_cast<Api::Construct>(native_game_address(&NativeGameBuild::navigation_construct)),
+        reinterpret_cast<Api::Destroy>(native_game_address(&NativeGameBuild::navigation_destroy)),reinterpret_cast<Api::Find>(native_game_address(&NativeGameBuild::navigation_find)),resolve,
+        offset,reinterpret_cast<const void*>(native_game_address(&NativeGameBuild::recast_path_vtable))};
 }
 void* select_mesh(const Api& api,void* system,const void* props,Vec3 start) {
     if(!system||!props||!finite(start)||!executable(reinterpret_cast<void*>(api.select)))return nullptr;

@@ -4,7 +4,7 @@ Visions of Grandshelt is an accessibility mod for FINAL FANTASY RESONANCE on Win
 
 ## Install
 
-This beta supports the 64-bit Steam release, game version 1.0.1.0 and Steam build 24250053. Install the [Microsoft .NET 9 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/9.0).
+This beta supports the 64-bit Windows Steam builds 24250053 (game version 1.0.1.0) and 27109489 (game version 1.0.2.0). Install the [Microsoft .NET 9 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/9.0).
 
 In [Accessibility Mod Manager](https://github.com/RealAmethyst/AccessibilityModManager), choose **Visions of Grandshelt** for **FINAL FANTASY RESONANCE** from [Buu's Mods](https://github.com/buu420/buu-s-mods) and select the beta. Close the game before installing or updating. Start your screen reader and launch the game from Steam.
 

@@ -48,13 +48,14 @@ bool failed(const char* operation, MH_STATUS status) {
 }
 }
 
-bool install_engine_hooks(std::uintptr_t image, EnginePostTick tick, PresentationPreEvent before, PresentationPostEvent after) {
+bool install_engine_hooks(EnginePostTick tick, PresentationPreEvent before, PresentationPostEvent after) {
     post_tick = tick;
     pre_event = before;
     post_event = after;
 
-    auto* tick_address = reinterpret_cast<void*>(image + 0x3c75120);
-    auto* event_address = reinterpret_cast<void*>(image + 0x1592e30);
+    auto* tick_address = reinterpret_cast<void*>(unreal::native_game_address(&unreal::NativeGameBuild::engine_tick));
+    auto* event_address = reinterpret_cast<void*>(unreal::native_game_address(&unreal::NativeGameBuild::process_event));
+    if (!tick_address || !event_address) return failed("address selection", MH_ERROR_NOT_EXECUTABLE);
     // Complete position-independent instructions verified in the exact executable.
     constexpr std::array<UINT8, 14> tick_bytes{
         0x40,0x55,0x53,0x41,0x54,0x41,0x55,0x41,0x57,0x48,0x8d,0x6c,0x24,0xe0};

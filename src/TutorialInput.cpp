@@ -365,20 +365,22 @@ UObject* active_layout_layer(UObject* gi,const wchar_t* layer_tag) {
 }
 std::vector<std::string> displayed_key_labels(UObject* glyph) {
     if(!live(glyph))return {};
-    // Steam build 24250053. ApplyKeyInfo (0x4593e40 / 0x4593c30)
-    // reads the Slate widget at +0x198. Its child at +0x270 owns the
-    // FKeys selected by 0x45a75d0 and drawn by 0x45a87e0.
-    const auto image=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    // ApplyKeyInfo reads the Slate widget at +0x198. Its child at +0x270
+    // owns the keys selected for display.
+    using unreal::NativeGameBuild;
+    using unreal::native_game_address;
     const auto table=memory_value<std::uintptr_t>(glyph,0);
-    if(!image||!table)return {};
+    if(!table)return {};
     std::uintptr_t slate_table{};
-    if(*table==image+0x83ad740)slate_table=image+0x83b3b20;
-    if(*table==image+0x83aa350)slate_table=image+0x83b31d0;
+    if(*table==native_game_address(&NativeGameBuild::tutorial_console_widget))
+        slate_table=native_game_address(&NativeGameBuild::tutorial_console_slate);
+    if(*table==native_game_address(&NativeGameBuild::tutorial_pc_widget))
+        slate_table=native_game_address(&NativeGameBuild::tutorial_pc_slate);
     if(!slate_table)return {};
     const auto slate=memory_value<const void*>(glyph,0x198).value_or(nullptr);
     if(memory_value<std::uintptr_t>(slate,0)!=slate_table)return {};
     const auto display=memory_value<const void*>(slate,0x270).value_or(nullptr);
-    if(memory_value<std::uintptr_t>(display,0)!=image+0x83b3818)return {};
+    if(memory_value<std::uintptr_t>(display,0)!=native_game_address(&NativeGameBuild::tutorial_display))return {};
     const auto keys=memory_value<Array<std::byte>>(display,0x350);
     const auto device=memory_value<unsigned char>(display,0x340);
     if(!keys||!device||*device>1||!valid_array(keys->data,keys->num,keys->max,4))return {};
