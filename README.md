@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.97 fixes guidance to the sandworm hunting area in Mechabo Evolved. [0.2.97 beta notes](docs/release-notes-0.2.97.md)
+
 Version 0.2.96 restores the mod after the Steam update to game version 1.0.2.0. [0.2.96 beta notes](docs/release-notes-0.2.96.md)
 
 In 0.2.95, Side Quests guides you to the Phantom Train passengers and through the next-car passage in The Call from Beyond. [0.2.95 beta notes](docs/release-notes-0.2.95.md)
