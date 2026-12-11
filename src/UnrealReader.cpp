@@ -380,6 +380,18 @@ constexpr auto shop_trade_content=L"/Game/UI/Shop/widget/Dialog/custom/WBP_Dialo
 constexpr auto money_class=L"/Game/UI/Common/Player/Money/Widget/WBP_Money.WBP_Money_C";
 UObject* blueprint_object(UObject* widget,const wchar_t* owner,const wchar_t* name);
 
+bool gil_reward_amount(UObject* amount) {
+    if(amount->GetNamePrivate().ToString()!=L"Text_Value")return false;
+    auto* money_tree=amount->GetOuterPrivate();
+    if(!is(money_tree,L"/Script/UMG.WidgetTree"))return false;
+    auto* money=money_tree->GetOuterPrivate();
+    if(!valid(money)||money->GetNamePrivate().ToString()!=L"WBP_Money")return false;
+    auto* reward_tree=money->GetOuterPrivate();
+    if(!is(reward_tree,L"/Script/UMG.WidgetTree"))return false;
+    auto* reward=reward_tree->GetOuterPrivate();
+    return valid(reward)&&reward->GetNamePrivate().ToString()==L"WBP_DialogCustomContent_Money";
+}
+
 UObject* shop_quantity_widget(UObject* trade) {
     auto* counter=blueprint_object(trade,shop_trade_content,L"WBP_Counter");
     if(!is(counter,L"/Script/mucha.CPP_WBP_Counter"))return nullptr;
@@ -393,15 +405,15 @@ UObject* shop_quantity_widget(UObject* trade) {
 
 std::vector<std::string> widget_lines(UObject* root,bool omit_menus,bool omit_dialogue,bool omit_timer,UObject* skip=nullptr) {
     const bool results=battle_result_layout(root);
+    const bool dialog=is(root,L"/Script/mucha.CPP_WBP_DialogLayout");
     std::vector<std::string> pieces,wallet;
     std::set<UObject*> visited,combined;
-    std::map<UObject*,std::string_view> shop_amounts;
+    std::map<UObject*,std::string_view> labelled_amounts;
     std::set<UObject*> stat_titles;
     const auto label_amount=[&](UObject* widget,std::string_view format) {
-        if(widget)shop_amounts.emplace(widget,format);
+        if(widget)labelled_amounts.emplace(widget,format);
     };
     const auto label_gil=[&](UObject* money) {
-        // WBP_Money draws the game's fixed Gil icon next to Text_Value.
         if(is(money,money_class))label_amount(object(money,L"Text_Value"),"{0} gil");
     };
     std::function<void(UObject*,int,UObject*)> collect=[&](UObject* child,int depth,UObject* wallet_value) {
@@ -452,10 +464,12 @@ std::vector<std::string> widget_lines(UObject* root,bool omit_menus,bool omit_di
         const bool gradual=is(child,L"/Script/mucha.CPP_GradualTextBlock");
         auto value=presented_text({clean(text(child,L"Text")),true,gradual,!gradual||get_bool(child,L"IsTextFinished")});
         if(value&&!combined.contains(child)) {
-            const auto amount=shop_amounts.find(child);
-            if(amount!=shop_amounts.end()) {
+            const auto amount=labelled_amounts.find(child);
+            const auto format=amount!=labelled_amounts.end()?amount->second:
+                dialog&&gil_reward_amount(child)?std::string_view{"{0} gil"}:std::string_view{};
+            if(!format.empty()) {
                 if(const auto shown=displayed_number(*value);shown&&*shown>=0)
-                    pieces.push_back(trf(amount->second,{*value}));
+                    pieces.push_back(trf(format,{*value}));
             } else {
                 if(stat_titles.contains(child))*value=equipment_stat_label(*value);
                 if(child==wallet_value)wallet.push_back(trf("Gil on hand {0}",{*value}));
@@ -1120,6 +1134,30 @@ std::string menu_guides(UObject* top,UObject* instance,bool quick_heal_only) {
     for(const auto& hint:hints)append_menu_text(result,hint);
     return result;
 }
+void include_reward_dialog(UObject* menu,const std::set<UObject*>& active,MenuSnapshot& selection) {
+    for(int depth=0;valid(menu)&&depth<24;++depth,menu=menu->GetOuterPrivate()) {
+        if(!is(menu,L"/Script/mucha.CPP_WBP_DialogLayout"))continue;
+        if(!active.contains(menu)||boolean(menu,L"IsOpeningProcess")||boolean(menu,L"IsClosingProcess"))return;
+        bool reward_list=false;
+        walk(menu,[&](auto* widget) {
+            reward_list|=widget->GetClassPrivate()->GetNamePrivate().ToString()==L"WBP_DialogCustomContent_ItemList_C";
+        });
+        if(!reward_list)return;
+
+        // A reward modal can live inside a talk scene whose introduction
+        // has already played. Bind the visible reward to the modal's focus.
+        auto reward=widget_text(menu,true,false,true);
+        if(reward.empty()) {
+            selection.ready=false;
+            return;
+        }
+        append_menu_text(reward,selection.label);
+        selection.id=utf8(path(menu));
+        selection.label=std::move(reward);
+        selection.includes_screen_introduction=true;
+        return;
+    }
+}
 std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
     const JournalScrollInput& journal_input,std::wstring_view scene,bool read_screen_text=true) {
     // FindAllOf also sees Blueprint WidgetTree templates with no live Slate/list data.
@@ -1208,6 +1246,7 @@ std::optional<MenuSnapshot> menu_snapshot(UObject* top,UObject* instance,
         }
         if(label.empty()) continue;
         auto snapshot=mark_journal({utf8(path(menu)),label,"",s.index,s.count,true,ready,get_bool(s.entry,L"GetIsEnabled",true)});
+        if(ready)include_reward_dialog(menu,active,snapshot);
         if(trade_quantity&&active.contains(trade_quantity)) {
             const auto shown=clean(text(trade_quantity,L"Text"));
             const auto count=displayed_number(shown);
@@ -9789,7 +9828,8 @@ void UnrealReader::tick(unsigned commands) {
     else if(main_menu_root) {
         if(!gil.empty())frame.introduction=tr("Main Menu")+". "+gil;
     }
-    else if(!journal&&!battle_results&&!battle_layout(top)&&frame.menu&&frame.menu->id!=utf8(path(top)))
+    else if(!journal&&!battle_results&&!battle_layout(top)&&frame.menu&&
+            !frame.menu->includes_screen_introduction&&frame.menu->id!=utf8(path(top)))
         frame.introduction=widget_text(top,true,frame.dialogue&&frame.dialogue->voice==DialogueVoice::Voiced,true);
     BattleResultFrame result_frame;
     if(battle_results) {

@@ -1359,6 +1359,8 @@ Critically weakened	Gravement affaibli
 {0} plus {1}	{0} plus {1}
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0} reste sélectionné. Utilisez Page précédente ou Page suivante pour changer de cible.
 {0} {1}	{0} {1}
+{0} {1}, decreased by {2}	{0} {1}, en baisse de {2}
+{0} {1}, increased by {2}	{0} {1}, en hausse de {2}
 {0} {1}.	{0}. {1}.
 {0}%	{0} %
 {0}, target point {1} higher	{0}, cible située {1} plus haut
@@ -1412,8 +1414,6 @@ Press Confirm again to reset battle descriptions for this save.	Appuyez de nouve
 Equipped	Équipé
 Equipped by {0}	Équipé par {0}
 another party member	un autre membre de l’équipe
-{0} increases by {1}	{0} augmente de {1}
-{0} decreases by {1}	{0} diminue de {1}
 Connect the centre and right walkways to reach the upper bridge pedestal.	Reliez les passerelles centrale et droite pour atteindre le piédestal supérieur du pont.
 Turn the centre pedestal once.	Tournez le piédestal central une fois.
 Turn the centre pedestal {0} more times.	Tournez le piédestal central encore {0} fois.

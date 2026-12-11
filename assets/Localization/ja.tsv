@@ -1359,6 +1359,8 @@ Critically weakened	瀕死
 {0} plus {1}	{0}と{1}を同時に
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0}を引き続き選択しています。Page UpかPage Downで別の対象を選んでください。
 {0} {1}	{0} {1}
+{0} {1}, decreased by {2}	{0} {1}、{2}低下
+{0} {1}, increased by {2}	{0} {1}、{2}上昇
 {0} {1}.	{0}。{1}。
 {0}%	{0}%
 {0}, target point {1} higher	{0}、目的地は{1}上です
@@ -1412,8 +1414,6 @@ Press Confirm again to reset battle descriptions for this save.	もう一度決�
 Equipped	装備中
 Equipped by {0}	{0}が装備中
 another party member	別の仲間
-{0} increases by {1}	{0}が{1}上がる
-{0} decreases by {1}	{0}が{1}下がる
 Connect the centre and right walkways to reach the upper bridge pedestal.	中央と右の通路をつないで、上段の橋の台座に向かいます。
 Turn the centre pedestal once.	中央の台座を1回回します。
 Turn the centre pedestal {0} more times.	中央の台座をあと{0}回回します。

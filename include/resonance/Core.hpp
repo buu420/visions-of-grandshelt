@@ -22,6 +22,8 @@ struct MenuSnapshot {
     // Still include the value on focus and review. On the same focus, speak
     // only the new value, as with the shop's independent quantity control.
     bool speak_value_only_on_change{};
+    // The focused label already contains the active modal's visible text.
+    bool includes_screen_introduction{};
 };
 struct OptionObservation {
     std::string label;

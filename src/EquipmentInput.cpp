@@ -327,30 +327,36 @@ std::optional<MenuSnapshot> candidate_snapshot(UObject* menu, UObject* focused, 
     return MenuSnapshot{utf8(path(menu)), std::move(label), "", index, count, true, true, enabled};
 }
 
-std::optional<EquipmentStatChange> stat_change(UObject* row) {
+std::optional<EquipmentComparisonStat> comparison_stat(UObject* row, const EquipmentReader& reader) {
+    auto* value = object(row, L"Text_CurValue");
+    auto* state = object(row, L"WBP_DetailStateEntry");
+    auto* title = is(state, stat_title) ? object(state, L"CommonTextBlock_Title") : nullptr;
+    if (!presented(reader, row, value) || !presented(reader, row, title)) return {};
+    const auto shown = text_of(value);
+    const auto label = text_of(title);
+    if (!shown || shown->empty() || !label || label->empty()) return {};
+    EquipmentComparisonStat result{utf8(*label), utf8(*shown)};
+
     auto* point = object(row, L"CPP_VM_UnitParamPoint");
     const auto type = read<unsigned char>(row, L"UnitParamType", L"EnumProperty");
     const auto unit = read<int>(row, L"UnitId", L"IntProperty");
     const auto item = read<int>(row, L"ItemId", L"IntProperty");
     const auto slot = read<int>(row, L"SlotIndex", L"IntProperty");
-    if (!is(point, param_point) || !type || !unit || !item || !slot || *unit <= 0) return {};
-    if (read<unsigned char>(point, L"ParamType", L"EnumProperty", 0xd8) != type) return {};
+    if (!is(point, param_point) || !type || !unit || !item || !slot || *unit <= 0) return result;
+    if (read<unsigned char>(point, L"ParamType", L"EnumProperty", 0xd8) != type) return result;
     const auto before = get_int(point, L"GetCompareDisplayPoint");
+    const auto displayed = displayed_number(result.displayed_value);
+    if (!before || *before < 0 || !displayed || *displayed < 0) return result;
     const auto after = parameter_after_equip(*unit, *type, *item, *slot);
-    if (!before || !after || *before < 0 || *after < 0 || *after == *before) return {};
-    // The row proves the change the way a sighted player sees it: the arrow
-    // image, or the value text already showing the compared number.
-    const auto shown = text_of(object(row, L"Text_CurValue"));
-    const bool highlighted = visible(object(row, L"Image"));
-    if (!highlighted && !(shown && displayed_number(utf8(*shown)) == after)) return {};
-    auto* state = object(row, L"WBP_DetailStateEntry");
-    const auto title = is(state, stat_title) ? text_of(object(state, L"CommonTextBlock_Title")) : std::nullopt;
-    if (!title || title->empty()) return {};
-    return EquipmentStatChange{utf8(*title), *before, *after};
+    if (after && *after >= 0 && (*after == *displayed ||
+            (*before == *displayed && presented(reader, row, object(row, L"Image"))))) {
+        result.difference = static_cast<std::int64_t>(*after) - *before;
+    }
+    return result;
 }
 
-void vital_changes(UObject* gauges, int item, const EquipmentReader& reader,
-        std::vector<EquipmentStatChange>& out) {
+void comparison_vitals(UObject* gauges, int item, const EquipmentReader& reader,
+        std::vector<EquipmentComparisonStat>& out) {
     auto* model = object(gauges, L"CPP_VM_UnitParam");
     if (!is(model, unit_model)) return;
     const auto unit = read<int>(model, L"UnitId", L"IntProperty", 0x68);
@@ -359,7 +365,7 @@ void vital_changes(UObject* gauges, int item, const EquipmentReader& reader,
         std::pair{L"WBP_Gauge_MP", L"MagicPointVM"}};
     for (const auto& [gauge_name, point_name] : names) {
         auto* gauge = object(gauges, gauge_name);
-        if (!is(gauge, point_gauge) || !visible(gauge)) continue;
+        if (!is(gauge, point_gauge) || !presented(reader, gauges, gauge)) continue;
         if (read<int>(gauge, L"m_ItemID", L"IntProperty") != item) continue;
         const auto slot = read<int>(gauge, L"m_SlotIndex", L"IntProperty");
         if (!slot) continue;
@@ -367,23 +373,28 @@ void vital_changes(UObject* gauges, int item, const EquipmentReader& reader,
         // Capture the displayed maximum and confirm it against the focused item.
         auto* values = object(gauge, L"WBP_StatusCurrentMax");
         if (!is(values, current_max) || !presented(reader, gauge, values)) continue;
-        const auto shown = text_of(object(values, L"Text_MaxValue"));
-        if (!shown || shown->empty()) continue;
-        auto* point = object(model, point_name);
-        if (!is(point, param_point)) continue;
-        const auto type = read<unsigned char>(point, L"ParamType", L"EnumProperty", 0xd8);
-        const auto before = read<int>(point, L"MaxPoint", L"IntProperty", 0xbc);
-        if (!type || !before || *before < 0) continue;
+        auto* value = object(values, L"Text_MaxValue");
+        auto* label = object(gauge, L"Text_Title");
+        if (!presented(reader, values, value) || !presented(reader, gauge, label)) continue;
+        const auto shown = text_of(value);
+        const auto title = text_of(label);
+        if (!shown || !title || title->empty()) continue;
         const auto offset = shown->find_first_not_of(L" \t");
         if (offset == shown->npos) continue;
         auto number = std::wstring_view(*shown).substr(offset);
         if (number.starts_with(L'>')) number.remove_prefix(1);
-        const auto after = displayed_number(utf8(number));
-        if (!after || *after < 0 || *after == *before ||
-            parameter_after_equip(*unit, *type, item, *slot) != after) continue;
-        const auto title = text_of(object(gauge, L"Text_Title"));
-        if (!title || title->empty()) continue;
-        out.push_back({utf8(*title), *before, *after});
+        const auto first = number.find_first_not_of(L" \t");
+        if (first == number.npos) continue;
+        EquipmentComparisonStat stat{utf8(*title), utf8(number.substr(first))};
+        const auto after = displayed_number(stat.displayed_value);
+        auto* point = object(model, point_name);
+        if (after && *after >= 0 && is(point, param_point)) {
+            const auto type = read<unsigned char>(point, L"ParamType", L"EnumProperty", 0xd8);
+            const auto before = read<int>(point, L"MaxPoint", L"IntProperty", 0xbc);
+            if (type && before && *before >= 0 && parameter_after_equip(*unit, *type, item, *slot) == after)
+                stat.difference = static_cast<std::int64_t>(*after) - *before;
+        }
+        out.push_back(std::move(stat));
     }
 }
 }
@@ -440,7 +451,7 @@ std::optional<std::string> equipment_comparison(UObject* scene, UObject* focused
     auto* layout = object(scene, L"VM_ActionEquipment");
     const auto next = read<InventoryActionData>(layout, L"NextEquippedInventoryActionData", L"StructProperty", 0xbc);
     const bool announced = is(layout, layout_model) && next && next->key.category == key->category && next->key.id == key->id;
-    std::vector<EquipmentStatChange> changes;
+    std::vector<EquipmentComparisonStat> stats;
     int rows = 0;
     UObject* gauges = nullptr;
     reader.walk(window, [&](UObject* widget) {
@@ -448,12 +459,12 @@ std::optional<std::string> equipment_comparison(UObject* scene, UObject* focused
             const auto item = read<int>(widget, L"ItemId", L"IntProperty");
             if (item != key->id) return;
             ++rows;
-            if (auto change = stat_change(widget)) changes.push_back(std::move(*change));
+            if (auto stat = comparison_stat(widget, reader)) stats.push_back(std::move(*stat));
         } else if (is(widget, vital_gauges)) gauges = widget;
     });
-    if (gauges && rows) vital_changes(gauges, key->id, reader, changes);
+    if (gauges && rows) comparison_vitals(gauges, key->id, reader, stats);
     const bool pending = announced && !rows;
-    auto speech = equipment_change_speech(changes);
+    auto speech = equipment_comparison_speech(stats);
     note("compare", "item=" + std::to_string(key->id) + " announced=" + std::to_string(announced) +
         " rows=" + std::to_string(rows) + " pending=" + std::to_string(pending) + " speech=" + speech);
     if (pending) return std::nullopt;

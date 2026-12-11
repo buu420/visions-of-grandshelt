@@ -1359,6 +1359,8 @@ Critically weakened	瀕危
 {0} plus {1}	{0}加{1}
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0}仍處於選取狀態。按 Page Up 或 Page Down 選擇其他目標。
 {0} {1}	{0} {1}
+{0} {1}, decreased by {2}	{0} {1}，減少 {2}
+{0} {1}, increased by {2}	{0} {1}，增加 {2}
 {0} {1}.	{0}：{1}。
 {0}%	{0}%
 {0}, target point {1} higher	{0}，目標高出{1}
@@ -1412,8 +1414,6 @@ Press Confirm again to reset battle descriptions for this save.	再次按下確�
 Equipped	已裝備
 Equipped by {0}	{0}已裝備
 another party member	其他隊員
-{0} increases by {1}	{0}增加{1}
-{0} decreases by {1}	{0}減少{1}
 Connect the centre and right walkways to reach the upper bridge pedestal.	連接中央和右側的走道，前往上層橋的台座。
 Turn the centre pedestal once.	轉動中央台座一次。
 Turn the centre pedestal {0} more times.	再轉動中央台座 {0} 次。

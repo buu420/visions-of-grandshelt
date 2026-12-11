@@ -24,10 +24,10 @@ struct EquipmentCandidate {
 };
 
 // One stat the unit status window compares for the focused candidate.
-struct EquipmentStatChange {
+struct EquipmentComparisonStat {
     std::string stat;
-    int before{};
-    int after{};
+    std::string displayed_value;
+    std::int64_t difference{};
 };
 
 inline std::string equipment_candidate_label(const EquipmentCandidate& candidate) {
@@ -54,16 +54,20 @@ inline std::string equipment_stat_label(std::string_view label) {
     return std::string(label);
 }
 
-inline std::string equipment_change_speech(const std::vector<EquipmentStatChange>& changes) {
+inline std::string equipment_comparison_speech(const std::vector<EquipmentComparisonStat>& stats) {
     std::string result;
-    for (const auto& change : changes) {
-        if (change.stat.empty() || change.after == change.before) continue;
-        const bool gain = change.after > change.before;
-        const auto difference = static_cast<std::int64_t>(change.after) - change.before;
-        const auto amount = std::to_string(gain ? difference : -difference);
+    for (const auto& stat : stats) {
+        if (stat.stat.empty() || stat.displayed_value.empty()) continue;
+        const auto label = equipment_stat_label(stat.stat);
         if (!result.empty()) result += ". ";
-        result += trf(gain ? "{0} increases by {1}" : "{0} decreases by {1}",
-            {equipment_stat_label(change.stat), amount});
+        if (!stat.difference) {
+            result += trf("{0} {1}", {label, stat.displayed_value});
+            continue;
+        }
+        auto amount = std::to_string(stat.difference);
+        if (stat.difference < 0) amount.erase(0, 1);
+        result += trf(stat.difference > 0 ? "{0} {1}, increased by {2}" : "{0} {1}, decreased by {2}",
+            {label, stat.displayed_value, amount});
     }
     return result;
 }

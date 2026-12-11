@@ -1359,6 +1359,8 @@ Critically weakened	Stark geschwächt
 {0} plus {1}	{0} plus {1}
 {0} remains selected. Use Page Up or Page Down to choose another target.	{0} bleibt ausgewählt. Wähle mit Bild auf oder Bild ab ein anderes Ziel.
 {0} {1}	{0} {1}
+{0} {1}, decreased by {2}	{0} {1}, gesenkt um {2}
+{0} {1}, increased by {2}	{0} {1}, erhöht um {2}
 {0} {1}.	{0}. {1}.
 {0}%	{0} %
 {0}, target point {1} higher	{0}, Zielpunkt liegt {1} höher
@@ -1412,8 +1414,6 @@ Press Confirm again to reset battle descriptions for this save.	Drücke erneut B
 Equipped	Ausgerüstet
 Equipped by {0}	Ausgerüstet von {0}
 another party member	einem anderen Gruppenmitglied
-{0} increases by {1}	{0} steigt um {1}
-{0} decreases by {1}	{0} sinkt um {1}
 Connect the centre and right walkways to reach the upper bridge pedestal.	Verbinde den mittleren und den rechten Laufsteg, um das obere Brückenpodest zu erreichen.
 Turn the centre pedestal once.	Drehe das mittlere Podest einmal.
 Turn the centre pedestal {0} more times.	Drehe das mittlere Podest noch {0} Mal.
