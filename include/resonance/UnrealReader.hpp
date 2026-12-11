@@ -57,6 +57,7 @@ public:
     bool before_event(resonance::unreal::UObject*,resonance::unreal::UFunction*,void*);
     const std::vector<NarrationClock>& narration_clocks() const { return narration_clocks_; }
     DescriptionHistory& description_history() { return description_history_; }
+    bool repeat_battle_skill_descriptions() const { return audio_settings_.repeat_battle_skill_descriptions; }
 private:
     Speech& speech_;
     RouteBeaconOutput& beacon_;

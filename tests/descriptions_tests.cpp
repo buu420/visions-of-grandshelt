@@ -30,6 +30,17 @@ void battle_reset_preserves_other_saves_and_area_history() {
     need(history.allow_run("battle:vision","first cast"),
         "the recording must be allowed to finish all cues in its first cast");
     need(!history.allow_run("battle:vision","second cast"), "a repeat cast must stay quiet");
+    constexpr auto vision = "battle:movie:MV_Skill440010";
+    constexpr auto limit = "battle:sequence:/Game/Sequencer/Battle/Skill/401030/401031/SEQ_Battle_401031_Master.SEQ_Battle_401031_Master";
+    constexpr auto esper = "battle:movie:MV_summon300010";
+    for (const auto* scene : {vision, limit, esper})
+        need(history.remember(scene), "a heard battle description must enter save history");
+    need(history.allow_run(vision,"repeat vision",true) && history.allow_run(limit,"repeat limit",true),
+        "the setting replays heard Vision and Limit Burst descriptions on a new cast");
+    need(!history.allow_run(esper,"repeat esper",true) && !history.allow_run("area:kol","repeat arrival",true),
+        "Esper and area history still applies when repeat battle skill descriptions is enabled");
+    need(!history.allow_run(vision,"next vision") && !history.allow_run(limit,"next limit"),
+        "turning the switch off restores once-per-save without losing the history");
     history.select_save("save-2");
     need(!history.heard("battle:vision") && history.remember("battle:vision"),
         "a second save must get its own first use");

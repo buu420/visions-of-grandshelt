@@ -45,6 +45,13 @@ int main() {
         "volume must clamp at zero");
     check(value(settings, 2) == "90 percent" && value(settings, 3) == "Off",
         "only the current value should be provided to speech");
+    const auto repeat_index = battle_reset_index - 1;
+    check(value(settings, repeat_index) == "Off" &&
+        adjust(settings, repeat_index, Action::Confirm) &&
+        settings.repeat_battle_skill_descriptions && value(settings, repeat_index) == "On",
+        "Confirm enables repeat descriptions through the Accessibility Options row");
+    check(adjust(settings, repeat_index, Action::Decrease) && !settings.repeat_battle_skill_descriptions,
+        "Left restores the once-per-save setting");
     check(std::string_view(rows.back().label) == "Reset Battle Descriptions",
         "Accessibility Options should include the battle description reset action");
     check(!adjust(settings, battle_reset_index, Action::Confirm) &&

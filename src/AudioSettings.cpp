@@ -20,6 +20,7 @@ constexpr std::array toggle_fields{
     std::pair{"wall_enabled",&AudioSettings::wall_enabled},
     std::pair{"npc_enabled",&AudioSettings::npc_enabled},
     std::pair{"object_enabled",&AudioSettings::object_enabled},
+    std::pair{"repeat_battle_skill_descriptions",&AudioSettings::repeat_battle_skill_descriptions},
 };
 
 constexpr int bounded_volume(int percent) noexcept {return std::clamp(percent,0,100);}

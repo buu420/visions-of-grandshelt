@@ -206,7 +206,7 @@ struct State {
             }
             std::erase_if(capture.clocks,[](const auto& clock){return DescriptionHistory::tracks(clock.scene);});
             if(!capture.native_event_active&&extra_candidates==1&&
-               history.allow_run(extra->scene,extra->session)) {
+               history.allow_run(extra->scene,extra->session,reader.repeat_battle_skill_descriptions())) {
                 capture.clocks={*extra};
                 capture.native_scene=extra->scene;
                 capture.native_session=extra->session;

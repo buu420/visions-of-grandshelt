@@ -24,6 +24,7 @@ inline constexpr std::array rows{
     Row{"NPC sound volume", &AudioSettings::npc_volume},
     Row{"Object sounds", nullptr, &AudioSettings::object_enabled},
     Row{"Object sound volume", &AudioSettings::object_volume},
+    Row{"Repeat Resonance and Limit Burst Descriptions", nullptr, &AudioSettings::repeat_battle_skill_descriptions},
     Row{"Reset Battle Descriptions"},
 };
 inline constexpr auto battle_reset_index = static_cast<int>(rows.size()) - 1;

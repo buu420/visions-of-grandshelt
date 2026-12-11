@@ -7432,6 +7432,34 @@ std::optional<NarrationClock> movie_clock(UObject* player,double sampled,bool fo
         get_bool(player,L"IsSeeking")};
 }
 
+constexpr auto battle_cinematic_layout =
+    L"/Game/UI/Battle/Cinematic/Widget/WBP_BtlCinematicLayout.WBP_BtlCinematicLayout_C";
+
+std::optional<DialogueSnapshot> vision_finisher_subtitle(UObject* top,const NarrationClock& movie) {
+    if(!is_vision_finisher_movie(movie.scene)||!movie.playing||movie.seeking||!visible(top)||
+       !is(top,battle_cinematic_layout))return {};
+
+    // The native caption window is a child of the battle sequencer's window
+    // manager. Previous battles can leave hidden sequencers alive.
+    std::optional<DialogueSnapshot> subtitle;
+    for(auto* battle:find(L"CPP_BtlManager")) {
+        auto* sequencer=object(battle,L"m_pSequencerManager");
+        auto* layout=object(sequencer,L"m_pSequencerWidget");
+        auto* parent=object(layout,L"WindowManager");
+        auto* window=object(sequencer,L"m_pCaptionTalkWidget");
+        auto* block=object(window,L"m_pTextBlock");
+        if(!visible(layout)||!visible(parent)||!visible(window)||!visible(block)||
+           boolean(window,L"IsClosingProcess")||get_object(window,L"GetParent")!=parent||
+           !get_bool(block,L"IsTextFinished"))continue;
+        auto line=clean(text(block,L"Text"));
+        if(line.empty())continue;
+        if(subtitle)return {};
+        subtitle=DialogueSnapshot{movie.session+"|"+utf8(path(window)),{},std::move(line),
+            true,true,DialogueVoice::Voiced,{},true};
+    }
+    return subtitle;
+}
+
 std::vector<NarrationClock> capture_narration_clocks(UObject* top,bool foreground,bool battle_present) {
     std::vector<NarrationClock> result;
     const auto sampled=static_cast<double>(GetTickCount64())/1000.;
@@ -7459,8 +7487,7 @@ std::vector<NarrationClock> capture_narration_clocks(UObject* top,bool foregroun
             } else result.push_back(std::move(*clock));
         }
     }
-    constexpr auto cinematic_class=L"/Game/UI/Battle/Cinematic/Widget/WBP_BtlCinematicLayout.WBP_BtlCinematicLayout_C";
-    const bool cinematic_layout=visible(top)&&is(top,cinematic_class);
+    const bool cinematic_layout=visible(top)&&is(top,battle_cinematic_layout);
     if(battle_present||cinematic_layout) {
         const auto managers=find(L"CPP_BtlManager");
         if(managers.size()==1) {
@@ -9412,6 +9439,7 @@ void UnrealReader::tick(unsigned commands) {
             ++battle_movie_number_;
         }
         battle_movie->session=identity+"|"+std::to_string(battle_movie_number_);
+        if(!frame.dialogue)frame.dialogue=vision_finisher_subtitle(top,*battle_movie);
     }
     const bool has_native_scene=std::any_of(narration_clocks_.begin(),narration_clocks_.end(),[](const auto& clock) {
         return clock.valid&&(clock.playing||clock.paused);

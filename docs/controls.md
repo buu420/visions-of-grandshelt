@@ -31,7 +31,11 @@ Click the left stick to open controller status. D-pad Left and Right choose a di
 
 Open the Main Menu and choose System, then choose Accessibility Options directly below Options. You can also find it on the separate System screen opened by the System Menu shortcut. Move up and down to choose a setting. Left and right adjust volume in ten-percent steps or turn a cue off and on. Confirm also toggles a switch. Back returns to the System menu.
 
-Choose **Reset Battle Descriptions** and press Confirm twice to hear recorded Vision abilities, Esper summons, and Limit Bursts the next time they play on the current save. The reset becomes available once the mod identifies the loaded or newly saved game.
+Choose **Reset Battle Descriptions** and press Confirm twice to clear the current save's battle description history. The reset becomes available once the mod identifies the loaded or newly saved game.
+
+Turn on **Repeat Resonance and Limit Burst Descriptions** to hear available descriptions for those moves every time their cinematics play. The switch is off by default and the mod remembers it across launches.
+
+The screen reader reads the game's displayed subtitles during Vision Resonance movies. Set the game's text language to English for spoken English subtitles.
 
 The beacon, wall tones, NPC sounds, and object sounds have independent volumes. Wall tones, NPC sounds, and object sounds also have separate switches. Settings apply immediately and are saved in `AudioSettings.ini` next to the mod DLL. A beacon volume of zero uses spoken turn directions for manual guidance.
 

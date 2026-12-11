@@ -1,4 +1,5 @@
 #include "resonance/DescriptionHistory.hpp"
+#include "resonance/Narration.hpp"
 #include "AtomicTextFile.hpp"
 #include <fstream>
 #include <utility>
@@ -49,12 +50,16 @@ bool DescriptionHistory::tracks(std::string_view scene) {
     return belongs_to_history(scene);
 }
 
-bool DescriptionHistory::allow_run(std::string_view scene, std::string_view session) {
+bool DescriptionHistory::allow_run(std::string_view scene, std::string_view session, bool repeat_battle_skills) {
     if (!tracks(scene) || session.empty()) return false;
     if (run_scene_ != scene || run_session_ != session) {
         run_scene_ = scene;
         run_session_ = session;
-        run_allowed_ = !heard(scene);
+        // Vision finishers are movies. In-engine battle descriptions are
+        // keyed to the skill sequence, including Limit Burst cinematics.
+        const bool repeat = repeat_battle_skills &&
+            (is_vision_finisher_movie(scene) || scene.starts_with("battle:sequence:"));
+        run_allowed_ = repeat || !heard(scene);
     }
     return run_allowed_;
 }

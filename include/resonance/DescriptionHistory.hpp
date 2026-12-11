@@ -16,7 +16,7 @@ public:
     [[nodiscard]] std::string_view save() const { return save_; }
     static bool tracks(std::string_view scene);
     [[nodiscard]] bool heard(std::string_view scene) const { return heard_.contains(scene); }
-    bool allow_run(std::string_view scene, std::string_view session);
+    bool allow_run(std::string_view scene, std::string_view session, bool repeat_battle_skills=false);
     bool remember(std::string_view scene);
     bool reset_battle(std::string_view expected_save);
 

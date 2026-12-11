@@ -6,6 +6,10 @@
 #include <vector>
 
 namespace resonance {
+inline bool is_vision_finisher_movie(std::string_view scene) {
+    return scene.starts_with("battle:movie:MV_Skill");
+}
+
 enum class DescriptionSource { Recording, ScreenReader };
 struct NarrationCue {
     std::string scene, id, text, audio;

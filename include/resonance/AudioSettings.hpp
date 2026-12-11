@@ -11,6 +11,7 @@ struct AudioSettings {
     bool wall_enabled=true;
     bool npc_enabled=true;
     bool object_enabled=true;
+    bool repeat_battle_skill_descriptions=false;
     bool operator==(const AudioSettings&) const=default;
 };
 
