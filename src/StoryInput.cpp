@@ -608,8 +608,13 @@ bool story_return_save_point(StorySnapshot& story,UObject* pawn,UObject* world,i
     story_step_actor(story,actor,approach->center,key,"Save point for the return to the entrance");
     return true;
 }
-bool story_lift_leg(StorySnapshot& story,UObject* pawn,UObject* world,std::span<UObject* const> registry,
-        const chapter_two::LiftLeg& leg,std::string key,bool (*other_dock)(int,Vec3)) {
+struct ActiveLiftStep {
+    chapter_two::LiftStep step;
+    UObject* actor{};
+    Vec3 position{};
+};
+ActiveLiftStep active_lift_step(UObject* pawn,UObject* world,std::span<UObject* const> registry,
+        const chapter_two::LiftLeg& leg,bool (*other_dock)(int,Vec3)) {
     using namespace chapter_two;
     auto* lift=registered_gimmick(registry,world,leg.lift,L"/Script/mucha.CPP_MapGimmick_Elevator_Interact");
     const auto location=getter<Vec3>(lift,L"K2_GetActorLocation");
@@ -623,17 +628,25 @@ bool story_lift_leg(StorySnapshot& story,UObject* pawn,UObject* world,std::span<
             capture_interaction_box(call,pawn):std::nullopt;
     const auto step=lift_step(leg,{location.has_value(),state==0,docked,boarding.has_value(),call_box.has_value(),
         location&&!docked&&!away&&leg.call>=0});
+    if(step==LiftStep::Call)return {step,call,call_box->center};
+    if(step==LiftStep::Board)return {step,lift,boarding->center};
+    return {step};
+}
+bool story_lift_leg(StorySnapshot& story,UObject* pawn,UObject* world,std::span<UObject* const> registry,
+        const chapter_two::LiftLeg& leg,std::string key,bool (*other_dock)(int,Vec3)) {
+    using namespace chapter_two;
+    const auto approach=active_lift_step(pawn,world,registry,leg,other_dock);
     const auto name=tr(leg.name);
-    switch(step) {
+    switch(approach.step) {
     case LiftStep::Call:
         key+="-call";
         story_step_text(story,key,trf("Use the call pedestal to bring the {0} here.",{name}));
-        story_step_actor_text(story,call,call_box->center,key,trf("Call pedestal for the {0}",{name}));
+        story_step_actor_text(story,approach.actor,approach.position,key,trf("Call pedestal for the {0}",{name}));
         break;
     case LiftStep::Board:
         key+="-board";
         story_step_text(story,key,trf("Board the {0} and interact to ride {1}.",{name,tr(leg.ride)}));
-        story_step_actor_text(story,lift,boarding->center,key,name);
+        story_step_actor_text(story,approach.actor,approach.position,key,name);
         break;
     case LiftStep::Wait:
         story_step_text(story,key+"-wait",trf("Wait for the {0} to stop at your landing.",{name}));
@@ -690,22 +703,29 @@ std::optional<Vec3> story_ladder_approach(UObject* pawn,UObject* actor,bool top)
     return approach&&std::hypot(approach->x-point->x,approach->y-point->y)<=250&&
         std::abs(approach->z-point->z)<=120?approach:std::nullopt;
 }
-bool story_gate(StorySnapshot& story,UObject* pawn,UObject* world,UObject* manager,int id,int map,int point,
-        const std::string& key,const char* label,const char* instruction,bool event_only=false) {
+std::optional<StoryExitRoute> active_story_gate(UObject* pawn,UObject* world,UObject* manager,
+        int id,int map,int point,bool event_only=false) {
     auto* storage=object_value(manager,L"m_pMapTransitionTriggerStorage",568);
-    if(!is(storage,L"/Script/mucha.CPP_MapTransitionTriggerStorage"))return false;
+    if(!is(storage,L"/Script/mucha.CPP_MapTransitionTriggerStorage"))return {};
     const auto gates=copied_array<UObject*>(storage,L"m_TransitionTriggerList",40,256);
-    if(!gates)return false;
+    if(!gates)return {};
     UObject* gate=nullptr;
     for(auto* actor:*gates) {
         if(!live(actor)||actor_world(actor)!=world||!is(actor,L"/Script/mucha.CPP_MapTransitionTrigger")||
            read<int>(actor,L"m_UniqueId",1040)!=id)continue;
-        if(gate&&gate!=actor)return false;
+        if(gate&&gate!=actor)return {};
         gate=actor;
     }
     const auto route=capture_story_exit_route(pawn,gate);
     if(!route||route->actor!=gate||route->event_only!=event_only||route->destination_map!=map||
-        route->destination_point!=point)return false;
+        route->destination_point!=point)return {};
+    return route;
+}
+bool story_gate(StorySnapshot& story,UObject* pawn,UObject* world,UObject* manager,int id,int map,int point,
+        const std::string& key,const char* label,const char* instruction,bool event_only=false) {
+    const auto route=active_story_gate(pawn,world,manager,id,map,point,event_only);
+    if(!route)return false;
+    auto* gate=route->actor;
     story_step(story,key,instruction);
     story_step_actor(story,gate,route->position,key,label,true);
     auto& destination=story.destinations.back();
@@ -2632,8 +2652,7 @@ bool capture_chapter_eight_leg(StorySnapshot& story,UObject* pawn,UObject* world
 }
 
 
-std::optional<int> ultima_radar_progress() {
-    constexpr int slot=24;
+std::optional<int> optional_quest_progress(std::size_t slot) {
     auto* library=UObjectGlobals::StaticFindObject(L"/Script/mucha.Default__CPP_BFL_DBG_FlagSaveData");
     Call read(library,L"GetProgressList",48,0,48,{},true);
     if(!read||!read.progress_list_return())return {};
@@ -2649,7 +2668,7 @@ bool capture_post_clear_story(StorySnapshot& story,UObject* pawn,UObject* world,
 
     story.ready=true;
     story.unavailable_reason=tr("No current main-story objective is displayed.");
-    const auto progress=ultima_radar_progress();
+    const auto progress=optional_quest_progress(24);
     if(progress!=10)return true;
     const auto map=current_map(world);
     if(!map)return true;
@@ -3467,6 +3486,62 @@ std::optional<NativeMapMarker> capture_thunderclap_esper(UObject* pawn,std::stri
     }
     return {};
 }
+namespace {
+constexpr int beyond_the_blue=3;
+constexpr auto blueprints_marker="side-quest:3:mobliz-blueprints";
+constexpr auto blueprints_actor=L"/Game/Map/Dng/04Dir/04Dir_41/EV/Dng_04Dir_41_01_EV."
+    L"Dng_04Dir_41_01_EV:PersistentLevel.BP_MapGimmick_FieldItem_C_0";
+constexpr auto chairman_actor=L"/Game/Map/Town/04Dir/04Dir_02/EV/Town_04Dir_02_01_EV."
+    L"Town_04Dir_02_01_EV:PersistentLevel.BP_MapUnit_NPC_C_9";
+
+struct MarkerQuest {
+    unsigned char progression{};
+    bool preferred{};
+    std::string name,subtitle;
+};
+std::optional<MarkerQuest> marker_quest(UObject* subsystem,int quest_id) {
+    if(!subsystem)return {};
+    Call row(subsystem,L"FindQuestData",168,160,1,{L"OutData",8,152,L"/Script/mucha.QuestData",
+        L"/Script/mucha.CPP_QuestSubsystem:FindQuestData"});
+    if(!row) {
+        report_find_quest_rejection(row);
+        return {};
+    }
+    row.put(0,quest_id);row.invoke(subsystem);
+    if(!row.get<unsigned char>(160))return {};
+    const auto* data=row.data()+8;
+    if(pod<int>(data,16)!=quest_id||pod<unsigned char>(data,20)!=2)return {};
+    return MarkerQuest{pod<unsigned char>(data,104),pod<unsigned char>(data,128)==1,
+        clean(reinterpret_cast<const FText*>(data+24)->ToString()),
+        clean(reinterpret_cast<const FText*>(data+40)->ToString())};
+}
+
+std::optional<NativeMapMarker> mobliz_blueprints_approach(UObject* pawn,UObject* world,const std::string& title) {
+    const auto manager=world_scoped(L"CPP_MapManager",world);
+    if(manager.ambiguous)return {};
+    const auto area=getter<int>(manager.object,L"GetMapAreaId");
+    if((area!=4&&area!=0)||optional_quest_progress(4)!=10)return {};
+
+    // The tracked objective names the shipyard. Its pin may already be
+    // visible from below, but the passage and lift connect the walking floors.
+    if(area==4) {
+        const auto gate=active_story_gate(pawn,world,manager.object,0,3060,1);
+        if(!gate)return {};
+        return NativeMapMarker{blueprints_marker,trf("{0}. {1}",{title,tr("Passage to the factory floor")}),
+            gate->actor,gate->position,true};
+    }
+    const auto registry=registered_story_gimmicks(world);
+    const chapter_two::LiftLeg west{72,13,0,{2000,8000,30},"west elevator","up to the upper walkway"};
+    const auto approach=active_lift_step(pawn,world,registry,west,[](int,Vec3 position) {
+        return chapter_two::near_dock(position,{2000,8000,1638});
+    });
+    if(!story_actor_available(pawn,approach.actor,false))return {};
+    auto label=tr("West elevator");
+    if(approach.step==chapter_two::LiftStep::Call)label=trf("Call pedestal for the {0}",{label});
+    return NativeMapMarker{blueprints_marker,trf("{0}. {1}",{title,label}),approach.actor,approach.position,true};
+}
+}
+
 std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_instance,UObject* minimap_vm,
         std::string_view only_id,std::string_view selected_esper,bool flying) {
     std::vector<NativeMapMarker> result;
@@ -3519,27 +3594,20 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         if(quest.object) {
             const auto preferred=read<int>(quest.object,L"PreferredQuestId",156);
             if(preferred&&*preferred>=0) {
-                Call row(quest.object,L"FindQuestData",168,160,1,{L"OutData",8,152,L"/Script/mucha.QuestData",
-                    L"/Script/mucha.CPP_QuestSubsystem:FindQuestData"});
-                if(!row)report_find_quest_rejection(row);
-                else {
-                    row.put(0,*preferred);row.invoke(quest.object);
-                    if(row.get<unsigned char>(160)) {
-                        const auto* data=row.data()+8;
-                        const auto progression=pod<unsigned char>(data,104);
-                        if(pod<int>(data,16)==*preferred&&pod<unsigned char>(data,20)==2&&(progression==1||progression==2)&&
-                           pod<unsigned char>(data,128)==1) {
-                            const auto name=clean(reinterpret_cast<const FText*>(data+24)->ToString());
-                            const auto subtitle=clean(reinterpret_cast<const FText*>(data+40)->ToString());
-                            tracked_title=name.empty()||subtitle.empty()?name+subtitle:trf("{0}. {1}",{name,subtitle});
-                            if(!tracked_title.empty())tracked=*preferred;
-                        }
-                    }
+                const auto entry=marker_quest(quest.object,*preferred);
+                if(entry&&entry->preferred&&(entry->progression==1||entry->progression==2)) {
+                    tracked_title=entry->name.empty()||entry->subtitle.empty()?entry->name+entry->subtitle:
+                        trf("{0}. {1}",{entry->name,entry->subtitle});
+                    if(!tracked_title.empty())tracked=*preferred;
                 }
             }
         }
+        const bool blueprints_tracked=tracked==beyond_the_blue&&*map==3060;
+        const bool selected_blueprints=blueprints_tracked&&only_id==blueprints_marker;
         const auto selected=marker_identity_object(only_id);
-        if(!only_id.empty()&&!selected)return result;
+        if(!only_id.empty()&&!selected&&!selected_blueprints)return result;
+        auto blueprints_approach=blueprints_tracked&&(only_id.empty()||selected_blueprints)?
+            mobliz_blueprints_approach(pawn,world,tracked_title):std::nullopt;
         const auto units=copied_array<UObject*>(pawn,L"m_InteractMapUnitList",2584,512);
         const auto gimmicks=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
         for(const int id:*entries) {
@@ -3561,11 +3629,13 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             const bool marked=pod<unsigned char>(data,0xbc)==1;
             const auto related=copy_array(pod<NativeArray<int>>(data,0x80),256);
             if(!related)continue;
-            const bool side_quest=tracked&&marked&&std::find(related->begin(),related->end(),*tracked)!=related->end();
+            const bool tracked_pin=tracked&&marked&&std::find(related->begin(),related->end(),*tracked)!=related->end();
+            const bool blueprint_pin=blueprints_tracked&&tracked_pin&&type==2&&key==53;
+            if(selected_blueprints&&!blueprint_pin)continue;
             FName tag{};std::memcpy(&tag,data+0x70,sizeof tag);
             const auto tag_name=tag.ComparisonIndex?tag.ToString():std::wstring{};
             const char* kind=marker_kind_label(tag_name);
-            if(!side_quest&&(!default_display||!kind))continue;
+            if(!tracked_pin&&(!default_display||!kind))continue;
             Call actor_call(field.object,L"GetActorAtId",16,8,8);
             if(!actor_call)throw std::runtime_error("The marker's actor could not be read safely.");
             actor_call.put(0,id);actor_call.invoke(field.object);
@@ -3573,21 +3643,34 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             if(!live(actor)||actor==pawn||actor_world(actor)!=world||!story_actor_available(pawn,actor))continue;
             const auto position=tracked_actor_position(actor);
             if(!position||!finite_point(*position))continue;
-            auto marker_id=marker_identity_text({side_quest,side_quest?*tracked:-1,id,type,key});
+            const bool blueprints=blueprint_pin&&path(actor)==blueprints_actor;
+            if(selected_blueprints&&!blueprints)continue;
+            if(blueprints&&blueprints_approach)continue;
+            std::string offer_title;
+            if(!tracked_pin&&*map==2061&&type==1&&key==17&&path(actor)==chairman_actor&&
+                std::find(related->begin(),related->end(),beyond_the_blue)!=related->end()) {
+                const auto quest_offer=marker_quest(quest.object,beyond_the_blue);
+                if(quest_offer&&quest_offer->progression==0&&!quest_offer->name.empty())
+                    offer_title=trf("{0}. {1}",{quest_offer->name,tr("Chairman")});
+            }
+            const bool side_quest=tracked_pin||!offer_title.empty();
+            const int marker_quest_id=tracked_pin?*tracked:side_quest?beyond_the_blue:-1;
+            auto marker_id=blueprints?blueprints_marker:marker_identity_text({side_quest,marker_quest_id,id,type,key});
             const bool titan_rumor=!side_quest&&*map==1000&&type==5&&key==1&&
                 path(actor)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_DestAreaBox_C_0";
             // Flight uses revealed world-map pins beyond the minimap crop.
             // On foot only keep the explicit rumor exceptions outside it.
             const bool retained=titan_rumor||
                 (marker_id==selected_esper&&thunderclap_esper_marker(actor));
-            if(!flying&&!side_quest&&!edge&&!retained&&!marker_within_minimap_range(
+            if(!flying&&!tracked_pin&&!edge&&!retained&&!marker_within_minimap_range(
                 std::hypot(position->x-origin->x,position->y-origin->y),*projection,*zoom,range_x,range_y))continue;
             auto* target=actor;
             auto target_position=*position;
             std::string label;
             bool destination=false;
             bool flight_interaction=false;
-            if(side_quest) {
+            if(!offer_title.empty())label=std::move(offer_title);
+            else if(tracked_pin) {
                 label=tracked_title;
                 // The revealed next-car pin is behind the door. Use the
                 // native passage's activation box while that pin is visible.
@@ -3650,6 +3733,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                 (gimmicks&&std::find(gimmicks->begin(),gimmicks->end(),marker.actor)!=gimmicks->end());
             result.push_back(std::move(marker));
         }
+        if(blueprints_approach)result.push_back(std::move(*blueprints_approach));
     } catch(const std::exception& error) {
         static NativeProblemDeduplicator reported;
         if(reported.accept(error.what()))log(std::string("STORY INPUT markers unavailable: ")+error.what());

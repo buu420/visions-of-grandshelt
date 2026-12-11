@@ -6,17 +6,16 @@
 #include <string_view>
 #include <vector>
 namespace resonance {
-// A marker the native minimap presents right now (story-marker-presentation-20261101):
-// a default-displayed base icon of a verified kind, or a marker of the one Sub quest the
-// player tracked in the journal. actor is valid only during the calling game-thread frame.
+// A currently presented minimap icon, or a verified local passage to a tracked objective.
+// actor is valid only during the calling game-thread frame.
 struct NativeMapMarker {
     std::string id, label;
     unreal::UObject* actor{};
     Vec3 position;
     bool side_quest{}, interactable{}, destination{}, flight_interaction{};
 };
-// minimap_vm is the caller's current, owned and displayed CPP_VM_MiniMap. only_id limits the
-// read to one registry entry. Nothing is cached, loaded, written or executed.
+// minimap_vm is the caller's current, owned and displayed CPP_VM_MiniMap. only_id limits
+// the result to the requested marker or its currently usable approach.
 std::vector<NativeMapMarker> capture_map_markers(unreal::UObject* pawn,unreal::UObject* game_instance,
     unreal::UObject* minimap_vm,std::string_view only_id={},std::string_view selected_esper={},bool flying=false);
 bool thunderclap_esper_marker(unreal::UObject* actor);
