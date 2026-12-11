@@ -5246,7 +5246,7 @@ std::optional<NativeRoute> phantom_train_passenger_approach(UObject* pawn,UObjec
 
 constexpr std::wstring_view nameless_ruins_gimmicks=
     L"/Game/Map/Dng/07Mys/07Mys_41/GD/Dng_07Mys_41_01_GD.Dng_07Mys_41_01_GD:PersistentLevel.";
-constexpr ActivationBox nameless_guardian_hall{{1010.,-14000.,105.},{1880.,2600.,145.},0};
+constexpr ActivationBox nameless_guardian_hall{{1010.,-14000.,105.},{1880.,3350.,145.},0};
 
 bool nameless_ruins_world(UObject* world) {
     return path(world)==L"/Game/Map/Dng/07Mys/07Mys_41/Dng_07Mys_41_PL.Dng_07Mys_41_PL";
@@ -5327,19 +5327,45 @@ std::optional<NativeRoute> nameless_passage_walk(UObject* pawn,UObject* target,V
     const auto suffix=std::wstring_view(name).substr(nameless_ruins_gimmicks.size());
     const auto id=read<int>(target,L"m_UniqueId");
     if(id==9&&suffix==L"BP_MapTransitionTrigger_C_5") {
-        double hall_entry_y=start.y;
-        if(start.x>0.&&std::abs(start.y+12000.)<650.)hall_entry_y=-12046.;
-        if(start.x>0.&&std::abs(start.y+16000.)<650.)hall_entry_y=-16030.;
-        const std::array turns{Vec3{-720.,hall_entry_y,102.15},Vec3{-720.,-14000.,102.15},
-            Vec3{2700.,-14000.,102.15}};
-        if(auto route=verified_trigger_turns(pawn,target,start,nameless_guardian_hall,turns,axes,scale,
+        if(!inside_box(nameless_guardian_hall,start))return {};
+        constexpr double floor=102.15,passage_y=-14000.;
+        const bool in_room=start.x>0.&&std::abs(start.y-passage_y)>650.;
+        const bool near_room=start.y>passage_y;
+        const double room_y=near_room?-12046.:-16030.;
+        const bool in_passage=std::abs(start.y-passage_y)<=.30*scale;
+        const bool join_hall=in_room||(!in_passage&&start.x<=0.&&std::abs(start.x+720.)>.30*scale);
+        const double hall_x=join_hall?-720.:start.x;
+        const Vec3 room_center{std::min(start.x,1350.),room_y,floor};
+        const bool align_room=in_room&&std::abs(start.y-room_y)>.20*scale;
+        std::array turns{room_center,Vec3{hall_x,in_room?room_y:start.y,floor},
+            Vec3{hall_x,passage_y,floor},Vec3{2700.,passage_y,floor}};
+        // Once aligned, don't steer back to the hall corner on every refresh.
+        std::size_t first=3;
+        if(align_room)first=0;
+        else if(join_hall)first=1;
+        else if(!in_passage)first=2;
+        const auto route_turns=std::span{turns}.subspan(first);
+        if(auto route=verified_trigger_turns(pawn,target,start,nameless_guardian_hall,route_turns,axes,scale,
             ground_check,path_id))return route;
-        if(start.x>=170.&&(hall_entry_y==-12046.||hall_entry_y==-16030.))
-            if(const auto sweep=capture_capsule_sweep(pawn)) {
-                const std::array leave{Vec3{170.,hall_entry_y,102.15}};
-                return nameless_door_approach(*sweep,nameless_guardian_door(hall_entry_y==-12046.),
-                    nameless_guardian_hall,start,leave,axes,scale,ground_check,path_id);
-            }
+        const auto sweep=capture_capsule_sweep(pawn);
+        if(!sweep)return {};
+
+        // The final doorway can close when a save is loaded. Walk to its
+        // live overlap trigger and let the game open the door before crossing.
+        constexpr Vec3 doorway{2325.,passage_y,floor};
+        CapsuleSweep::Obstacle obstacle{};
+        const auto crossing=sweep->trace(doorway,turns.back(),&obstacle);
+        if(crossing&&crossing->blocking&&!crossing->penetrating) {
+            auto* door=get_object(obstacle.component,L"GetOwner");
+            turns.back()=doorway;
+            if(auto route=nameless_door_approach(*sweep,door,nameless_guardian_hall,start,route_turns,
+                axes,scale,ground_check,path_id))return route;
+        }
+        if(in_room) {
+            const std::array leave{room_center,Vec3{125.,room_y,floor}};
+            return nameless_door_approach(*sweep,nameless_guardian_door(near_room),nameless_guardian_hall,
+                start,std::span{leave}.subspan(align_room?0:1),axes,scale,ground_check,path_id);
+        }
         return {};
     }
     if(id!=3||suffix!=L"BP_MapTransitionTrigger_C_12")return {};
@@ -5353,16 +5379,25 @@ std::optional<NativeRoute> nameless_passage_walk(UObject* pawn,UObject* target,V
     std::size_t first=0;
     if(start.z>=662.&&start.x>=3385.)first=start.y<=-25385.?5:4;
     else if(start.z>=402.&&start.x>=1950.&&std::abs(start.y+24480.)<=50.)first=3;
-    if(auto route=verified_trigger_turns(pawn,target,start,ramp,std::span{turns}.subspan(first),
-        axes,scale,ground_check,path_id))return route;
-    auto* door=UObjectGlobals::StaticFindObject(L"/Game/Map/Dng/07Mys/07Mys_41/GD/Dng_07Mys_41_01_GD."
-        L"Dng_07Mys_41_01_GD:PersistentLevel.BP_MapGimmick_TriggerDoor_Child005_C_2");
-    if(read<int>(door,L"m_UniqueId")!=20)return {};
-    const auto sweep=capture_capsule_sweep(pawn);
-    if(!sweep)return {};
-    auto threshold=turns;
-    threshold.back()={3705.,-25390.,682.15};
-    return nameless_door_approach(*sweep,door,ramp,start,std::span{threshold}.subspan(first),axes,scale,ground_check,path_id);
+    const auto through_ramp=[&](auto waypoints,std::size_t begin)->std::optional<NativeRoute> {
+        const auto remaining=std::span{waypoints}.subspan(begin);
+        if(auto route=verified_trigger_turns(pawn,target,start,ramp,remaining,
+            axes,scale,ground_check,path_id))return route;
+        auto* door=UObjectGlobals::StaticFindObject(L"/Game/Map/Dng/07Mys/07Mys_41/GD/Dng_07Mys_41_01_GD."
+            L"Dng_07Mys_41_01_GD:PersistentLevel.BP_MapGimmick_TriggerDoor_Child005_C_2");
+        if(read<int>(door,L"m_UniqueId")!=20)return {};
+        const auto sweep=capture_capsule_sweep(pawn);
+        if(!sweep)return {};
+        waypoints.back()={3705.,-25390.,682.15};
+        return nameless_door_approach(*sweep,door,ramp,start,remaining,axes,scale,ground_check,path_id);
+    };
+    if(auto route=through_ramp(turns,first))return route;
+    if(first!=4||start.y<-24700.)return {};
+
+    // The rail blocks the diagonal from the outside of the upper landing.
+    // Rejoin the inside of the turn before following the final walkway.
+    const std::array rejoin{Vec3{3385.,start.y,682.15},Vec3{3385.,-25410.,682.15},turns.back()};
+    return through_ramp(rejoin,0);
 }
 
 std::optional<NativeRoute> burning_castle_ladder_route(UObject* pawn,UObject* ladder,UObject* library,UObject* mesh,
