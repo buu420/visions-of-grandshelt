@@ -25,6 +25,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.100 guides you through the Arcane Library's lifts and stairs to all five Monster Tomes and into the Forbidden Text Wing. [0.2.100 beta notes](docs/release-notes-0.2.100.md)
+
 Version 0.2.99 fixes the route past the Nameless Ruins guardians and helps the beacon and auto-walk recover at the upper ramp turn. [0.2.99 beta notes](docs/release-notes-0.2.99.md)
 
 Version 0.2.98 reads the displayed subtitles during Vision finishers and adds a setting to repeat available Resonance and Limit Burst descriptions. [0.2.98 beta notes](docs/release-notes-0.2.98.md)
