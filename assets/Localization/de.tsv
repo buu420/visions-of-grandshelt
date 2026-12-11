@@ -1416,3 +1416,39 @@ Turn the centre pedestal once.	Drehe das mittlere Podest einmal.
 Turn the centre pedestal {0} more times.	Drehe das mittlere Podest noch {0} Mal.
 Turn the right pedestal once.	Drehe das rechte Podest einmal.
 Turn the right pedestal {0} more times.	Drehe das rechte Podest noch {0} Mal.
+Library platform 1	Bibliotheksplattform 1
+Library platform 2	Bibliotheksplattform 2
+Library platform 3	Bibliotheksplattform 3
+Library platform 4	Bibliotheksplattform 4
+Library platform 5	Bibliotheksplattform 5
+Library platform 6	Bibliotheksplattform 6
+Library landing	Bibliotheksabsatz
+First library ramp	Erste Rampe der Bibliothek
+West library ramp	Westrampe der Bibliothek
+East stairs	Östliche Treppe
+Monster tome on the west balcony	Monsterbuch auf der Westgalerie
+Monster tome on the east balcony	Monsterbuch auf der Ostgalerie
+Monster tome on the middle balcony	Monsterbuch auf der mittleren Galerie
+Monster tome in the south gallery	Monsterbuch in der Südgalerie
+Monster tome in the north gallery	Monsterbuch in der Nordgalerie
+Tome in the Forbidden Text Wing	Buch im Flügel der verbotenen Schriften
+Portal to the Forbidden Text Wing	Portal zum Flügel der verbotenen Schriften
+Approach the tome and use the interaction control to open it.	Geh zum Buch und öffne es mit der Interaktionstaste.
+Stay on the platform until it stops.	Bleib auf der Plattform, bis sie anhält.
+Walking guidance resumes when the platform reaches its landing.	Die Wegführung wird fortgesetzt, sobald die Plattform den Absatz erreicht.
+Return to a library landing to continue.	Kehre zu einem Bibliotheksabsatz zurück, um weiterzugehen.
+The current library floor could not be verified.	Das aktuelle Stockwerk der Bibliothek ließ sich nicht bestätigen.
+Step off the platform onto the library landing.	Verlass die Plattform in Richtung Bibliotheksabsatz.
+Use the open portal to reach the Forbidden Text Wing.	Geh durch das offene Portal zum Flügel der verbotenen Schriften.
+Follow the east stairs to the next library landing.	Folge der östlichen Treppe zum nächsten Bibliotheksabsatz.
+Follow the first library ramp to the next landing.	Folge der ersten Rampe der Bibliothek bis zum nächsten Absatz.
+Follow the west library ramp to the next landing.	Folge der Westrampe der Bibliothek bis zum nächsten Absatz.
+Go to the landing for {0}. Board when it is docked.	Geh zum Absatz für {0}. Steig auf, sobald die Plattform anhält.
+Landing for {0}	Absatz für {0}
+Approach the center of the docked platform.	Geh zur Mitte der angehaltenen Plattform.
+The platform's boarding point could not be verified.	Die Einstiegsstelle der Plattform ließ sich nicht bestätigen.
+Step onto {0} and let it carry you to the next landing.	Steig auf {0} und fahre bis zum nächsten Absatz.
+Platform ride started. Stay on the platform until it stops.	Die Plattform fährt. Bleib darauf, bis sie anhält.
+A walking approach to this library platform could not be verified.	Der Fußweg zu dieser Bibliotheksplattform ließ sich nicht bestätigen.
+A walking route across the library ramp could not be verified.	Der Fußweg über die Bibliotheksrampe ließ sich nicht bestätigen.
+Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	Automatisches Gehen an der Kurve der Nordgalerie unterbrochen. Starte die manuelle Wegführung, um der Kurve zu folgen.

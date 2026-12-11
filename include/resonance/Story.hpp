@@ -51,6 +51,8 @@ struct StorySnapshot {
     std::optional<StoryCrossing> crossing; // Story-selected water leg while the native raft is controlled.
     std::optional<StoryFlightDestination> flight_destination; // Native activation volume for the current airship Story leg.
     std::optional<int> main_progress;
+    bool library_riding{};
+    std::optional<int> library_disembark_platform;
 };
 struct StorySpatialContext {
     Vec3 origin,right,up; // Current player position and native horizontal walking-input axes.

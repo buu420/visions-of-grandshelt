@@ -1416,3 +1416,39 @@ Turn the centre pedestal once.	Tournez le piédestal central une fois.
 Turn the centre pedestal {0} more times.	Tournez le piédestal central encore {0} fois.
 Turn the right pedestal once.	Tournez le piédestal de droite une fois.
 Turn the right pedestal {0} more times.	Tournez le piédestal de droite encore {0} fois.
+Library platform 1	Plateforme 1 de la bibliothèque
+Library platform 2	Plateforme 2 de la bibliothèque
+Library platform 3	Plateforme 3 de la bibliothèque
+Library platform 4	Plateforme 4 de la bibliothèque
+Library platform 5	Plateforme 5 de la bibliothèque
+Library platform 6	Plateforme 6 de la bibliothèque
+Library landing	Palier de la bibliothèque
+First library ramp	Première rampe de la bibliothèque
+West library ramp	Rampe ouest de la bibliothèque
+East stairs	Escalier est
+Monster tome on the west balcony	Grimoire monstre du balcon ouest
+Monster tome on the east balcony	Grimoire monstre du balcon est
+Monster tome on the middle balcony	Grimoire monstre du balcon central
+Monster tome in the south gallery	Grimoire monstre de la galerie sud
+Monster tome in the north gallery	Grimoire monstre de la galerie nord
+Tome in the Forbidden Text Wing	Grimoire de l’aile des textes interdits
+Portal to the Forbidden Text Wing	Portail vers l’aile des textes interdits
+Approach the tome and use the interaction control to open it.	Approchez du grimoire et utilisez la commande d’interaction pour l’ouvrir.
+Stay on the platform until it stops.	Restez sur la plateforme jusqu’à son arrêt.
+Walking guidance resumes when the platform reaches its landing.	Le guidage à pied reprend lorsque la plateforme atteint le palier.
+Return to a library landing to continue.	Revenez sur un palier de la bibliothèque pour continuer.
+The current library floor could not be verified.	Le niveau actuel de la bibliothèque n’a pas pu être vérifié.
+Step off the platform onto the library landing.	Quittez la plateforme pour rejoindre le palier de la bibliothèque.
+Use the open portal to reach the Forbidden Text Wing.	Empruntez le portail ouvert pour atteindre l’aile des textes interdits.
+Follow the east stairs to the next library landing.	Suivez l’escalier est jusqu’au palier suivant.
+Follow the first library ramp to the next landing.	Suivez la première rampe jusqu’au palier suivant.
+Follow the west library ramp to the next landing.	Suivez la rampe ouest jusqu’au palier suivant.
+Go to the landing for {0}. Board when it is docked.	Rejoignez le palier de la {0}. Montez lorsque la plateforme s’arrête.
+Landing for {0}	Palier de la {0}
+Approach the center of the docked platform.	Approchez du centre de la plateforme à l’arrêt.
+The platform's boarding point could not be verified.	Le point d’accès à la plateforme n’a pas pu être vérifié.
+Step onto {0} and let it carry you to the next landing.	Montez sur la {0} et laissez-la vous porter jusqu’au palier suivant.
+Platform ride started. Stay on the platform until it stops.	La plateforme est en mouvement. Restez dessus jusqu’à son arrêt.
+A walking approach to this library platform could not be verified.	L’accès à pied à cette plateforme de la bibliothèque n’a pas pu être vérifié.
+A walking route across the library ramp could not be verified.	L’itinéraire à pied par la rampe de la bibliothèque n’a pas pu être vérifié.
+Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	Marche automatique interrompue au virage de la galerie nord. Activez la balise manuelle pour suivre le virage.

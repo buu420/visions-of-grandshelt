@@ -1416,3 +1416,39 @@ Turn the centre pedestal once.	转动中央台座一次。
 Turn the centre pedestal {0} more times.	再转动中央台座 {0} 次。
 Turn the right pedestal once.	转动右侧台座一次。
 Turn the right pedestal {0} more times.	再转动右侧台座 {0} 次。
+Library platform 1	图书馆升降台1
+Library platform 2	图书馆升降台2
+Library platform 3	图书馆升降台3
+Library platform 4	图书馆升降台4
+Library platform 5	图书馆升降台5
+Library platform 6	图书馆升降台6
+Library landing	图书馆平台
+First library ramp	图书馆第一条坡道
+West library ramp	图书馆西侧坡道
+East stairs	东侧楼梯
+Monster tome on the west balcony	西侧阳台的怪物书
+Monster tome on the east balcony	东侧阳台的怪物书
+Monster tome on the middle balcony	中央阳台的怪物书
+Monster tome in the south gallery	南侧回廊的怪物书
+Monster tome in the north gallery	北侧回廊的怪物书
+Tome in the Forbidden Text Wing	禁书区的书
+Portal to the Forbidden Text Wing	通往禁书区的传送门
+Approach the tome and use the interaction control to open it.	靠近书并使用互动键打开它。
+Stay on the platform until it stops.	请留在升降台上，直到它停下。
+Walking guidance resumes when the platform reaches its landing.	升降台到达停靠处后会恢复步行引导。
+Return to a library landing to continue.	请回到图书馆的停靠处再继续。
+The current library floor could not be verified.	无法确认目前位于图书馆的哪一层。
+Step off the platform onto the library landing.	离开升降台，走到图书馆的停靠处。
+Use the open portal to reach the Forbidden Text Wing.	使用打开的传送门前往禁书区。
+Follow the east stairs to the next library landing.	沿东侧楼梯前往下一处停靠处。
+Follow the first library ramp to the next landing.	沿图书馆第一条坡道前往下一处停靠处。
+Follow the west library ramp to the next landing.	沿图书馆西侧坡道前往下一处停靠处。
+Go to the landing for {0}. Board when it is docked.	前往{0}的停靠处。等它停稳后再上去。
+Landing for {0}	{0}的停靠处
+Approach the center of the docked platform.	请靠近已停稳的升降台中央。
+The platform's boarding point could not be verified.	无法确认升降台的登台位置。
+Step onto {0} and let it carry you to the next landing.	登上{0}并乘坐至下一处停靠处。
+Platform ride started. Stay on the platform until it stops.	升降台已启动。请留在上面，直到它停下。
+A walking approach to this library platform could not be verified.	无法确认通往这个图书馆升降台的步行路线。
+A walking route across the library ramp could not be verified.	无法确认经过图书馆坡道的步行路线。
+Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	已在北侧回廊的拐弯处暂停自动行走。请开启手动信标并沿弯道前进。

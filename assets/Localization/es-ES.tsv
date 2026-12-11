@@ -1416,3 +1416,39 @@ Turn the centre pedestal once.	Gira el pedestal central una vez.
 Turn the centre pedestal {0} more times.	Gira el pedestal central {0} veces más.
 Turn the right pedestal once.	Gira el pedestal derecho una vez.
 Turn the right pedestal {0} more times.	Gira el pedestal derecho {0} veces más.
+Library platform 1	Plataforma 1 de la biblioteca
+Library platform 2	Plataforma 2 de la biblioteca
+Library platform 3	Plataforma 3 de la biblioteca
+Library platform 4	Plataforma 4 de la biblioteca
+Library platform 5	Plataforma 5 de la biblioteca
+Library platform 6	Plataforma 6 de la biblioteca
+Library landing	Rellano de la biblioteca
+First library ramp	Primera rampa de la biblioteca
+West library ramp	Rampa oeste de la biblioteca
+East stairs	Escaleras del este
+Monster tome on the west balcony	Tomo monstruoso del balcón oeste
+Monster tome on the east balcony	Tomo monstruoso del balcón este
+Monster tome on the middle balcony	Tomo monstruoso del balcón central
+Monster tome in the south gallery	Tomo monstruoso de la galería sur
+Monster tome in the north gallery	Tomo monstruoso de la galería norte
+Tome in the Forbidden Text Wing	Tomo del ala de textos prohibidos
+Portal to the Forbidden Text Wing	Portal al ala de textos prohibidos
+Approach the tome and use the interaction control to open it.	Acércate al tomo y usa el control de interacción para abrirlo.
+Stay on the platform until it stops.	Quédate en la plataforma hasta que se detenga.
+Walking guidance resumes when the platform reaches its landing.	La guía de marcha se reanuda cuando la plataforma llega al rellano.
+Return to a library landing to continue.	Vuelve a un rellano de la biblioteca para continuar.
+The current library floor could not be verified.	No se ha podido verificar en qué planta de la biblioteca estás.
+Step off the platform onto the library landing.	Baja de la plataforma al rellano de la biblioteca.
+Use the open portal to reach the Forbidden Text Wing.	Usa el portal abierto para llegar al ala de textos prohibidos.
+Follow the east stairs to the next library landing.	Sigue las escaleras del este hasta el siguiente rellano.
+Follow the first library ramp to the next landing.	Sigue la primera rampa hasta el siguiente rellano.
+Follow the west library ramp to the next landing.	Sigue la rampa oeste hasta el siguiente rellano.
+Go to the landing for {0}. Board when it is docked.	Ve al rellano de {0}. Sube cuando la plataforma se detenga.
+Landing for {0}	Rellano de {0}
+Approach the center of the docked platform.	Acércate al centro de la plataforma detenida.
+The platform's boarding point could not be verified.	No se ha podido verificar el punto de acceso a la plataforma.
+Step onto {0} and let it carry you to the next landing.	Sube a {0} y deja que te lleve al siguiente rellano.
+Platform ride started. Stay on the platform until it stops.	La plataforma se ha puesto en marcha. Quédate en ella hasta que se detenga.
+A walking approach to this library platform could not be verified.	No se ha podido verificar un camino a pie hasta esta plataforma de la biblioteca.
+A walking route across the library ramp could not be verified.	No se ha podido verificar una ruta a pie por la rampa de la biblioteca.
+Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	Marcha automática en pausa en la curva de la galería norte. Activa la baliza manual para seguir la curva.

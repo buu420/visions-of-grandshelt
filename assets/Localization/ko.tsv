@@ -1416,3 +1416,39 @@ Turn the centre pedestal once.	중앙 받침대를 한 번 돌리세요.
 Turn the centre pedestal {0} more times.	중앙 받침대를 {0}번 더 돌리세요.
 Turn the right pedestal once.	오른쪽 받침대를 한 번 돌리세요.
 Turn the right pedestal {0} more times.	오른쪽 받침대를 {0}번 더 돌리세요.
+Library platform 1	도서관 승강대 1
+Library platform 2	도서관 승강대 2
+Library platform 3	도서관 승강대 3
+Library platform 4	도서관 승강대 4
+Library platform 5	도서관 승강대 5
+Library platform 6	도서관 승강대 6
+Library landing	도서관 층계참
+First library ramp	도서관 첫 번째 경사로
+West library ramp	도서관 서쪽 경사로
+East stairs	동쪽 계단
+Monster tome on the west balcony	서쪽 발코니의 몬스터 고서
+Monster tome on the east balcony	동쪽 발코니의 몬스터 고서
+Monster tome on the middle balcony	중앙 발코니의 몬스터 고서
+Monster tome in the south gallery	남쪽 회랑의 몬스터 고서
+Monster tome in the north gallery	북쪽 회랑의 몬스터 고서
+Tome in the Forbidden Text Wing	금서 구역의 고서
+Portal to the Forbidden Text Wing	금서 구역으로 가는 관문
+Approach the tome and use the interaction control to open it.	고서에 다가가 상호작용 조작으로 펼치세요.
+Stay on the platform until it stops.	승강대가 멈출 때까지 기다리세요.
+Walking guidance resumes when the platform reaches its landing.	승강대가 층계참에 도착하면 도보 안내를 재개합니다.
+Return to a library landing to continue.	계속하려면 도서관 층계참으로 돌아가세요.
+The current library floor could not be verified.	도서관의 현재 층을 확인할 수 없습니다.
+Step off the platform onto the library landing.	승강대에서 내려 도서관 층계참으로 이동하세요.
+Use the open portal to reach the Forbidden Text Wing.	열린 관문을 이용해 금서 구역으로 이동하세요.
+Follow the east stairs to the next library landing.	동쪽 계단을 따라 다음 층계참으로 가세요.
+Follow the first library ramp to the next landing.	도서관 첫 번째 경사로를 따라 다음 층계참으로 가세요.
+Follow the west library ramp to the next landing.	도서관 서쪽 경사로를 따라 다음 층계참으로 가세요.
+Go to the landing for {0}. Board when it is docked.	{0} 탑승 장소로 가세요. 승강대가 도착한 뒤 탑승하세요.
+Landing for {0}	{0} 탑승 장소
+Approach the center of the docked platform.	멈춘 승강대 한가운데로 다가가세요.
+The platform's boarding point could not be verified.	승강대 탑승 지점을 확인할 수 없습니다.
+Step onto {0} and let it carry you to the next landing.	{0}에 올라타 다음 층계참까지 이동하세요.
+Platform ride started. Stay on the platform until it stops.	승강대가 출발했습니다. 멈출 때까지 기다리세요.
+A walking approach to this library platform could not be verified.	이 도서관 승강대로 가는 도보 경로를 확인할 수 없습니다.
+A walking route across the library ramp could not be verified.	도서관 경사로를 지나는 도보 경로를 확인할 수 없습니다.
+Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	북쪽 회랑 모퉁이에서 자동 걷기를 멈췄습니다. 수동 비콘을 켜 모퉁이를 돌아가세요.

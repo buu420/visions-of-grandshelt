@@ -25,6 +25,7 @@
 #include "ChapterThreeBoats.hpp"
 #include "ChapterThreeWaterShrine.hpp"
 #include "ChapterFourStory.hpp"
+#include "ChapterFiveLibrary.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -1753,6 +1754,9 @@ std::optional<std::string> live_ladder_instruction(UObject* ladder,Vec3 goal,con
     if(matches(*bottom))return ladder_instruction(false,{landing->x-top->x,landing->y-top->y,0},axes);
     return {};
 }
+bool arcane_library_world(UObject* pawn) {
+    return path(actor_world(pawn))==chapter_five::library::library_world;
+}
 struct CapsuleSweep {
     static constexpr float floor_clearance=2.15f;
     static constexpr int trace_buffer_size=0x198;
@@ -1818,6 +1822,27 @@ struct CapsuleSweep {
         auto* movement=object(pawn,L"CharacterMovement");
         if(!movement||path(movement->GetClassPrivate())!=L"/Script/Engine.CharacterMovementComponent"||
            object(movement,L"UpdatedComponent")!=object(pawn,L"CapsuleComponent"))return {};
+        if(chapter_five::library::at_north_gallery_bend(point)&&arcane_library_world(pawn)) {
+            // FindFloor can use the native perch test at the crest, where
+            // ComputeFloorDist reports the wall as penetrating the capsule.
+            auto* find_floor=movement->GetFunctionByNameInChain(L"K2_FindFloor");
+            constexpr std::size_t result=0x18,hit=result+0x10;
+            alignas(16) std::array<std::byte,0x128> params{};
+            if(!find_floor||path(find_floor)!=L"/Script/Engine.CharacterMovementComponent:K2_FindFloor"||
+               !find_floor->HasAnyFunctionFlags(static_cast<EFunctionFlags>(0x400))||find_floor->GetReturnProperty()||
+               find_floor->GetParmsSize()!=params.size()||find_floor->GetPropertiesSize()!=params.size()||
+               !native_struct_shape(find_floor,{{L"CapsuleLocation",0,24},{L"FloorResult",result,0x110}}))return {};
+            const auto center=Vec3{point.x,point.y,point.z+half_height+2.15};
+            nav_put(params,0,center);
+            stage="library north gallery movement floor";
+            movement->ProcessEvent(find_floor,params.data());
+            const auto flags=nav_get<unsigned char>(params,result);
+            const auto hit_flags=nav_get<unsigned char>(params,hit+0xad);
+            const auto distance=nav_get<float>(params,result+((flags&4)?8:4));
+            if((flags&3)!=3||!(hit_flags&1)||(!(flags&4)&&(hit_flags&2))||
+               !std::isfinite(distance)||distance<0||distance>step_height)return {};
+            return Vec3{point.x,point.y,center.z-half_height-distance+2.15};
+        }
         auto* function=movement->GetFunctionByNameInChain(L"K2_ComputeFloorDist");
         constexpr std::size_t result=0x28,hit=result+0x10;
         alignas(16) std::array<std::byte,0x138> params{};
@@ -1869,6 +1894,8 @@ struct CapsuleSweep {
                 return true;
             },
             [this,contact](Vec3 point)->std::optional<Vec3> {
+                if(contact&&arcane_library_world(pawn)&&chapter_five::library::at_north_gallery_bend(point))
+                    return movement_floor(point);
                 const auto hit=trace({point.x,point.y,point.z+step_height},
                     {point.x,point.y,point.z-step_height-floor_clearance});
                 if(hit&&hit->blocking&&!hit->penetrating&&hit->normal.z>=floor_z) {
@@ -2595,6 +2622,7 @@ std::optional<Vec3> room_lane(const CapsuleSweep& sweep,const ActivationBox& bou
     if(browse_probes&&!progress)live=browse_probes->bound(std::move(live),true);
     const bool siren=siren_tower_world(actor_world(sweep.pawn));
     const bool water_shrine=water_shrine_world(sweep.pawn);
+    const bool library=arcane_library_world(sweep.pawn);
     const auto permit=[&] {
         if(progress&&!browse_probes->permit_probe())return false;
         if(!remaining_probes)return true;
@@ -2615,8 +2643,9 @@ std::optional<Vec3> room_lane(const CapsuleSweep& sweep,const ActivationBox& bou
             const auto floor=permit()?live.project(point):std::nullopt;
             if(diagnostic)*diagnostic="floor "+coordinates(point)+" result="+(floor?coordinates(*floor):"unavailable");
             return floor&&inside_box(bounds,*floor)?floor:std::nullopt;
-        },water_shrine?std::optional<double>{sweep.step_height/scale}:live.swept_floor_tolerance,
-        [&](Vec3 a,Vec3 b){return (siren&&siren_stair_step(a,b))||(water_shrine&&water_shrine_stair_step(a,b));}};
+        },(water_shrine||library)?std::optional<double>{sweep.step_height/scale}:live.swept_floor_tolerance,
+        [&](Vec3 a,Vec3 b){return (siren&&siren_stair_step(a,b))||(water_shrine&&water_shrine_stair_step(a,b))||
+            (library&&chapter_five::library::at_ramp_step(a,b));}};
     const auto direct=checked_walking_leg(from,to,scale,sweep.floor_z,local,progress);
     if(direct||!lane_turns||!contact||contact->penetrating||std::abs(contact->normal.z)>.1)return direct;
     // All earlier samples passed. Search from the last verified feet so
@@ -2818,9 +2847,21 @@ std::optional<NativeWalkingPulse> prepare_walking_pulse(UObject* pawn,std::wstri
                 // Let a world pawn settle before the follower proves the
                 // turn again or replans from its new standing position.
                 if(world_lane||(room&&(mobliz_world(pawn)||waterfall_world(pawn))))return NativeWalkingPulse{};
-                return fail("the steering lane is blocked from="+coordinates(feet)+" toward="+coordinates(waypoint));
+                if(room&&arcane_library_world(pawn)&&chapter_five::library::at_north_gallery_crest(feet)) {
+                    // A full braking probe can span the crease at the ramp
+                    // crest. Cap movement at a shorter, freshly swept run.
+                    for(const double metres:{.75,.45,.25}) {
+                        if(metres*scale>=short_lane||!clear(metres*scale))continue;
+                        lane=metres*scale;
+                        break;
+                    }
+                    if(lane>=short_lane&&speed>scale*.001)return NativeWalkingPulse{};
+                }
+                if(lane>=short_lane)
+                    return fail("the steering lane is blocked from="+coordinates(feet)+" toward="+coordinates(waypoint));
+            } else {
+                lane=short_lane;
             }
-            lane=short_lane;
         }
         if(stopping_distance(speed)>lane)return NativeWalkingPulse{};
     }
@@ -2983,7 +3024,8 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
     // The burning castle's baked route has holes in continuous, standable
     // floors. Keep the complete native route and prove each upcoming step
     // against the actual floor and character capsule.
-    const bool corridor_capsule=world_capsule||castle||(capsule_only&&zoldaad_swept_walkway(world));
+    const bool library_capsule=capsule_only&&arcane_library_world(pawn);
+    const bool corridor_capsule=world_capsule||castle||library_capsule||(capsule_only&&zoldaad_swept_walkway(world));
     const bool siren=capsule_only&&siren_tower_world(world);
     const bool grandport=grandport_world(world);
     const bool kolobos=kolobos_ruins_world(world);
@@ -3102,6 +3144,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                         (middle_reach_turn_floor(a)&&middle_reach_turn_floor(b))||
                         (grandport&&grandport_stair_step(a,b))||
                         (siren&&siren_stair_step(a,b))||
+                        (library_capsule&&chapter_five::library::at_ramp_step(a,b))||
                         (castle&&inside_box(castle_west_stair,a)&&inside_box(castle_west_stair,b));
                 }};
                 auto physical_budget=native_budget;physical_budget.follow_surface=true;
@@ -3123,7 +3166,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                 physical=verify(path);
                 capsule_us=since(capsule_started);
                 const bool plaza_corner=contact&&!contact->penetrating&&olderion_plaza_floor(world,contact->from);
-                const bool extend=(proof==GroundProof::CapsuleSweep&&world_capsule)||plaza_corner;
+                const bool extend=(proof==GroundProof::CapsuleSweep&&world_capsule)||library_capsule||plaza_corner;
                 const unsigned repairs=extend?3:rechecking_bypass||proof==GroundProof::SweptTurn||proof==GroundProof::CapsulePrefix?0:1;
                 // Bound speculative collision checks on the game thread.
                 // The accepted path still gets the full ground verification.
@@ -5320,6 +5363,283 @@ std::optional<NativeRoute> nameless_guardian_approach(UObject* pawn,UObject* tar
     return {};
 }
 
+std::optional<NativeRoute> library_walk_leg(UObject* pawn,UObject* target,UObject* system,UObject* mesh,
+        Vec3 start,Vec3 destination,WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id,bool log_query) {
+    using namespace chapter_five::library;
+    if(!arcane_library_world(pawn)||actor_world(target)!=actor_world(pawn)||!current_walking_mesh(pawn,system,mesh))return {};
+    const auto close_to=[](Vec3 a,Vec3 b,double tolerance) {
+        return std::hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=tolerance;
+    };
+    const auto platform=is(target,L"/Script/mucha.CPP_MapGimmick_Floor_Elevator")?
+        read<int>(target,L"m_UniqueId"):std::nullopt;
+    const auto* boarding_link=platform?platform_connection(*platform):nullptr;
+    const auto boarding_state=boarding_link?capture_library_platform_state(pawn,target):std::nullopt;
+    const auto from_floor=floor_at(start);
+    Vec3 join{},goal=destination;
+    const LandingLink* seam=nullptr;
+    bool board=false;
+    for(const auto& link:connections) {
+        if(link.platform_id>=0)continue;
+        if(close_to(destination,link.second_walkway,1.)&&from_floor==link.first) {
+            join=link.first_walkway;seam=&link;break;
+        }
+        if(close_to(destination,link.first_walkway,1.)&&from_floor==link.second) {
+            join=link.second_walkway;seam=&link;break;
+        }
+    }
+    std::optional<ActivationBox> activation;
+    if(boarding_state&&boarding_state->dock>=0) {
+        const auto landing=boarding_state->dock==0?boarding_link->first_walkway:boarding_link->second_walkway;
+        // A dock approach remains a separate ground waypoint when Story is
+        // asking the player to wait on the opposite floor.
+        const auto center=boarding_state->position;
+        if(std::hypot(destination.x-center.x,destination.y-center.y)<30.&&
+           std::abs(destination.z-center.z)<100.) {
+            join=landing;
+            goal={center.x,center.y,landing.z};
+            activation=capture_library_platform(pawn,target);
+            if(!activation)return {};
+            board=true;
+        }
+    }
+    const bool waiting=boarding_link&&
+        (close_to(destination,boarding_link->first_walkway,1.)||close_to(destination,boarding_link->second_walkway,1.));
+    const auto tome=is(target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")?
+        read<int>(target,L"m_UniqueId"):std::nullopt;
+    const bool north_tome=tome==31&&from_floor==Floor::NorthGallery&&
+        ((start.z<7650.&&start.y>=48070.)||(start.x<28340.&&start.y>=47945.&&start.z>=7650.));
+    const bool south_tome=tome==10&&from_floor==Floor::SouthGallery&&
+        start.x>=31080.&&start.y>=46050.&&start.z>=7670.&&start.z<=7750.;
+    if(!seam&&!board&&!waiting&&!north_tome&&!south_tome)return {};
+    const auto sweep=capture_capsule_sweep(pawn);
+    if(!sweep)return {};
+    constexpr ActivationBox library{{29630,46800,6600},{2470,2510,6150},0};
+    const auto project=[&](Vec3 point)->std::optional<Vec3> {
+        const auto surface=project_navigation(pawn,system,mesh,point,{scale*.10,scale*.10,scale*.85});
+        return surface&&surface->on_mesh&&
+            std::hypot(surface->position.x-point.x,surface->position.y-point.y)<scale*.11?
+            std::optional{surface->position}:std::nullopt;
+    };
+    const auto grounded_leg=[&](Vec3 from,Vec3 to) {
+        return room_lane(*sweep,library,from,to,scale);
+    };
+    std::vector<Vec3> route;
+    const auto native_to=[&](Vec3 waypoint,Vec3 feet) {
+        const auto on_mesh=project(waypoint);
+        if(!on_mesh)return false;
+        const auto offset=direct_nav::CornerOffset{scale*.45,scale};
+        const auto from=[&](Vec3 proposal) {
+            const auto origin=project_navigation(pawn,system,mesh,proposal,{scale,scale,scale*.45});
+            if(!origin||!origin->on_mesh)return false;
+            const auto joined=grounded_leg(feet,origin->position);
+            if(!joined||std::abs(joined->z-origin->position.z)>sweep->step_height)return false;
+            auto native=direct_nav::find_path(direct_navigation_api(),pawn,system,mesh,origin->position,*on_mesh,offset);
+            if(!native.valid||native.points.empty()||!close_to(native.points.back(),*on_mesh,scale*.25))return false;
+            route=native.offset_points.empty()?std::move(native.points):std::move(native.offset_points);
+            route.front()=*joined;
+            if(std::hypot(feet.x-joined->x,feet.y-joined->y)>scale*.05)route.insert(route.begin(),feet);
+            else route.front()=feet;
+            return true;
+        };
+        if(from(feet))return true;
+        // A rider can leave the deck onto a sliver that the closest polygon
+        // belongs to. Rejoin through the surveyed walkway on the same floor.
+        for(const auto& link:connections) {
+            for(const auto landing:{link.first_walkway,link.second_walkway}) {
+                if(std::abs(feet.z-landing.z)<=sweep->step_height&&
+                   std::hypot(feet.x-landing.x,feet.y-landing.y)<=scale*3.&&from(landing))return true;
+            }
+        }
+        return false;
+    };
+    const auto west_ramp_prefix=[&]() {
+        if(!seam||seam->leg!=Leg::SecondRamp||from_floor!=seam->first||!at_west_ramp_lower_landing(start))
+            return std::vector<Vec3>{};
+        // The patrolling actor stays near the inside of this bend. Lead
+        // around the north and west sides before heading for the ramp, so a
+        // clear sweep past the actor cannot send the route across its patrol.
+        constexpr std::array turns{Vec3{29240.,48815.,2302.15},Vec3{28470.,48815.,2302.15},
+            Vec3{28420.,48210.,2302.15},Vec3{28414.,48030.,2302.15},Vec3{28220.,47938.,2302.15},
+            Vec3{28170.,47875.,2302.15},Vec3{28090.,47832.,2302.15},Vec3{28056.,47636.,2302.15}};
+        const auto exit=turns.back();
+        if(close_to(start,exit,scale*.10)||start.y<exit.y)return std::vector<Vec3>{};
+        // Start ahead of a passed corner. From the entry side require the
+        // outside turn until the pawn clears the patrol's standing capsule.
+        std::size_t first_turns=turns.size();
+        if(start.x>=28515.&&start.y>=48230.)first_turns=start.y>=48785.?2:1;
+        else if(start.y>=48230.)first_turns=3;
+        std::size_t probes=900;
+        for(std::size_t i=first_turns;i>0&&probes;--i) {
+            auto feet=start;
+            std::vector<Vec3> prefix{start};
+            for(std::size_t j=i-1;j<turns.size();++j) {
+                std::string rejected;
+                const auto next=room_lane(*sweep,library,feet,turns[j],scale,&probes,log_query?&rejected:nullptr);
+                if(!next) {
+                    if(log_query)log("NAV west library landing rejected from "+coordinates(feet)+" to "+
+                        coordinates(turns[j])+" "+rejected);
+                    break;
+                }
+                feet=*next;
+                prefix.push_back(feet);
+            }
+            if(close_to(feet,exit,scale*.08))return prefix;
+        }
+        return std::vector<Vec3>{};
+    };
+    double arrival=.12;
+    const auto crossing=[&](Vec3 from) -> std::optional<std::vector<Vec3>> {
+        if(const auto end=grounded_leg(from,goal))return std::vector<Vec3>{*end};
+        if(!seam)return {};
+        const auto dx=goal.x-from.x,dy=goal.y-from.y;
+        const auto run=std::hypot(dx,dy);
+        if(run<=1.)return {};
+        for(const double side:{-25.,25.,-55.,55.}) {
+            const auto pivot=grounded_leg(from,{from.x+dx*.5-dy*side/run,from.y+dy*.5+dx*side/run,from.z});
+            if(!pivot)continue;
+            if(const auto end=grounded_leg(*pivot,goal))return std::vector<Vec3>{*pivot,*end};
+        }
+        return {};
+    };
+    if(north_tome) {
+        // Detour cuts the inside of the turn at the top of the north ramp.
+        // Give the live capsule room on the west side of the raised kerb,
+        // then turn into the passage and rejoin Detour.
+        constexpr Vec3 ramp_top{28106.,48197.,7702.09};
+        constexpr Vec3 corner{28354.,47927.,7702.15};
+        constexpr std::array standing_lane{Vec3{28060.,48150.,7702.15},Vec3{28060.,47990.,7702.15},
+            Vec3{28200.,47930.,7702.15},corner};
+        std::string rejected;
+        const auto around_turn=[&](Vec3 from)->std::vector<Vec3> {
+            // Both ends of a straight shortcut can be walkable even when
+            // the line between them intersects the inside of the bend.
+            for(std::size_t n=standing_lane.size();n>0;--n) {
+                std::vector<Vec3> result;
+                auto feet=from;
+                for(std::size_t i=n-1;i<standing_lane.size();++i) {
+                    const auto next=room_lane(*sweep,library,feet,standing_lane[i],scale,nullptr,log_query?&rejected:nullptr);
+                    if(!next)break;
+                    if(std::hypot(next->x-feet.x,next->y-feet.y)>scale*.01)result.push_back(*next);
+                    feet=*next;
+                }
+                if(close_to(feet,corner,scale*.06))return result;
+            }
+            return {};
+        };
+        std::vector<Vec3> turn;
+        if(close_to(start,ramp_top,scale*3.2)) {
+            turn=around_turn(start);
+            if(turn.empty()&&log_query)log("NAV north gallery direct floor check failed at "+coordinates(start)+" "+rejected);
+            if(!turn.empty())route={start};
+        }
+        if(turn.empty()) {
+            if(!native_to(ramp_top,start)) {
+                if(log_query)log("NAV north gallery route to the ramp landing failed");
+                return {};
+            }
+            const auto floor=sweep->ground_probe().project(route.back());
+            if(!floor)return {};
+            route.back()=*floor;
+            turn=around_turn(*floor);
+            if(turn.empty()) {
+                if(log_query)log("NAV north gallery landing floor check failed at "+coordinates(*floor)+" "+rejected);
+                return {};
+            }
+        }
+        const auto box=capture_interaction_box(target,pawn);
+        auto onward=box?interaction_route_on_mesh(*sweep,system,mesh,turn.back(),*box,goal.z,scale):std::nullopt;
+        if(!onward&&box) {
+            // Detour may begin outside the narrow approach polygon even
+            // though the native capsule can stand on the gallery corner.
+            constexpr Vec3 passage{28470.,48110.,7702.15};
+            constexpr Vec3 gallery{28700.,48290.,7702.15};
+            const auto middle=grounded_leg(turn.back(),passage);
+            if(middle)if(const auto rejoin=grounded_leg(*middle,gallery)) {
+                onward=interaction_route_on_mesh(*sweep,system,mesh,*rejoin,*box,goal.z,scale);
+                if(onward) {
+                    turn.push_back(*middle);
+                    turn.push_back(*rejoin);
+                }
+            }
+        }
+        if(!onward||onward->path.points.size()<2) {
+            if(log_query)log("NAV north gallery route to the tome failed at "+coordinates(turn.back()));
+            return {};
+        }
+        route.insert(route.end(),turn.begin(),turn.end());
+        route.insert(route.end(),onward->path.points.begin()+1,onward->path.points.end());
+        arrival=onward->arrival_metres;
+    } else if(south_tome) {
+        // The east landing's baked path cuts across a gap in the floor.
+        // Stay on the gallery rim until the walkway turns toward the tome.
+        constexpr std::array turns{Vec3{31682.,46682.,7702.15},Vec3{31605.,46723.,7702.15},
+            Vec3{31446.,46722.,7702.15},Vec3{31376.,46647.,7702.15},
+            Vec3{31385.,46634.,7702.15},Vec3{31122.,46123.,7702.15}};
+        const auto end=turns.back();
+        std::size_t probes=740;
+        for(std::size_t i=turns.size();i>0&&route.empty()&&probes;--i) {
+            std::vector<Vec3> prefix{start};
+            for(std::size_t j=i-1;j<turns.size();++j) {
+                const auto next=room_lane(*sweep,library,prefix.back(),turns[j],scale,&probes);
+                if(!next)break;
+                if(std::hypot(next->x-prefix.back().x,next->y-prefix.back().y)>scale*.01)prefix.push_back(*next);
+            }
+            if(close_to(prefix.back(),end,scale*.05))route=std::move(prefix);
+        }
+        const auto box=capture_interaction_box(target,pawn);
+        auto onward=box&&!route.empty()?interaction_route_on_mesh(*sweep,system,mesh,route.back(),*box,goal.z,scale):std::nullopt;
+        if(!onward||onward->path.points.size()<2) {
+            if(log_query)log("NAV south gallery "+std::string(route.empty()?"walkway check failed":"tome approach failed")+" at "+coordinates(start));
+            return {};
+        }
+        if(log_query)log("NAV south gallery joined the tome route from "+coordinates(start)+" using the checked walkway");
+        route.insert(route.end(),onward->path.points.begin()+1,onward->path.points.end());
+        arrival=onward->arrival_metres;
+    } else if(seam||board) {
+        // Live physics has the seam and the dock. Detour covers the long
+        // approach, then the normal walking capsule checks the final crossing.
+        if(close_to(start,join,scale*3.2)||(board&&boarding_state->aboard)) {
+            if(const auto legs=crossing(start)) {
+                route={start};
+                route.insert(route.end(),legs->begin(),legs->end());
+            }
+        }
+        if(route.empty()) {
+            const auto prefix=west_ramp_prefix();
+            if(!prefix.empty()&&native_to(join,prefix.back())) {
+                route.insert(route.begin(),prefix.begin(),prefix.end()-1);
+                if(log_query)log("NAV west library landing used the checked route around the corners");
+            } else if(!native_to(join,start))return {};
+            const auto floor=sweep->ground_probe().project(route.back());
+            const auto legs=floor?crossing(*floor):std::nullopt;
+            if(!legs)return {};
+            route.back()=*floor;
+            route.insert(route.end(),legs->begin(),legs->end());
+        }
+        if(activation) {
+            const auto touch=activation_approach(*activation,{sweep->radius,sweep->half_height},route.back(),scale);
+            if(!touch)return {};
+            arrival=std::min(touch->arrival_metres,.12);
+        }
+    } else if((boarding_state&&boarding_state->aboard)||!native_to(goal,start)) {
+        const auto end=close_to(start,goal,scale*3.)?grounded_leg(start,goal):std::nullopt;
+        if(!end)return {};
+        route={start,*end};
+    }
+    PathSnapshot snapshot{std::move(route),axes.right,axes.up,scale,true,false};
+    if(!describe_route(snapshot))return {};
+    std::optional<GroundCoverage> ground;
+    std::string reason;
+    std::size_t bypass_rejoin{};
+    if(ground_check) {
+        if(const auto policy=capture_ground_policy(pawn,scale))
+            ground=ordinary_ground_path(pawn,system,mesh,snapshot,path_id,policy->budget,reason,bypass_rejoin,
+                GroundProof::CapsuleSweep);
+        else reason="The character's walking and braking state could not be read.";
+    }
+    return NativeRoute{.snapshot=std::move(snapshot),.ground=ground,.ground_reason=std::move(reason),
+        .activation_arrival_metres=arrival,.swept_mesh=path(mesh),.bypass_rejoin=bypass_rejoin,.capsule_room=library};
+}
 std::optional<NativeRoute> nameless_passage_walk(UObject* pawn,UObject* target,Vec3 start,
         WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
     const auto name=path(target);
@@ -5813,6 +6133,29 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         auto route=person?phantom_train_passenger_approach(p,target,*start,*axes,*scale,ground_check,path_id):
             phantom_train_passage(p,target,*start,*axes,*scale,ground_check,path_id);
         if(route)return route;
+    }
+    if(arcane_library_world(p)) {
+        using namespace chapter_five::library;
+        if(has_mesh) {
+            if(path(target)==L"/Game/Map/Dng/07Mys/07Mys_42/EV/Dng_07Mys_42_01_EV.Dng_07Mys_42_01_EV:"
+               L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_1"&&read<int>(target,L"m_UniqueId")==5&&
+               floor_at(*start)==Floor::WestBalcony) {
+                constexpr ActivationBox balcony{{28505.,45305.,2302.15},{650.,215.,95.},0.};
+                constexpr std::array turns{Vec3{28996.71,45225.69,2302.15},Vec3{27909.13,45328.5,2302.15}};
+                if(auto route=verified_interaction_turns(p,target,*start,balcony,turns,*axes,*scale,ground_check,path_id))
+                    return route;
+            }
+            if(auto route=library_walk_leg(p,target,library,mesh,*start,destination,*axes,*scale,ground_check,path_id,log_query))
+                return route;
+        }
+        if(is(target,L"/Script/mucha.CPP_MapGimmick_Floor_Elevator"))
+            return fail("A walking approach to this library platform could not be verified.");
+        const auto is_landing=[&](Vec3 point) {
+            return std::hypot(destination.x-point.x,destination.y-point.y,destination.z-point.z)<1.;
+        };
+        if(std::any_of(connections.begin(),connections.end(),[&](const auto& link) {
+            return link.platform_id<0&&(is_landing(link.first_walkway)||is_landing(link.second_walkway));
+        }))return fail("A walking route across the library ramp could not be verified.");
     }
     if((transition||person)&&actor_world(target)==world&&nameless_ruins_world(world)) {
         auto route=person?nameless_guardian_approach(p,target,*start,*axes,*scale,ground_check,path_id):
@@ -7636,7 +7979,9 @@ void UnrealReader::apply_story_update(const StoryUpdate& update) {
     auto stopped=story_walk_&&suspend_auto_walk_trip()?std::nullopt:
         stop_changed_story_navigation(update,true,navigation_);
     if(stopped) {
-        if(still_listed&&!update.objective_changed&&!update.context_changed&&!update.destination_changed&&!selected->unavailable_reason.empty())
+        if(snapshot.library_riding)
+            for(auto& event:stopped->speech)event.text=tr("Platform ride started. Stay on the platform until it stops.");
+        else if(still_listed&&!update.objective_changed&&!update.context_changed&&!update.destination_changed&&!selected->unavailable_reason.empty())
             for(auto& event:stopped->speech)event.text=trf("Story navigation stopped. {0}",{tr(selected->unavailable_reason)});
         else if(!update.context_changed&&!update.objective_changed&&(!snapshot.ready||snapshot.map_id<0||snapshot.destination_epoch.empty()))
             for(auto& event:stopped->speech)event.text=trf("Story navigation stopped. {0}",
@@ -8362,7 +8707,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     frame.path_id=navigation_path_id_;frame.ground=navigation_ground_;frame.walking_path=navigation_ground_.has_value();
     frame.bypass_rejoin=navigation_bypass_rejoin_;
     frame.check_route_turns=automatic&&((navigation_capsule_room_&&(world_map(actor_world(pawn))||
-        sanctissimus_pot_ladder(live_target,active_target_->position)||mobliz_world(pawn)||waterfall_world(pawn)||
+        sanctissimus_pot_ladder(live_target,active_target_->position)||mobliz_world(pawn)||waterfall_world(pawn)||arcane_library_world(pawn)||
         shrine_bridge||shrine_crate||shrine_water_switch(live_target,54)||shrine_water_switch(live_target,53)||
         shrine_water_switch(live_target,52)||shrine_basin_boat(live_target)||
         shrine_tower_ladder_base(live_target,active_target_->position)||
@@ -8665,7 +9010,7 @@ void UnrealReader::movement_tick() {
         // this engine tick can submit another walking input. Speech stays pending
         // until the normal UI/description capture can establish its priority.
         stage="capture Story input for controller navigation";
-        const auto story_capture=capture_story_input(guard.pawn);
+        const auto story_capture=capture_story_input(guard.pawn,story_.snapshot());
         if(!automatic&&!story_capture.field_control) {
             pause_field_guidance();
             return;
@@ -8800,7 +9145,12 @@ void UnrealReader::movement_tick() {
         frame.position,*update.movement,*update.movement_waypoint,frame.path.world_to_metres,update.movement_ground_metres,
         pivot?std::wstring_view(navigation_swept_mesh_):std::wstring_view{},navigation_capsule_room_,
         pivot&&navigation_capsule_room_&&frame.check_route_turns):std::nullopt;
-    if(!pulse){stop("Automatic walking stopped. Clearance or braking room could not be verified.");return;}
+    if(!pulse) {
+        if(navigation_capsule_room_&&arcane_library_world(guard.pawn)&&chapter_five::library::at_north_gallery_crest(frame.position))
+            stop("Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.");
+        else stop("Automatic walking stopped. Clearance or braking room could not be verified.");
+        return;
+    }
     if(!pulse->pawn)return;
     const auto controller=check_controller(navigation_input_path_id_!=frame.path_id||checking_floor_turn);
     if(!controller||controller->starter_held)return;
@@ -9459,7 +9809,7 @@ void UnrealReader::tick(unsigned commands) {
     stage="capture current story objective";
     story_dirty_=false;
     stage="capture Story input";
-    auto story_capture=capture_story_input(p);
+    auto story_capture=capture_story_input(p,story_.snapshot());
     stage="capture active narration clocks";
     const bool in_foreground=foreground==GetCurrentProcessId();
     narration_clocks_=capture_narration_clocks(top,in_foreground,battle.active);

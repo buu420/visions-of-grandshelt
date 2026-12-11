@@ -5,6 +5,7 @@
 #include "../src/ChapterThreeWaterShrine.hpp"
 #include "../src/ChapterThreeShrineBridges.hpp"
 #include "../src/ChapterFourStory.hpp"
+#include "../src/ChapterFiveLibrary.hpp"
 #include "../src/ChapterSixLab.hpp"
 #include <array>
 #include <iostream>
@@ -18,6 +19,55 @@ using namespace resonance;
 using namespace resonance::story_input_detail;
 namespace {
 void require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void library_story_routes_from_the_current_floor_to_an_unfinished_tome() {
+    using namespace chapter_five::library;
+    const std::array all_tomes{5,8,9,10,31};
+    const std::array east_tome{8};
+    const std::array north_tome{31};
+    require(next_leg(Floor::Entrance,all_tomes,false)==Leg::FirstRamp&&
+            next_leg(Floor::WestRamp,all_tomes,false)==Leg::SecondRamp&&
+            next_leg(Floor::SouthHall,all_tomes,false)==Leg::Platform1,
+        "the entrance climbs both ramps before boarding platform one");
+    require(next_leg(Floor::MainHall,all_tomes,false)==Leg::Platform3&&
+            next_leg(Floor::WestBalcony,all_tomes,false)==Leg::TomeA,
+        "the lower west balcony is reached from platform three");
+    require(next_leg(Floor::WestBalcony,east_tome,false)==Leg::Platform3&&
+            next_leg(Floor::MainHall,east_tome,false)==Leg::Platform5,
+        "after the west tome, the route returns to the main hall and uses platform five");
+    require(!needs_disembark(37,{},true,false)&&!needs_disembark(37,32,false,false),
+        "a stale completion or a different platform must not turn boarding into disembarking");
+    require(needs_disembark(37,37,false,false)&&needs_disembark(37,{},true,true),
+        "keep the disembark instruction on the same deck after an observed or active ride");
+    require(next_leg(Floor::NorthGallery,north_tome,false)==Leg::TomeE&&
+            next_leg(Floor::NorthGallery,{},true)==Leg::Portal&&
+            next_leg(Floor::MainHall,{},false)==std::nullopt,
+        "the portal is offered only for the disclosed next objective after the tomes");
+    require(next_leg(Floor::EastBalcony,{},true)==Leg::Platform5&&
+            next_leg(Floor::MainHall,{},true)==Leg::Platform6&&
+            next_leg(Floor::ForbiddenWing,{},true)==Leg::BossTome,
+        "the portal route first returns to the main hall and resumes after the native transfer");
+    require(floor_at({29055,45390,2320})==Floor::WestBalcony&&
+            floor_at({29055,45390,5915})==Floor::MainHall&&
+            floor_at({29055,45390,12430})==Floor::ForbiddenWing&&
+            !floor_at({29055,45390,3500}),
+        "overlapping coordinates are distinguished by height and the platform shaft is not a floor");
+    for(const auto feet:{Vec3{30720,48522,6149},Vec3{30510,48648,6290},Vec3{30138,48792,6500},
+            Vec3{29400,48852,6920},Vec3{28098,48198,7710},Vec3{28281,47809,7702},
+            Vec3{28132,47468,7702},Vec3{27588,46799,7702}}) {
+        require(floor_at(feet)==Floor::NorthGallery&&next_leg(*floor_at(feet),north_tome,false)==Leg::TomeE,
+            "the north ramp and portal walkway stay on the gallery reached from platform six");
+    }
+    require(floor_at({28808,44602,7702})==Floor::SouthGallery&&
+            floor_at({31695,46535,7662})==Floor::MainHall,
+        "the north gallery boundaries do not include the south shelves or the east stair approach");
+    require(at_north_gallery_crest({28168,48289,7689})&&at_north_gallery_crest({28263,48387,7611})&&
+            !at_north_gallery_crest({28168,48289,5902})&&!at_north_gallery_crest({28350,48325,7689}),
+        "the crest's shorter swept probes cover both stalls and stay on the north ramp");
+    for(const auto& link:connections) {
+        require(floor_at(link.first_walkway)==link.first&&floor_at(link.second_walkway)==link.second,
+            "every ramp or platform approach belongs to the floor from which Story offers it");
+    }
+}
 void ultima_story_uses_unlocked_clear_save_and_current_movement() {
     using Leg=UltimaStoryLeg;
     require(!ultima_story_leg(false,10,20001,1)&&!ultima_story_leg({},10,20001,1),
@@ -1114,13 +1164,14 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 int main() {
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,50> tests{{
+    const std::array<std::pair<const char*,void(*)()>,51> tests{{
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
         {"kolobos_story_follows_the_current_room_and_bridge_state",kolobos_story_follows_the_current_room_and_bridge_state},
         {"kolobos_handoff_uses_the_next_displayed_goal",kolobos_handoff_uses_the_next_displayed_goal},
         {"kol_uses_the_current_objective_and_room",kol_uses_the_current_objective_and_room},
         {"burning_castle_uses_the_current_floor_and_rescue_objective",burning_castle_uses_the_current_floor_and_rescue_objective},
+        {"library_story_routes_from_the_current_floor_to_an_unfinished_tome",library_story_routes_from_the_current_floor_to_an_unfinished_tome},
         {"ultima_story_uses_unlocked_clear_save_and_current_movement",ultima_story_uses_unlocked_clear_save_and_current_movement},
         {"research_lab_requires_current_clearance_and_room",research_lab_requires_current_clearance_and_room},
         {"research_lab_follows_native_puzzle_changes",research_lab_follows_native_puzzle_changes},

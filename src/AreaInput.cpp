@@ -4,6 +4,7 @@
 #include "ChapterTwoStory.hpp"
 #include "ChapterThreeWaterShrine.hpp"
 #include "ChapterFourStory.hpp"
+#include "ChapterFiveLibrary.hpp"
 #include "ChapterSixLab.hpp"
 #include "resonance/Localization.hpp"
 #include "resonance/NativeBoundary.hpp"
@@ -526,6 +527,16 @@ const SirenLiftPlacement* siren_lift(UObject* actor) {
     return native_kind(actor,AreaKind::AutomaticLift)?
         siren_lift_placement(path(actor),read<int>(actor,L"m_UniqueId",808).value_or(-1)):nullptr;
 }
+const chapter_five::library::Platform* library_platform(UObject* actor) {
+    using namespace chapter_five::library;
+    if(!native_kind(actor,AreaKind::AutomaticLift))return nullptr;
+    const auto name=path(actor);
+    if(!name.starts_with(platform_level))return nullptr;
+    const auto id=read<int>(actor,L"m_UniqueId",808);
+    for(const auto& platform:platforms)
+        if(id==platform.id&&std::wstring_view(name).substr(platform_level.size())==platform.actor)return &platform;
+    return nullptr;
+}
 bool mitra_mailbox(UObject* actor) {
     return native_kind(actor,AreaKind::Mailbox)&&path(actor)==
         L"/Game/Map/Town/01Gra/01Gra_20/GD/Town_01Gra_20_GD.Town_01Gra_20_GD:PersistentLevel.BP_MapGimmick_DLC_C_1";
@@ -1025,7 +1036,10 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
             if(const auto* rope=thunderclap_rope_label(actor))label=tr(rope);
         }
         if(const auto* name=water_dungeon_object_label(map.current_map().value_or(-1),kind,actor))label=tr(name);
-        if(kind==AreaKind::AutomaticLift)if(const auto* lift=siren_lift(actor))label=tr(lift->label);
+        if(kind==AreaKind::AutomaticLift) {
+            if(const auto* lift=siren_lift(actor))label=tr(lift->label);
+            else if(const auto* platform=library_platform(actor))label=tr(platform->label);
+        }
         if(kind==AreaKind::Door) {
             if(const auto* door=mitra_door(actor)) label=tr(door->label);
             else if(siren_tower_door(actor))label=tr("Door to Siren's Tower");
@@ -1088,7 +1102,10 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
             continue;
         }
         if(kind->kind==AreaKind::Book&&!library_book(actor)&&!placed_pot(actor))continue;
-        if(kind->kind==AreaKind::AutomaticLift&&!capture_siren_lift_entry(pawn,actor))continue;
+        if(kind->kind==AreaKind::AutomaticLift&&!capture_siren_lift_entry(pawn,actor)) {
+            const auto entry=capture_library_platform(pawn,actor);
+            if(!entry||std::abs(origin->z-entry->center.z)>350.)continue;
+        }
         if(kind->kind==AreaKind::VisionCrystal) {
             const auto current_map=map.current_map().value_or(-1);
             if(proximity||!kind->exact||!vision_crystal_map(current_map)||
@@ -1507,6 +1524,51 @@ std::optional<ActivationBox> capture_siren_lift_entry(UObject* pawn,UObject* act
     const auto box=owned_navigation_box(actor,entry);
     if(!box||!siren_lift_docked(*lift,box->center))return {};
     return box;
+}
+std::optional<LibraryPlatformState> capture_library_platform_state(UObject* pawn,UObject* actor) {
+    const auto* platform=library_platform(actor);
+    if(!platform||actor_world(actor)!=actor_world(pawn)||byte_call(actor,L"GetGimmickCondition")!=0)return {};
+    const auto floor=navigation_position(actor);
+    if(!floor||std::hypot(floor->x-platform->x,floor->y-platform->y)>8.||
+       floor->z<std::min(platform->first_z,platform->second_z)-20.||
+       floor->z>std::max(platform->first_z,platform->second_z)+20.)return {};
+    auto* movement=object_value(pawn,L"CharacterMovement",816);
+    auto* deck=object_value(actor,L"m_pStaticMeshComponent",1144);
+    Getter base(movement,L"GetMovementBase",8,0,8);
+    if(!is(deck,L"/Script/Engine.StaticMeshComponent")||!base||
+       path(base.function())!=L"/Script/Engine.CharacterMovementComponent:GetMovementBase")return {};
+    Getter owner(deck,L"GetOwner",8,0,8);
+    if(!owner||path(owner.function())!=L"/Script/Engine.ActorComponent:GetOwner"||
+       owner.call<UObject*>(deck)!=actor)return {};
+    const auto platform_flag=[&](const wchar_t* name)->std::optional<bool> {
+        auto* flag=actor->GetPropertyByNameInChain(name);
+        if(!flag||!flag->field_class()||flag->field_class()->GetName()!=L"BoolProperty"||
+           flag->GetSize()!=1||flag->GetOffset_Internal()<1504||
+           flag->GetOffset_Internal()>=actor->GetClassPrivate()->GetPropertiesSize())return {};
+        return native_bool(byte_value(actor,name,flag->GetOffset_Internal()));
+    };
+    const auto is_moving=platform_flag(L"m_IsMove");
+    const auto entry_engaged=platform_flag(L"m_IsOverlap");
+    auto* state=actor->GetPropertyByNameInChain(L"m_State");
+    if(!is_moving||!entry_engaged||!state||!state->field_class()||state->field_class()->GetName()!=L"IntProperty"||
+       state->GetSize()!=4||state->GetOffset_Internal()<1504||
+       state->GetOffset_Internal()>actor->GetClassPrivate()->GetPropertiesSize()-4)return {};
+    const auto ride_stage=read<int>(actor,L"m_State",state->GetOffset_Internal());
+    if(!ride_stage||*ride_stage<0||*ride_stage>3)return {};
+    int dock=-1;
+    if(!*is_moving) {
+        if(std::abs(floor->z-platform->first_z)<=10.)dock=0;
+        else if(std::abs(floor->z-platform->second_z)<=10.)dock=1;
+    }
+    return LibraryPlatformState{dock,base.call<UObject*>(movement)==deck,*entry_engaged,*ride_stage==3,*floor};
+}
+std::optional<ActivationBox> capture_library_platform(UObject* pawn,UObject* actor) {
+    const auto platform=capture_library_platform_state(pawn,actor);
+    if(!platform||platform->dock<0||!field_object_available(actor_facts(actor,actor_world(pawn))))return {};
+    auto* component=blueprint_object_value(actor,L"m_EntryBox",1504);
+    const auto overlap=overlap_facts(pawn,actor,component);
+    if(!overlap||!enabled_overlap(*overlap))return {};
+    return owned_navigation_box(actor,component);
 }
 std::optional<bool> chapter_four_story_door_open(UObject* actor) {
     return chapter_four_story_door(actor)?story_door_box_open(actor):std::nullopt;

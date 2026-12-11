@@ -72,6 +72,16 @@ std::optional<ActivationBox> capture_oblivion_reward_passage(resonance::unreal::
 std::optional<ActivationBox> capture_oblivion_reward_alcove(resonance::unreal::UObject* pawn,Vec3 feet);
 bool is_siren_tower_lift(resonance::unreal::UObject* actor);
 std::optional<ActivationBox> capture_siren_lift_entry(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor);
+struct LibraryPlatformState {
+    int dock{-1}; // The two native stops use 0 and 1.
+    bool aboard{};
+    bool entry_engaged{};
+    bool ride_complete{};
+    Vec3 position;
+};
+std::optional<LibraryPlatformState> capture_library_platform_state(resonance::unreal::UObject* pawn,
+    resonance::unreal::UObject* actor);
+std::optional<ActivationBox> capture_library_platform(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor);
 std::optional<bool> olderion_inn_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> chapter_four_story_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> gaberada_elder_door_open(resonance::unreal::UObject* actor);

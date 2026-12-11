@@ -13,6 +13,7 @@
 #include "ChapterThreeWaterShrine.hpp"
 #include "ChapterThreeShrineBridges.hpp"
 #include "ChapterFourStory.hpp"
+#include "ChapterFiveLibrary.hpp"
 #include "ChapterSixLab.hpp"
 #include <algorithm>
 #include <array>
@@ -2041,6 +2042,135 @@ bool nameless_ruins_story(StorySnapshot& story,UObject* pawn,UObject* world,int 
     return false;
 }
 
+bool capture_library_story(StorySnapshot& story,UObject* pawn,UObject* world,int phase,
+        std::span<const FilteredPoint> points,const StorySnapshot& previous) {
+    using namespace chapter_five::library;
+    if(phase<5090||phase>5108||std::none_of(points.begin(),points.end(),[](const auto& point) {
+        return point.role==0&&point.map_kind==0&&point.map_id==3190&&point.object_target;
+    }))return false;
+    const auto registry=registered_story_gimmicks(world);
+    const auto is_goal=[&](int id) {
+        return std::any_of(points.begin(),points.end(),[id](const auto& point) {
+            return point.role==0&&point.map_kind==0&&point.map_id==3190&&point.object_target&&
+                point.object==ObjectKey{2,id};
+        });
+    };
+    const auto tome_actor=[&](int id,std::string_view event)->UObject* {
+        auto* actor=registered_gimmick(registry,world,id,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger");
+        if(!is_goal(id)||!story_actor_available(pawn,actor)||
+           getter<unsigned char>(actor,L"GetGimmickCondition")!=0||!story_event_matches(actor,event))
+            return nullptr;
+        return actor;
+    };
+    const auto platform_actor=[&](int id) {
+        return registered_gimmick(registry,world,id,L"/Script/mucha.CPP_MapGimmick_Floor_Elevator");
+    };
+    const auto show_tome=[&](UObject* actor,int id,const char* label) {
+        const auto box=capture_interaction_box(actor,pawn);
+        if(!box)return false;
+        const auto key="library-tome-"+std::to_string(id);
+        story_step(story,key,"Approach the tome and use the interaction control to open it.");
+        story_step_actor(story,actor,box->center,key,label);
+        const auto nearby=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
+        story.destinations.back().interactable=nearby&&std::find(nearby->begin(),nearby->end(),actor)!=nearby->end();
+        return true;
+    };
+    const auto wait=[&](std::string key,const char* instruction,const char* reason) {
+        story_step(story,key,instruction);
+        story.unavailable_reason=reason;
+        return true;
+    };
+    const auto player=tracked_actor_position(pawn);
+    const auto height=getter<float>(object_value(pawn,L"CapsuleComponent",824),L"GetScaledCapsuleHalfHeight");
+    if(!player||!height||!std::isfinite(*height)||*height<1.f)return false;
+    const Vec3 feet{player->x,player->y,player->z-*height};
+    auto floor=floor_at(feet);
+    UObject* current_platform=nullptr;
+    const LandingLink* current_link=nullptr;
+    bool must_leave_platform=false;
+    const auto disembark=previous.world==story.world&&previous.player==story.player?
+        previous.library_disembark_platform:std::nullopt;
+    for(const auto& platform:platforms) {
+        auto* actor=platform_actor(platform.id);
+        const auto state=capture_library_platform_state(pawn,actor);
+        if(!state)continue;
+        if(state->dock<0&&(state->aboard||state->entry_engaged)) {
+            story.field_control=false;
+            story.library_riding=true;
+            story.library_disembark_platform=platform.id;
+            return wait("library-platform-riding","Stay on the platform until it stops.",
+                "Walking guidance resumes when the platform reaches its landing.");
+        }
+        if(!state->aboard||state->dock<0)continue;
+        current_link=platform_connection(platform.id);
+        if(!current_link)return false;
+        floor=state->dock==0?current_link->first:current_link->second;
+        current_platform=actor;
+        must_leave_platform=needs_disembark(platform.id,disembark,state->ride_complete,state->entry_engaged);
+        break;
+    }
+    const bool portal_open=phase==5108&&is_goal(34);
+    auto* boss=portal_open?tome_actor(34,"C05_Library_Bookshelf_Boss"):nullptr;
+    std::array<int,tomes.size()> unfinished{};
+    std::size_t count=0;
+    for(const auto& tome:tomes)if(tome_actor(tome.id,tome.event))unfinished[count++]=tome.id;
+    if(!floor)
+        return wait("library-floor-unavailable","Return to a library landing to continue.",
+            "The current library floor could not be verified.");
+    const auto leg=next_leg(*floor,std::span<const int>(unfinished.data(),count),portal_open);
+    if(!leg)return false;
+    if(current_link&&(must_leave_platform||*leg!=current_link->leg)) {
+        const auto key="library-step-off-"+std::to_string(current_link->platform_id);
+        story.library_disembark_platform=current_link->platform_id;
+        story_step(story,key,"Step off the platform onto the library landing.");
+        const auto landing=*floor==current_link->first?current_link->first_walkway:current_link->second_walkway;
+        story_step_actor(story,current_platform,landing,key,"Library landing",true);
+        return true;
+    }
+    if(*leg==Leg::BossTome)return show_tome(boss,34,"Tome in the Forbidden Text Wing");
+    if(*leg==Leg::Portal) {
+        const auto manager=world_scoped(L"CPP_MapManager",world);
+        return !manager.ambiguous&&story_gate(story,pawn,world,manager.object,2,3190,4000,
+            "library-portal","Portal to the Forbidden Text Wing","Use the open portal to reach the Forbidden Text Wing.");
+    }
+    for(const auto& tome:tomes)if(tome.leg==*leg)
+        return show_tome(tome_actor(tome.id,tome.event),tome.id,tome.label);
+    const auto* link=connection(*leg);
+    if(!link)return false;
+    const bool forward=link->first==*floor;
+    const auto key="library-landing-"+std::to_string(static_cast<int>(*leg))+(forward?"-out":"-back");
+    if(link->platform_id<0) {
+        // Tie the waypoint's lifetime to a still available, current quest actor.
+        auto* marker=boss;
+        for(const auto& tome:tomes)if(!marker)marker=tome_actor(tome.id,tome.event);
+        if(!marker)return false;
+        const auto* label=*leg==Leg::EastStairs?"East stairs":*leg==Leg::FirstRamp?"First library ramp":"West library ramp";
+        const auto* instruction=*leg==Leg::EastStairs?"Follow the east stairs to the next library landing.":
+            *leg==Leg::FirstRamp?"Follow the first library ramp to the next landing.":
+            "Follow the west library ramp to the next landing.";
+        story_step(story,key,instruction);
+        story_step_actor(story,marker,forward?link->second_walkway:link->first_walkway,key,label,true);
+        return true;
+    }
+    auto* platform=platform_actor(link->platform_id);
+    const auto state=capture_library_platform_state(pawn,platform);
+    const auto spec=std::find_if(std::begin(platforms),std::end(platforms),
+        [&](const auto& entry){return entry.id==link->platform_id;});
+    if(!state||spec==std::end(platforms)||!story_actor_available(pawn,platform))return false;
+    if(state->dock!=(forward?0:1)) {
+        const auto approach=forward?link->first_walkway:link->second_walkway;
+        story_step_text(story,key+"-wait",trf("Go to the landing for {0}. Board when it is docked.",{tr(spec->label)}));
+        story_step_actor_text(story,platform,approach,key+"-wait",trf("Landing for {0}",{tr(spec->label)}),true);
+        return true;
+    }
+    const auto entry=capture_library_platform(pawn,platform);
+    if(!entry)return wait(key+"-boarding","Approach the center of the docked platform.",
+        "The platform's boarding point could not be verified.");
+    story_step_text(story,key,trf("Step onto {0} and let it carry you to the next landing.",{tr(spec->label)}));
+    story_step_actor(story,platform,entry->center,key,spec->label,true);
+    return true;
+}
+
 #define RESONANCE_STORY_INPUT_SHRINE_CAPTURE
 #include "ChapterSixShrines.hpp"
 #undef RESONANCE_STORY_INPUT_SHRINE_CAPTURE
@@ -3086,7 +3216,7 @@ bool field_gimmick_offers_event(UObject* actor,std::string_view expected) {
     return !active.empty()&&active!="None"&&(expected.empty()||active==expected);
 }
 
-StorySnapshot capture_story_input(UObject* pawn) {
+StorySnapshot capture_story_input(UObject* pawn,const StorySnapshot& previous) {
     StorySnapshot result;
     try {
         if(!live(pawn)||!is(pawn,L"/Script/mucha.CPP_MapUnit_Playable")) {
@@ -3177,6 +3307,8 @@ StorySnapshot capture_story_input(UObject* pawn) {
             if(capture_chapter_two_legs(result,pawn,world,*map,*main_id,*points))return result;
             if(capture_chapter_four_legs(result,pawn,world,*map,*main_id,*points))return result;
             if(nameless_ruins_story(result,pawn,world,*map,*main_id,*points))return result;
+            if(*map==3190&&*main_id==1005&&result.main_progress&&
+               capture_library_story(result,pawn,world,*result.main_progress,*points,previous))return result;
             if(capture_later_story_leg(result,pawn,world,game_instance,*map,*main_id,*points))return result;
         } catch(const std::exception& error) {
             static NativeProblemDeduplicator reported;
@@ -3185,6 +3317,8 @@ StorySnapshot capture_story_input(UObject* pawn) {
             result.next_step.clear();
             result.crossing.reset();
             result.flight_destination.reset();
+            result.library_riding=false;
+            result.library_disembark_platform.reset();
             result.destination_epoch=filtered_destination_epoch(std::span<const FilteredPoint>(*points));
             result.unavailable_reason=tr("The next local Story step could not be read safely.");
             return result;

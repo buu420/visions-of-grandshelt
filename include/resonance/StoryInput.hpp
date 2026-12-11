@@ -23,7 +23,7 @@ bool thunderclap_esper_marker(unreal::UObject* actor);
 std::optional<NativeMapMarker> capture_thunderclap_esper(unreal::UObject* pawn,std::string_view selected_esper);
 // Read-only game-thread capture of current main QuestData, active area-wide
 // quest actors and audited opening continuations. Never loads future assets.
-StorySnapshot capture_story_input(resonance::unreal::UObject* controlled_pawn);
+StorySnapshot capture_story_input(resonance::unreal::UObject* controlled_pawn,const StorySnapshot& previous);
 std::optional<ActivationBox> capture_antlion_sinkhole(resonance::unreal::UObject* pawn,Vec3 feet);
 // Resolve the currently active native interaction event without starting it.
 std::string field_gimmick_event(resonance::unreal::UObject* actor);

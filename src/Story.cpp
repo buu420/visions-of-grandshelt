@@ -181,6 +181,8 @@ StoryUpdate StoryTracker::observe(const StorySnapshot& s,bool can_announce,std::
         current_.description.clear();current_.destination_title.clear();current_.next_step.clear();
         current_.nearby_clue.clear();
         current_.flight_destination.reset();
+        current_.library_riding=false;
+        current_.library_disembark_platform.reset();
         pending_.reset();return result;
     }
     const bool known_context=!last_world_.empty()&&!last_player_.empty();

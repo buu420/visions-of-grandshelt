@@ -1416,3 +1416,39 @@ Turn the centre pedestal once.	中央の台座を1回回します。
 Turn the centre pedestal {0} more times.	中央の台座をあと{0}回回します。
 Turn the right pedestal once.	右の台座を1回回します。
 Turn the right pedestal {0} more times.	右の台座をあと{0}回回します。
+Library platform 1	図書館の昇降台1
+Library platform 2	図書館の昇降台2
+Library platform 3	図書館の昇降台3
+Library platform 4	図書館の昇降台4
+Library platform 5	図書館の昇降台5
+Library platform 6	図書館の昇降台6
+Library landing	図書館の踊り場
+First library ramp	図書館の最初の坂道
+West library ramp	図書館の西の坂道
+East stairs	東の階段
+Monster tome on the west balcony	西のバルコニーの魔物の本
+Monster tome on the east balcony	東のバルコニーの魔物の本
+Monster tome on the middle balcony	中央のバルコニーの魔物の本
+Monster tome in the south gallery	南の回廊の魔物の本
+Monster tome in the north gallery	北の回廊の魔物の本
+Tome in the Forbidden Text Wing	禁書区画の本
+Portal to the Forbidden Text Wing	禁書区画への転移門
+Approach the tome and use the interaction control to open it.	本に近づき、調べる操作で開いてください。
+Stay on the platform until it stops.	止まるまで昇降台に乗っていてください。
+Walking guidance resumes when the platform reaches its landing.	昇降台が踊り場に着くと歩行案内が再開します。
+Return to a library landing to continue.	図書館の踊り場に戻ってから進んでください。
+The current library floor could not be verified.	図書館の現在の階を確認できませんでした。
+Step off the platform onto the library landing.	昇降台を降り、図書館の踊り場に進んでください。
+Use the open portal to reach the Forbidden Text Wing.	開いた転移門を使って禁書区画に進んでください。
+Follow the east stairs to the next library landing.	東の階段を進み、次の踊り場に向かってください。
+Follow the first library ramp to the next landing.	図書館の最初の坂道を進み、次の踊り場に向かってください。
+Follow the west library ramp to the next landing.	図書館の西の坂道を進み、次の踊り場に向かってください。
+Go to the landing for {0}. Board when it is docked.	{0}の乗り場へ進んでください。止まってから乗ってください。
+Landing for {0}	{0}の乗り場
+Approach the center of the docked platform.	停車中の昇降台の中央に近づいてください。
+The platform's boarding point could not be verified.	昇降台の乗り口を確認できませんでした。
+Step onto {0} and let it carry you to the next landing.	{0}に乗り、次の踊り場まで移動してください。
+Platform ride started. Stay on the platform until it stops.	昇降台が動き始めました。止まるまで乗っていてください。
+A walking approach to this library platform could not be verified.	この昇降台までの歩行ルートを確認できませんでした。
+A walking route across the library ramp could not be verified.	図書館の坂道を通る歩行ルートを確認できませんでした。
+Automatic walking paused at the north gallery bend. Start the manual beacon to follow the turn.	北の回廊の曲がり角で自動歩行を一時停止しました。手動ビーコンを使って曲がってください。
