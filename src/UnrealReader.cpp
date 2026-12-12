@@ -26,6 +26,7 @@
 #include "ChapterThreeWaterShrine.hpp"
 #include "ChapterFourStory.hpp"
 #include "ChapterFiveLibrary.hpp"
+#include "ChapterFiveStory.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -3541,6 +3542,14 @@ std::optional<InteractionRoute> siren_lift_landing_route(const CapsuleSweep& swe
     route->lift_prefix=1;
     return route;
 }
+constexpr ActivationBox first_memory_camp{{-820.,-14720.,50.},{1250.,2500.,180.},0.};
+bool first_memory_camp_event(UObject* target) {
+    if(!is(target,L"/Script/mucha.CPP_MapGimmick_EventTrigger"))return false;
+    const auto id=read<int>(target,L"m_UniqueId");
+    return (id==15||id==16)&&path(actor_world(target))==
+        L"/Game/Map/Dng/07Mys/07Mys_45/Dng_07Mys_45_PL.Dng_07Mys_45_PL";
+}
+
 std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* system,UObject* mesh,
         Vec3 start,Vec3 goal,WalkingAxes axes,double scale,const std::optional<ActivationBox>& activation,
         bool ground_check,std::uint64_t path_id,const std::optional<ActivationBox>& room={},bool direct_only=false,
@@ -3568,7 +3577,8 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
     if(!box&&(person||requires_checked_interaction_box(target)))return {};
     const bool felicitas_lane=room&&!direct_only&&felicitas_world(actor_world(pawn))&&inside_box(felicitas_street,start);
     const bool kol_lane=room&&!direct_only&&kol_village_world(actor_world(pawn))&&inside_box(kol_street,start);
-    const bool street_graph=felicitas_lane||kol_lane;
+    const bool memory_lane=room&&!direct_only&&first_memory_camp_event(target)&&inside_box(first_memory_camp,start);
+    const bool street_graph=felicitas_lane||kol_lane||memory_lane;
     struct Junction {
         Vec3 position;
         bool goal{};
@@ -3615,6 +3625,14 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
             {7005.,5230.,-32.},{6745.,5100.,-105.},{6485.,4515.,-123.}
         };
         for(const auto point:street)graph.push_back({.position=point});
+    } else if(memory_lane) {
+        // The baked route cuts through the residents. Test the side streets
+        // and the center aisle against their current collision.
+        constexpr Vec3 junctions[]{{-1450.,-13550.,2.15},{-1554.,-13850.,2.15},
+            {-1554.,-14550.,2.15},{-1554.,-14855.,2.15},{-1230.,-14855.,2.15},{-925.,-14855.,2.15},
+            {-660.,-14855.,2.15},{-560.,-14798.,2.15},{-565.,-15035.,2.15},{-525.,-15145.,2.15},
+            {-680.,-15350.,2.15},{-650.,-15875.,2.15},{-375.,-16020.,2.15}};
+        for(const auto point:junctions)graph.push_back({.position=point});
     } else if(room&&!direct_only&&zoldaad_slums_timetable(target)) {
         // The streetcar arrives at this standing point on the platform.
         graph.push_back({.position={425.,-775.,2.15}});
@@ -4409,6 +4427,87 @@ std::optional<NativeRoute> verified_interaction_turns(UObject* pawn,UObject* tar
     return verified_walking_turns(*sweep,bounds,start,turns,axes,scale,ground_check,path_id,
         approach->arrival_metres,1600,diagnostic,repair_corner);
 }
+
+std::optional<NativeRoute> mysidia_story_walk(UObject* pawn,UObject* target,Vec3 start,Vec3 goal,
+        WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
+    auto* world=actor_world(pawn);
+    if(actor_world(target)!=world)return {};
+    const auto area=path(world);
+    const auto id=read<int>(target,L"m_UniqueId");
+    const bool exit=is(target,L"/Script/mucha.CPP_MapTransitionTrigger");
+    const bool event=is(target,L"/Script/mucha.CPP_MapGimmick_EventTrigger");
+    if(exit&&id==77&&area==L"/Game/Map/Wld/Wld_PL.Wld_PL"&&
+       path(target)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_77") {
+        // The approach from town bends around a gap in the hillside before
+        // following the ridge. Verify the footholds and the entrance overlap.
+        constexpr ActivationBox road{{-17400.,-8810.,90.},{820.,1200.,240.},0.};
+        constexpr std::array turns{Vec3{-17930.,-8091.,8.24},Vec3{-17785.,-8267.,7.89},
+            Vec3{-17427.,-8273.,18.46},Vec3{-17338.,-8339.,18.76},Vec3{-17203.,-8474.,51.09},
+            Vec3{-17068.,-8609.,106.63},Vec3{-17038.,-8787.,124.49},Vec3{-17038.,-9154.,131.13},
+            Vec3{-17038.,-9534.,143.06},Vec3{-17019.5,-9558.6,146.76},Vec3{-16930.1,-9558.6,170.24}};
+        return verified_trigger_turns(pawn,target,start,road,turns,axes,scale,ground_check,path_id,
+            2600,"Mysidia tower road",true);
+    }
+    if(area==L"/Game/Map/Dng/07Mys/07Mys_44/Dng_07Mys_44_PL.Dng_07Mys_44_PL") {
+        if(exit&&id==0) {
+            constexpr ActivationBox lane{{-1810,15130,40},{920,2140,220},0};
+            constexpr std::array turns{Vec3{-1890.,14758.,2.15},Vec3{-1890.,13290.,2.15}};
+            return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
+                1600,"Fina's psyche entrance passage",true);
+        }
+        if(!is(target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger"))return {};
+        constexpr ActivationBox courtyard{{-1140.,16500.,60.},{1400.,2900.,200.},0.};
+        constexpr std::array gate{Vec3{-1640.,15820.,2.15},Vec3{-710.,15820.,2.15},
+            Vec3{-710.,16245.,2.15},Vec3{-445.,16245.,2.15}};
+        constexpr std::array chasm{Vec3{-1100.,16500.,2.15},Vec3{-1100.,18965.,2.15},Vec3{-1475.,19180.,2.15}};
+        constexpr std::array book{Vec3{-1559.,16625.,2.15},Vec3{-1559.,16575.,2.15}};
+        std::span<const Vec3> turns;
+        if(id==1)turns=gate;
+        else if(id==2)turns=chasm;
+        else if(id==27)turns=book;
+        else return {};
+        return verified_interaction_turns(pawn,target,start,courtyard,turns,axes,scale,ground_check,path_id,
+            "Fina's psyche courtyard",true);
+    }
+    if(area==L"/Game/Map/Dng/07Mys/07Mys_46/Dng_07Mys_46_PL.Dng_07Mys_46_PL"&&((event&&id==2)||(exit&&id==0))) {
+        // The south section's collision wraps around a wall outside the baked mesh.
+        constexpr ActivationBox lane{{150,-33450,45},{3800,3740,180},0};
+        constexpr std::array corners{Vec3{3215,-31100,2.15},Vec3{3130,-32792,2.15},Vec3{3130,-34600,2.15},
+            Vec3{3130,-36145,2.15},Vec3{3105,-36595,2.15},Vec3{-2675,-36595,2.15},Vec3{-2750,-35555,2.15}};
+        std::array<Vec3,corners.size()+1> turns;
+        if(event)std::copy(corners.begin(),corners.end(),turns.begin());
+        else std::reverse_copy(corners.begin(),corners.end(),turns.begin());
+        turns.back()=event?Vec3{-2750,-33992,2.15}:Vec3{3251,-30284,2.15};
+        return verified_trigger_turns(pawn,target,start,lane,turns,axes,scale,ground_check,path_id,
+            2600,"Fina's psyche southern passage",true);
+    }
+    if(area==L"/Game/Map/Town/07Mys/07Mys_01/Town_07Mys_01_PL.Town_07Mys_01_PL") {
+        if(exit&&id==0) {
+            constexpr ActivationBox room{{-3085.,15600.,2012.15},{350.,225.,110.},0.};
+            constexpr std::array turns{Vec3{-3339.,15600.,2000.}};
+            return verified_trigger_turns(pawn,target,start,room,turns,axes,scale,ground_check,path_id);
+        }
+        if(const auto pad=capture_mysidia_warp(pawn,target,true)) {
+            constexpr ActivationBox street{{17850,1810,172.15},{750,980,115},0};
+            const std::array turns{Vec3{17824.,1251.,172.15},
+                Vec3{pad->center.x,pad->center.y,172.15}};
+            return verified_interaction_turns(pawn,target,start,street,turns,axes,scale,ground_check,path_id,
+                "Mysidia lower portal",true);
+        }
+    }
+    if(area==L"/Game/Map/Dng/07Mys/07Mys_43/Dng_07Mys_43_PL.Dng_07Mys_43_PL"&&id==12&&
+       is(target,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase")&&
+       std::hypot(goal.x-chapter_five::tower_entrance_landing.x,goal.y-chapter_five::tower_entrance_landing.y,
+           goal.z-chapter_five::tower_entrance_landing.z)<1.) {
+        constexpr ActivationBox approach{{-425.,0.,170.},{1460.,650.,100.},0};
+        constexpr std::array turns{Vec3{640.,0.,170.},chapter_five::tower_entrance_landing};
+        if(const auto sweep=capture_capsule_sweep(pawn))
+            return verified_walking_turns(*sweep,approach,start,turns,axes,scale,ground_check,path_id,
+                .16,1100,"Mysidia tower entrance",true);
+    }
+    return {};
+}
+
 std::optional<NativeRoute> kol_village_walk(UObject* pawn,UObject* target,Vec3 start,
         WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id) {
     if(actor_world(target)!=actor_world(pawn))return {};
@@ -6140,6 +6239,11 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         }
     }
     if(!scale)return fail("The area's distance scale is unavailable.");
+    if(first_memory_camp_event(target)&&actor_world(target)==world&&inside_box(first_memory_camp,*start))
+        if(const auto box=capture_activation_box(target))
+            if(auto route=capsule_route(p,target,library,mesh,*start,{destination.x,destination.y,start->z},
+                   *axes,*scale,box,ground_check,path_id,first_memory_camp))return route;
+    if(auto route=mysidia_story_walk(p,target,*start,destination,*axes,*scale,ground_check,path_id))return route;
     if(transition&&world_map(world)) {
         if(auto route=grandshelt_world_gate_approach(p,target,*start,*axes,*scale,ground_check,path_id))return route;
         if(auto route=mitra_world_gate_approach(p,target,*start,*axes,*scale,ground_check,path_id))return route;

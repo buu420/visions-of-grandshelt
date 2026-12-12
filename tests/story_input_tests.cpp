@@ -6,6 +6,7 @@
 #include "../src/ChapterThreeShrineBridges.hpp"
 #include "../src/ChapterFourStory.hpp"
 #include "../src/ChapterFiveLibrary.hpp"
+#include "../src/ChapterFiveStory.hpp"
 #include "../src/ChapterSixLab.hpp"
 #include <array>
 #include <iostream>
@@ -19,6 +20,43 @@ using namespace resonance;
 using namespace resonance::story_input_detail;
 namespace {
 void require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void mysidia_story_requires_the_current_phase_and_goal() {
+    using namespace chapter_five;
+    FilteredPoint goal{};
+    goal.role=0;
+    goal.map_kind=0;
+    goal.map_id=2130;
+    require(chapter_step_matches(passages[0],2130,5080,{&goal,1})&&
+            !chapter_step_matches(passages[0],3190,5080,{&goal,1})&&
+            !chapter_step_matches(passages[0],2130,5180,{&goal,1}),
+        "the Arcane Library entrance is an intermediate step only for the matching town objective");
+    goal.map_id=3210;
+    require(chapter_step_matches(memory_events[0],3211,5130,{&goal,1})&&
+            chapter_step_matches(passages[3],3212,5160,{&goal,1})&&
+            !chapter_step_matches(passages[3],3212,5150,{&goal,1}),
+        "the prior journal row guides the memory scene before the south passage becomes a return leg");
+    goal.map_id=3190;
+    require(chapter_step_matches(memory_interactions[3],3210,5170,{&goal,1})&&
+            !chapter_step_matches(memory_interactions[3],3210,5165,{&goal,1}),
+        "the return book is a Story target when the first visit ends");
+    const auto* tent=memory_tent_exit(5130,{-2200.,104556.,102.15});
+    require(tent&&tent->actor==4&&tent->destination==3211&&tent->entry==6002&&
+            !memory_tent_exit(5130,{-1200.,-13850.,102.15})&&
+            !memory_tent_exit(5200,{-2200.,104556.,102.15}),
+        "a first-visit tent detour leads back to the path for the same objective");
+    goal.map_id=3200;
+    require(chapter_step_matches(passages[5],3190,5180,{&goal,1})&&
+            chapter_step_matches(passages[6],2130,5180,{&goal,1})&&
+            chapter_step_matches(memory_events[3],3200,5190,{&goal,1})&&
+            !chapter_step_matches(memory_events[3],3200,5180,{&goal,1}),
+        "tower guidance moves from the library and city exits to the current summit objective");
+    goal.role=1;
+    require(!chapter_step_matches(memory_events[3],3200,5190,{&goal,1}),
+        "a waypoint without the active goal does not authorize the summit");
+    require(inside_tower_entrance({-1200.,0.,146.768})&&!inside_tower_entrance(tower_entrance_landing)&&
+            !inside_tower_entrance({-1200.,0.,4586.367}),
+        "the tower doorway is used only until the player reaches the bottom of the ramp");
+}
 void library_story_routes_from_the_current_floor_to_an_unfinished_tome() {
     using namespace chapter_five::library;
     const std::array all_tomes{5,8,9,10,31};
@@ -1164,7 +1202,7 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 int main() {
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,51> tests{{
+    const std::array<std::pair<const char*,void(*)()>,52> tests{{
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
         {"kolobos_story_follows_the_current_room_and_bridge_state",kolobos_story_follows_the_current_room_and_bridge_state},
@@ -1172,6 +1210,7 @@ int main() {
         {"kol_uses_the_current_objective_and_room",kol_uses_the_current_objective_and_room},
         {"burning_castle_uses_the_current_floor_and_rescue_objective",burning_castle_uses_the_current_floor_and_rescue_objective},
         {"library_story_routes_from_the_current_floor_to_an_unfinished_tome",library_story_routes_from_the_current_floor_to_an_unfinished_tome},
+        {"mysidia_story_requires_the_current_phase_and_goal",mysidia_story_requires_the_current_phase_and_goal},
         {"ultima_story_uses_unlocked_clear_save_and_current_movement",ultima_story_uses_unlocked_clear_save_and_current_movement},
         {"research_lab_requires_current_clearance_and_room",research_lab_requires_current_clearance_and_room},
         {"research_lab_follows_native_puzzle_changes",research_lab_follows_native_puzzle_changes},

@@ -1792,6 +1792,11 @@ std::optional<RaftBoardingPoint> capture_raft_boarding_point(UObject* actor,UObj
     return RaftBoardingPoint{{510,10805,2.15},location->z>=20.};
 }
 
+std::optional<ActivationBox> capture_mysidia_warp(UObject* pawn,UObject* actor,bool ascends) {
+    const auto end=mysidia_warp_end(actor,pawn);
+    return end&&end->goes_up==ascends?std::optional(end->box):std::nullopt;
+}
+
 std::optional<StoryExitRoute> capture_story_exit_route(UObject* pawn,UObject* actor) {
     auto* world=actor_world(pawn);
     if(!world||actor_world(actor)!=world)return {};

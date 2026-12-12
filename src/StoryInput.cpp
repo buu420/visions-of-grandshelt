@@ -14,6 +14,7 @@
 #include "ChapterThreeShrineBridges.hpp"
 #include "ChapterFourStory.hpp"
 #include "ChapterFiveLibrary.hpp"
+#include "ChapterFiveStory.hpp"
 #include "ChapterSixLab.hpp"
 #include <algorithm>
 #include <array>
@@ -2195,6 +2196,113 @@ bool capture_library_story(StorySnapshot& story,UObject* pawn,UObject* world,int
 #include "ChapterSixShrines.hpp"
 #undef RESONANCE_STORY_INPUT_SHRINE_CAPTURE
 
+bool capture_mysidia_story(StorySnapshot& story,UObject* pawn,UObject* world,int map,int phase,
+        std::span<const FilteredPoint> points) {
+    using namespace chapter_five;
+    const bool library=phase==5080&&map==2130&&chapter_goal(points,2130);
+    const bool tower=phase==5180&&(map==3190||map==2130)&&chapter_goal(points,3200);
+    const bool summit=phase==5190&&map==3200&&chapter_goal(points,3200);
+    const bool memories=phase>=5120&&phase<=5170&&map>=3210&&map<=3212;
+    if(!library&&!tower&&!summit&&!memories)return false;
+
+    const auto position=tracked_actor_position(pawn);
+    if(!position)return false;
+    const auto manager=world_scoped(L"CPP_MapManager",world);
+    const auto gate=[&](const Passage& leg) {
+        return !manager.ambiguous&&story_gate(story,pawn,world,manager.object,leg.actor,leg.destination,leg.entry,
+            leg.key,leg.label,leg.instruction);
+    };
+    const auto registry=registered_story_gimmicks(world);
+    const auto ready_interaction=[&](UObject* actor,Vec3 point,const char* key,const char* label,const char* instruction) {
+        story_step(story,key,instruction);
+        story_step_actor(story,actor,point,key,label);
+        const auto nearby=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
+        story.destinations.back().interactable=nearby&&std::find(nearby->begin(),nearby->end(),actor)!=nearby->end();
+        return true;
+    };
+    const auto checked_interaction=[&](UObject* actor,const char* key,const char* label,const char* instruction) {
+        if(getter<unsigned char>(actor,L"GetGimmickCondition")!=0||!story_actor_available(pawn,actor))return false;
+        const auto box=capture_interaction_box(actor,pawn);
+        return box&&ready_interaction(actor,box->center,key,label,instruction);
+    };
+    const auto event_actor=[&](int id) {
+        return registered_gimmick(registry,world,id,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger");
+    };
+
+    if(map==2130) {
+        // These interiors and both terraces have the same logical map ID.
+        if(position->x<0.&&position->y>14800.&&position->y<17200.&&gate(
+            {2130,phase,0,0,2130,6000,"mysidia-house-exit","Exit from Sakura's house","Leave Sakura's house."}))return true;
+        if(position->x<0.&&position->y>25000.&&gate(
+            {2130,phase,0,5,2130,10001,"mysidia-factory-exit","Exit from the Potion Factory","Leave the Potion Factory."}))return true;
+        if(tower&&position->x>=25200.&&position->x<30600.&&position->y>=-5150.&&position->y<2150.&&
+            position->z>=4800.&&position->z<5250.) {
+            auto* crystal=event_actor(11);
+            if(story_event_matches(crystal,"Gim_EV_07Mys_Warp_03_Choice")&&
+               checked_interaction(crystal,"mysidia-plaza-warp","Mysidia warp by the potion factory",
+                   "Use the warp by the potion factory and choose Plaza to return to lower Mysidia."))return true;
+        }
+        const bool upper=position->z>=3500.;
+        if((library&&!upper)||(tower&&upper)) {
+            auto* portal=registered_gimmick(registry,world,14,L"/Script/mucha.CPP_MapGimmick_Warp");
+            if(const auto pad=capture_mysidia_warp(pawn,portal,library))
+                return ready_interaction(portal,pad->center,library?"mysidia-warp-up":"mysidia-warp-down",
+                    library?"Portal to upper Mysidia":"Portal to lower Mysidia",
+                    library?"Use the warp portal to reach upper Mysidia.":"Use the warp portal to return to lower Mysidia.");
+            return false;
+        }
+    }
+
+    if(tower&&map==3190&&position->z>11000.&&position->z<11600.&&
+       story_return_save_point(story,pawn,world,11,6,"library-save-return"))return true;
+
+    if(map==3211&&chapter_goal(points,phase==5140||phase==5150?3211:3210))
+        if(const auto* tent=memory_tent_exit(phase,*position);tent&&gate(*tent))return true;
+
+    if(summit&&position->z<10000.) {
+        const auto height=getter<float>(object_value(pawn,L"CapsuleComponent",824),L"GetScaledCapsuleHalfHeight");
+        if(height&&*height>=1.f&&inside_tower_entrance({position->x,position->y,position->z-*height})) {
+            auto* door=registered_gimmick(registry,world,12,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+            if(story_actor_available(pawn,door)&&path(door)==
+                L"/Game/Map/Dng/07Mys/07Mys_43/GD/Dng_07Mys_43_01_GD.Dng_07Mys_43_01_GD:"
+                L"PersistentLevel.BP_MapGimmick_Object_Door006_C_1") {
+                constexpr auto key="mysidia-tower-doorway";
+                story_step(story,key,"Go through the entrance doorway to reach the tower ramp.");
+                story_step_actor(story,door,tower_entrance_landing,key,"Tower entrance doorway",true);
+                return true;
+            }
+        }
+        auto* lift=registered_gimmick(registry,world,13,L"/Script/mucha.CPP_MapGimmick_Elevator_Interact");
+        const auto dock=tracked_actor_position(lift);
+        if(dock&&std::hypot(dock->x-6960.,dock->y)<45.&&std::abs(dock->z-4586.367)<60.&&
+           checked_interaction(lift,"mysidia-tower-lift","Tower elevator",
+               "Step onto the elevator and use the interaction control to ride to the top."))return true;
+        if(dock&&position->z>=4450.) {
+            story_step(story,"mysidia-tower-lift-wait","Wait for the tower elevator at the lower landing.");
+            story.unavailable_reason=tr("The lift is not ready to board.");
+            return true;
+        }
+        return false;
+    }
+
+    for(const auto& leg:memory_events) {
+        if(!chapter_step_matches(leg,map,phase,points))continue;
+        auto* actor=registered_gimmick(registry,world,leg.actor,L"/Script/mucha.CPP_MapGimmick_EventTrigger");
+        if(const auto approach=active_story_trigger(pawn,actor,leg.event)) {
+            story_step(story,leg.event,leg.instruction);
+            story_step_actor(story,actor,*approach,leg.event,leg.label,true);
+            return true;
+        }
+    }
+    for(const auto& leg:memory_interactions) {
+        if(!chapter_step_matches(leg,map,phase,points))continue;
+        auto* actor=event_actor(leg.actor);
+        if(story_event_matches(actor,leg.event)&&checked_interaction(actor,leg.event,leg.label,leg.instruction))return true;
+    }
+    for(const auto& leg:passages)if(chapter_step_matches(leg,map,phase,points)&&gate(leg))return true;
+    return false;
+}
+
 bool capture_chapter_six_field_leg(StorySnapshot& story,UObject* pawn,UObject* world,int map,int quest) {
     if(quest!=1006||!story.main_progress)return false;
     const int phase=*story.main_progress;
@@ -3328,6 +3436,8 @@ StorySnapshot capture_story_input(UObject* pawn,const StorySnapshot& previous) {
             if(nameless_ruins_story(result,pawn,world,*map,*main_id,*points))return result;
             if(*map==3190&&*main_id==1005&&result.main_progress&&
                capture_library_story(result,pawn,world,*result.main_progress,*points,previous))return result;
+            if(*main_id==1005&&result.main_progress&&
+               capture_mysidia_story(result,pawn,world,*map,*result.main_progress,*points))return result;
             if(capture_later_story_leg(result,pawn,world,game_instance,*map,*main_id,*points))return result;
         } catch(const std::exception& error) {
             static NativeProblemDeduplicator reported;

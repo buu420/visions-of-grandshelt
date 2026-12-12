@@ -133,6 +133,8 @@ struct StoryExitRoute {
 };
 // Resolve a quest-authorized exit or map landmark to its live activation volume.
 std::optional<StoryExitRoute> capture_story_exit_route(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor);
+std::optional<ActivationBox> capture_mysidia_warp(resonance::unreal::UObject* pawn,
+    resonance::unreal::UObject* actor,bool ascends);
 // Story actors whose registry membership and quest relation the caller established.
 // Live, same world, not destroying and !bHidden; CPP_Unit and CPP_MapUnit_Object also
 // need their native m_IsVisible. Ordinary NPC area tick is not required. The linked
