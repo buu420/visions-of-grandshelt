@@ -103,12 +103,15 @@ NarrationPlaybackStatus Speech::description_status() const {
     std::lock_guard lock(mutex_);
     return description_;
 }
+namespace {
+// Wine and Proton export wine_get_version from ntdll; Windows does not.
+bool running_under_wine() {
+    const HMODULE ntdll=GetModuleHandleW(L"ntdll.dll");
+    return ntdll&&GetProcAddress(ntdll,"wine_get_version");
+}
+}
 void Speech::run() {
     const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
-    std::vector<HMODULE> dependencies;
-    for(const auto* name:{L"SpeechCore.dll",L"SRAL.dll",L"tolk.dll",L"UniversalSpeech.dll"}) {
-        if(auto h=LoadLibraryExW((folder_/name).c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)) dependencies.push_back(h);
-    }
     auto module=LoadLibraryExW((folder_/L"prism.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     if(!module) { log("ERROR Prism load failed, Win32="+std::to_string(GetLastError())); }
     else {
@@ -117,12 +120,34 @@ void Speech::run() {
         RESOLVE(prism_registry_acquire_best); RESOLVE(prism_backend_name);
         RESOLVE(prism_backend_initialize); RESOLVE(prism_backend_speak);
         RESOLVE(prism_backend_stop); RESOLVE(prism_backend_free); RESOLVE(prism_backend_is_speaking);
+        RESOLVE(prism_registry_acquire); RESOLVE(prism_backend_get_features);
         if(!prism_config_init_fn||!prism_init_fn||!prism_shutdown_fn||!prism_registry_acquire_best_fn||!prism_backend_name_fn||!prism_backend_initialize_fn||!prism_backend_speak_fn||!prism_backend_stop_fn||!prism_backend_free_fn) {
             log("ERROR Prism ABI exports missing");
         } else {
             auto config=prism_config_init_fn();
             auto* context=prism_init_fn(&config);
             PrismBackend* backend=nullptr;
+            // Under Wine, acquire_best can choose UIA or Wine's SAPI, which accept text
+            // but which no Linux screen reader hears. Only Prism's Wine bridges reach the
+            // desktop, so use those in Prism's own order, or report none and keep retrying.
+            const bool wine=running_under_wine();
+            if(wine) log(prism_registry_acquire_fn&&prism_backend_get_features_fn?
+                "Wine detected: speech uses Prism's Linux bridges":"ERROR Wine detected, but this Prism cannot choose a Linux bridge");
+            const auto acquire=[&]()->PrismBackend* {
+                if(!wine) return prism_registry_acquire_best_fn(context);
+                if(!prism_registry_acquire_fn||!prism_backend_get_features_fn) return nullptr;
+                for(const PrismBackendId id:{PRISM_BACKEND_ORCA,PRISM_BACKEND_SPEECH_DISPATCHER,PRISM_BACKEND_SPIEL}) {
+                    auto* candidate=prism_registry_acquire_fn(context,id);
+                    if(!candidate) continue;
+                    // Unlike acquire_best, a backend taken by id must be opened here.
+                    if(prism_backend_get_features_fn(candidate)&PRISM_BACKEND_IS_SUPPORTED_AT_RUNTIME) {
+                        const auto opened=prism_backend_initialize_fn(candidate);
+                        if(opened==PRISM_OK||opened==PRISM_ERROR_ALREADY_INITIALIZED) return candidate;
+                    }
+                    prism_backend_free_fn(candidate);
+                }
+                return nullptr;
+            };
             // acquire_best already initializes its backend (Prism FrozenRegistry::acquire_best).
             if(!context) log("ERROR Prism context initialization failed");
             else {
@@ -141,7 +166,7 @@ void Speech::run() {
                 const auto work_ready=[&]{return quit_||stopping()||queue_.size()!=0;};
                 while(!quit_) {
                     if(!backend) {
-                        lock.unlock();backend=prism_registry_acquire_best_fn(context);lock.lock();
+                        lock.unlock();backend=acquire();lock.lock();
                         if(quit_) break;
                         if(!backend) {
                             ready_=false;
@@ -272,7 +297,6 @@ void Speech::run() {
         }
         FreeLibrary(module);
     }
-    for(auto it=dependencies.rbegin();it!=dependencies.rend();++it) FreeLibrary(*it);
     if(SUCCEEDED(com)) CoUninitialize();
 }
 }

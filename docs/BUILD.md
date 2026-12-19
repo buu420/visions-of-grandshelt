@@ -14,3 +14,5 @@ dotnet build tools/reloaded/Resonance.Reloaded.csproj -c Release -o build/reload
 Use the matching Reloaded 1.30.1 assemblies listed in `config/reloaded-runtime.json` for `ReloadedSdk`. The Windows release includes the verified game-local loader and managed adapter. The native reader selects bindings by the executable identities in [build-support.json](build-support.json) and verifies native class and property metadata before capturing game state.
 
 The generated property descriptors and the baked spatial audio banks are included for building. To build the portable core and policy tests without the Windows reader, configure with `-DBUILD_NATIVE_MOD=OFF`.
+
+Release packages for Linux players: run [tools/linux/add-linux-support.py](../tools/linux/add-linux-support.py) on both ZIPs. See [Linux support](linux.md).

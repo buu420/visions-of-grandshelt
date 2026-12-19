@@ -12,6 +12,18 @@ For manual installation, open the game's local files from Steam. Extract the Win
 
 The Windows and Amethyst downloads both include the game-local Reloaded loader, Prism, localization and description assets.
 
+### Linux (Steam with Proton)
+
+The mod runs under Proton and speaks through Orca or Speech Dispatcher. Use Proton 11; Proton Experimental crashed the game with speech in one test. The easiest way is the Accessibility Mod Manager for Linux, which installs the .NET runtime and Prism's Linux bridges and sets the Steam launch option itself.
+
+For a manual install, extract the Windows ZIP as above. Install the .NET 9 Desktop Runtime for Windows x64 into the game's Proton prefix, then set this as the game's launch option in Steam, with your own game folder:
+
+```
+sh "/path/to/FINAL FANTASY RESONANCE/ResonanceAccess/linux/resonance-access-proton.sh" %command%
+```
+
+The details and what has been tested are in [Linux support](docs/linux.md).
+
 ## Start playing
 
 - **F5** reviews the current selection or dialogue. **F9** reviews the screen or the presented battle status. **F10** reads controls and availability.
