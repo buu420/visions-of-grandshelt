@@ -2158,7 +2158,11 @@ std::vector<WorldExit> capture_world_exits(UObject* pawn,bool include_event_only
         const auto live=effective_transition(exit,map);
         std::optional<int> destination;
         if(include_event_only&&live.state==Availability::Available&&live.transition.event_only) {
-            if(const auto position=navigation_position(exit))result.push_back({exit,*position,-1,true});
+            // oni29: keep the default destination when there is one (the Abandoned Cabin's door is
+            // event-only but leads to map 2190); Ifrit's vortex has none.
+            const auto fallback=read<int>(exit,L"m_MapId",772);
+            const int map_id=fallback&&*fallback>0&&*fallback!=1000?*fallback:-1;
+            if(const auto position=navigation_position(exit))result.push_back({exit,*position,map_id,true});
             continue;
         }
         if(live.state==Availability::Available&&!live.transition.event_only)destination=live.transition.map_id;

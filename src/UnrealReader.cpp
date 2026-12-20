@@ -9123,8 +9123,6 @@ constexpr std::array airship_places{
     AirshipPlace{2060,vision_kind,"Aileen, from Forger of Wills. After first boarding the airship, talk to the Gossiping Girl in Dilmagia. Then talk to Aileen at the Dilmagia Shipyard; ask the Military Engineer at Dilmagia's weapon shop, the Affable Woman in the Village of Kol and the Former Rebel in the Rebel Hideout; then answer Aileen's three questions."},
     AirshipPlace{2110,vision_kind,"Amelia, part 1, Token Legacy. After the Nameless Ruins story event, sleep at any inn to start it. Talk to the Info Dealer in the Zoldaad Slums, take the train from Capital Station to Kellis Station and examine both objective points, then talk to Shera at Zoldaad Castle."},
     AirshipPlace{2110,vision_kind,"Amelia, part 2, Errand's End. After Token Legacy, examine The Drofox Gazette Vol. 4 board at the Zoldaad Imperial Hotel. Talk to Shera at Zoldaad Castle, find Amelia near the Olderion Inn, then on the rock bridge above the Waterfall Way save point, then go back to the Gazette board. Track it and Side Quests guides each step."},
-    AirshipPlace{2130,vision_kind,"Victoria, from Victoria Revivified. After the Sunioo story, talk to Victoria at Mysidia's northeast save point. Then the Potion Factory, Victoria's Shrine in northwest Mysidia, the Black Lizards on the island northeast of the Mysidia continent, and Mysidia's fountain. Track it and Side Quests guides each step."},
-    AirshipPlace{2111,vision_kind,"Wilhelm, from O General! My General!. After The Call from Beyond, talk to Ozetta in Zoldaad Castle Plaza. Visit the two Empire camps, go back to Ozetta, examine the quest marker in the north of the Weapons Factory, then talk to Foxie at the Zoldaad Inn."},
     AirshipPlace{2030,vision_kind,"Charlotte, from The Shield of the Weak, chapter 7. Talk to Charlotte at Grandport Harbor. Talk to two marked people and examine the marked shelf in Grandshelt Castle, beat the hooded men at Kolobos Ruins with Thunder, talk to the Mother at the Cavern of Swords and beat the Magitek Weapon, then talk to Charlotte in front of Grandshelt Castle."},
     AirshipPlace{2170,vision_kind,"Ayaka, from The Admirable Apprentice, chapter 7, once the story sends you to Mt. Reizan. Talk to Ayaka in Sian. Visit the first room of Waterfall Way, fly into the fire vortex by the Zoldaad volcano to Infernal Hollow and beat the Ashasaur, visit Mt. Thunderclap, then go back to Ayaka."},
     AirshipPlace{3100,vision_kind,"Gilgamesh, the talk he needs first. He appears on the airship only after you've talked to him in Waterfall Way, in the area 1 corridor on the third floor. Guides place him there during the chapter 3 story; if he's gone, you may already have talked to him."},
@@ -9237,7 +9235,7 @@ void append_hidden_places(UObject* pawn,std::vector<NativeMapMarker>& markers,st
     for(std::size_t i=0;i<airship_places.size();++i) {
         const auto& place=airship_places[i];
         if(place.kind==esper_kind&&esper_obtained(place.label))continue;
-        for(const auto& exit:exits)if(place.exit?path(exit.actor)==place.exit:(!exit.event_only&&exit.map_id==place.map)) {
+        for(const auto& exit:exits)if(place.exit?path(exit.actor)==place.exit:(exit.map_id>0&&exit.map_id==place.map)) {
             add("hidden:place:"+std::to_string(i),tr(place.label),exit.position,exit.actor,place.kind,place.exit!=nullptr);
             break;
         }
