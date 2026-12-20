@@ -1,16 +1,28 @@
 # Visions of Grandshelt
 
-Visions of Grandshelt is an accessibility mod for FINAL FANTASY RESONANCE on Windows. It adds screen reader access to menus, equipment, tutorials, dialogue and combat. Story navigation, auto-walk and an audio or vibration beacon help you explore. Audio descriptions cover selected movies and scripted scenes.
+Visions of Grandshelt is an accessibility mod for FINAL FANTASY RESONANCE on Windows and Linux with Steam Proton. It adds screen reader access to menus, equipment, tutorials, dialogue and combat. Story navigation, auto-walk and an audio or vibration beacon help you explore. Audio descriptions cover selected movies and scripted scenes.
 
 ## Install
 
-This beta supports the 64-bit Windows Steam builds 24250053 (game version 1.0.1.0) and 27109489 (game version 1.0.2.0). Install the [Microsoft .NET 9 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/9.0).
+This beta supports the 64-bit Windows Steam builds 24250053 (game version 1.0.1.0) and 27109489 (game version 1.0.2.0). On Windows, install the [Microsoft .NET 9 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/9.0).
 
 In [Accessibility Mod Manager](https://github.com/RealAmethyst/AccessibilityModManager), choose **Visions of Grandshelt** for **FINAL FANTASY RESONANCE** from [Buu's Mods](https://github.com/buu420/buu-s-mods) and select the beta. Close the game before installing or updating. Start your screen reader and launch the game from Steam.
 
 For manual installation, open the game's local files from Steam. Extract the Windows ZIP into that folder so `FFRS` and `ResonanceAccess` are beside `FFRS.exe`. The package places its loader at `FFRS/Binaries/Win64/dwmapi.dll`. Back up an existing loader at that path before replacing it.
 
 The Windows and Amethyst downloads both include the game-local Reloaded loader, Prism, localization and description assets.
+
+### Linux (Steam with Proton)
+
+Start Orca before you launch the game. Use **Proton 11** for this beta. An earlier build crashed with speech enabled on Proton Experimental. In the Linux Accessibility Mod Manager, select the same beta as on Windows. The manager sets up the Windows runtime, the speech bridges and the Steam launch option.
+
+For a manual install, extract the Windows ZIP as above. Install the .NET 9 Desktop Runtime for Windows x64 into the game's Proton prefix, then set this as the game's launch option in Steam, replacing the example path with your own game folder. Keep the quotes and `%command%`.
+
+```
+sh "/path/to/FINAL FANTASY RESONANCE/ResonanceAccess/linux/resonance-access-proton.sh" %command%
+```
+
+The details and what has been tested are in [Linux support](docs/linux.md).
 
 ## Start playing
 
@@ -24,6 +36,18 @@ Use the game's interaction button when Story guides you to a door, switch or per
 ## Languages and beta testing
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
+
+Version 0.2.114 adds Linux speech under Steam Proton. See the [Linux setup instructions](docs/linux.md) or the [0.2.114 beta notes](docs/release-notes-0.2.114.md).
+
+Version 0.2.113 improves the route to the broken sword and the return through the Nameless Ruins in Iron Splitter. Story guides you from the Veritas camp through Fina’s Psyche to the Battlefield. You can also follow the stairs to the weapon shop aboard the airship. [0.2.113 beta notes](docs/release-notes-0.2.113.md)
+
+Version 0.2.112 adds the moving moogles in Mog Tag to People and Side Quests. It also fixes the second visit to Fina’s Psyche and routes for four character quests, including the way back to the library save point. [0.2.112 beta notes](docs/release-notes-0.2.112.md)
+
+Version 0.2.111 keeps Destinations available in flight when the minimap is hidden. You can use the beacon to reach places the game marks as known or visited. [0.2.111 beta notes](docs/release-notes-0.2.111.md)
+
+Version 0.2.110 restores navigation on the ice in the Village of Sunioo. It also fixes five places where the beacon could cut out on long paths and corrects directions near the lifts in Sanctissimus Shrine. [0.2.110 beta notes](docs/release-notes-0.2.110.md)
+
+Version 0.2.108 adds spoken airship directions, distance and landing updates, plus two optional farming destinations under Landing Spots. It also fixes routes for Errand’s End and Victoria Revivified. [0.2.108 beta notes](docs/release-notes-0.2.108.md)
 
 Version 0.2.107 improves guidance for Nichol’s Duty, Beyond the Blue, Mechabo Evolved and Iron Splitter. It also restores routes to Ayaka in Sian, adds clearer NPC names and reduces pauses while browsing Mobliz Shipyard. [0.2.107 beta notes](docs/release-notes-0.2.107.md)
 

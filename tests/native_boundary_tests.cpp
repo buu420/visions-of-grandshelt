@@ -22,6 +22,31 @@ int main(){try {
     need(!native_walking_gain_valid(NativeGroundTravel::Chocobo,0.f)&&
         !native_walking_gain_valid(NativeGroundTravel::Chocobo,16.1f),"unverified mounted gains cannot submit movement");
 
+    constexpr auto village=L"/Game/Map/Town/07Mys/07Mys_20/Town_07Mys_20_PL.Town_07Mys_20_PL";
+    need(sunioo_ice_surface(village,true,-129.85),"Sunioo ice is a surface for the player on foot");
+    need(!sunioo_ice_surface(village,false,-129.85)&&!sunioo_ice_surface(L"/Game/Map/Wld/Wld_PL.Wld_PL",true,-129.85),
+        "a vehicle or another field cannot claim the Sunioo ice");
+    need(!sunioo_ice_surface(village,true,300.)&&!sunioo_ice_surface(village,true,-410.),
+        "only the height of the ice qualifies");
+    need(native_ground_travel(1,5,false,true)==NativeGroundTravel::SuniooIce,"Sunioo keeps foot guidance while sliding");
+    need(!native_ground_travel(1,5,false)&&!native_ground_travel(1,3,false,true)&&
+        !native_ground_travel(2,5,false,true)&&!native_ground_travel(5,5,true,true),
+        "ordinary flight, falls, airships and mounted movement stay separate from ice");
+    need(native_ground_travel(1,1,false,true)==NativeGroundTravel::Walking,
+        "leaving ice invalidates a queued sliding input");
+    need(native_walking_gain_valid(NativeGroundTravel::SuniooIce,.8f)&&
+        !native_walking_gain_valid(NativeGroundTravel::SuniooIce,8.f),"ice uses the unmounted input range");
+
+    need(sunioo_ice_steerable(1,17,.5f,.5f)&&sunioo_ice_steerable(1,17,7.f,.5f),
+        "the native ice glide has ended");
+    need(!sunioo_ice_steerable(1,17,.49f,.5f)&&!sunioo_ice_steerable(1,17,1.f,0.f)&&
+        !sunioo_ice_steerable(0,17,1.f,.5f)&&!sunioo_ice_steerable(1,19,1.f,.5f)&&
+        !sunioo_ice_steerable(1,39,1.f,.5f),"forced motion and unverified surfaces cannot receive input");
+
+    need(sunioo_shore_walk(true,1,19)&&!sunioo_shore_walk(true,1,17)&&
+        !sunioo_shore_walk(false,1,19)&&!sunioo_shore_walk(true,2,19),
+        "only the walking side of the ice boundary can pass through to the walking handler");
+
     NativeWalkingStartup startup;
     need(startup.due(1000,false),"native walking gets an initial setup attempt");
     startup.complete(NativeWalkingInstall::Retryable,1000);

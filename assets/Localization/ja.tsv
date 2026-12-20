@@ -706,6 +706,7 @@ No enabled story continuation is available in this area.	このエリアには�
 No enabled tutorial controls are shown.	利用できるチュートリアル操作は表示されていません。
 No reachable targets in this area.	このエリアに到達できる目的地はありません。
 No supported capsule overlap at this exit could be verified.	この出口で、キャラクターのカプセルとの対応する重なりを確認できませんでした。
+No destinations could be verified on the world map.	ワールドマップで目的地を確認できませんでした。
 No visible flight targets.	表示されている飛行先がありません。
 North bridge out of Amore	アムールから出る北の橋
 North entrance to Amore	アムールの町の北の入口
@@ -1489,3 +1490,39 @@ The tracked objective changed. Review Side Quests.	追跡中の目標が変わ�
 The game gives no destination map for this objective.	この目標には目的地のマップが指定されていません。
 You are in the destination area. No local quest marker is visible.	目的地のエリアにいます。ここにはクエストのマーカーが表示されていません。
 The path ahead is blocked. Try guidance again from another position.	この先は通れません。別の場所からもう一度案内を開始してください。
+Landing Spots	着陸地点一覧
+Landing spot	着陸地点
+Dirnado. Cactuars for MRP.	ディルナド。MRP稼ぎのサボテンダー。
+Mysidia. Snow island for EXP.	ミシディア。経験値稼ぎの雪の島。
+Use the world map to fast travel to {0}.	ワールドマップから{0}にファストトラベルしてください。
+Fly to the island. Fast travel to the airship, then select Side Quests in flight.	島へ飛びましょう。飛空艇にファストトラベルし、飛行中にサブクエストを選んでください。
+Passage back to the south entrance	南入口へ戻る通路
+Climb down the long ladder.	長いはしごを下りてください。
+Exit from the Potion Factory	ポーション工場の出口
+Potion Factory door	ポーション工場の扉
+Potion Factory entrance	ポーション工場の入口
+Use the warp and choose Potion Factory.	転送装置でポーション工場を選んでください。
+Use the warp and choose Plaza.	転送装置で広場を選んでください。
+Mysidia city gate	ミシディアの街の門
+Portal to upper Mysidia	ミシディア上層へのポータル
+Portal to lower Mysidia	ミシディア下層へのポータル
+Amelia	アメリア
+Victoria	ビクトリア
+Shera	シエラ
+Use the save point to teleport to the Forbidden Text Wing.	セーブポイントから禁書区画へ転移してください。
+Path near the moving moogle. {0}	移動中のモーグリの近くまでの経路。{0}
+Near the moogle. Tag it when the prompt appears.	モーグリの近くです。操作の表示が出たら捕まえてください。
+Entrance to Umbra's tent	アンブラのテントの入口
+Enter the tent to speak to Umbra.	テントに入ってアンブラに話しかけてください。
+Passage back to the gate	門に戻る通路
+Return to the gate to investigate it.	門に戻って調べてください。
+Passage to the Battlefield	戦場への通路
+Go through the gate to the Battlefield.	門を通って戦場へ進んでください。
+Return to the gate to reach the Battlefield.	戦場へ向かうため、門に戻ってください。
+Path through the Battlefield	戦場を抜ける道
+Follow the path to the save point.	道に沿ってセーブポイントまで進んでください。
+Speak to the marked Veritas in the camp.	野営地でマークの付いたヴェリアスに話しかけてください。
+Passage deeper into the ruins	遺跡の奥への通路
+Passage past the guardians	守護者の先の通路
+Passage to the inner chamber	奥の部屋への通路
+Continue along the path.	道に沿って進んでください。

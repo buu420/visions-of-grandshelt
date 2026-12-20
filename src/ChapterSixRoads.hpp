@@ -1,6 +1,7 @@
 #pragma once
 #include "resonance/Core.hpp"
 #include <array>
+#include <cmath>
 #include <span>
 #include <vector>
 
@@ -120,15 +121,28 @@ inline std::vector<Vec3> sword_road(Vec3 start) {
         Vec3{13830,-17759,1262.93},Vec3{15502,-17671,1259.38},Vec3{16030,-17363,1261.11},
         Vec3{16685,-17116,1289.5}};
     std::span<const Vec3> approach;
-    if(start.x>=14900.&&start.y<-18200.&&start.z<1390.)approach=from_town;
+    // The town trail rises above the ridge threshold before it bends
+    // back west. Keep the climb through its bend, and the last hairpin
+    // until the pawn has actually descended to the underpass.
+    if(start.x>=14900.&&start.x<=16050.&&start.y<-18200.)approach=from_town;
+    else if(start.x>=12230.&&start.x<=13250.&&start.y<-18750.&&start.z>1270.)approach=from_shrine;
     else if(start.z>1310.||start.x<12000.) {
         if(start.x>16000.)approach=from_pass;
         else if(start.x>=14200.)approach=from_ridge;
         else if(start.y<-19100.)approach=from_shrine;
         else approach=from_crossing;
     }
-    std::vector<Vec3> road(approach.begin(),approach.end());
+    std::vector<Vec3> road;
+    if(start.z>1500.&&start.x>15930.&&start.y>-18050.&&start.y<-17450.) {
+        // The short spur above the blade opens to the west. The passage
+        // underneath it uses the same map coordinates on a different floor.
+        road={{16017,-17665,1541.39},{15950,-17750,1538.37}};
+        approach=from_ridge;
+    }
+    road.insert(road.end(),approach.begin(),approach.end());
     road.insert(road.end(),lower.begin(),lower.end());
+    if(start.z<1300.&&std::hypot(start.x-15934.,start.y+17436.)<120.)
+        road.insert(road.end()-2,Vec3{15900,-17400,1261.11});
     return road;
 }
 } // namespace resonance::chapter_six_roads

@@ -5,6 +5,7 @@
 #include "ChapterThreeWaterShrine.hpp"
 #include "ChapterFourStory.hpp"
 #include "ChapterFiveLibrary.hpp"
+#include "QuestApproaches.hpp"
 #include "ChapterSixLab.hpp"
 #include "resonance/Localization.hpp"
 #include "resonance/NativeBoundary.hpp"
@@ -1126,6 +1127,15 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
     for(auto* actor:native.gimmicks) {
         if(selected&&actor!=selected)continue;
         if(skip_dead(actor))continue;
+        if(map.current_map()==2130&&is(actor,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")) {
+            if(auto moogle=capture_mog_tag(pawn,actor,*origin)) {
+                if(identity(actor,AreaKind::Person)) {
+                    tally.listed();
+                    result.push_back(std::move(*moogle));
+                }
+                continue;
+            }
+        }
         // Unsupported gimmick classes (triggers, event volumes) are not listed targets.
         const auto kind=chain_kind(actor,true);
         if(!kind) {
@@ -1171,6 +1181,8 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
                 at?tr("Interaction available"):std::string{},true,at},actor,distance,3,L"CPP_MapGimmick_Warp",position});
             continue;
         }
+        if(map.current_map()==3190&&kind->kind==AreaKind::SavePoint&&
+           chapter_five::library::other_save_floor(read<int>(actor,L"m_UniqueId",808).value_or(-1),origin->z))continue;
         if(kind->kind==AreaKind::Book&&!library_book(actor)&&!placed_pot(actor))continue;
         if(kind->kind==AreaKind::AutomaticLift&&!capture_siren_lift_entry(pawn,actor)) {
             const auto entry=capture_library_platform(pawn,actor);
@@ -1220,6 +1232,12 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
             if(opened)uncollected=!*opened;
             if(!tally.admit(check(uncollected,Rule::Conditional,"collection state could not be read"),AreaKind::FieldItem))continue;
         }
+        if(!proximity&&kind->kind==AreaKind::SavePoint&&map.current_map()==3190)
+            if(auto landing=capture_library_descent(pawn,actor,*origin)) {
+                tally.listed();
+                result.push_back(std::move(*landing));
+                continue;
+            }
         add(actor,*id,kind->kind,object_state,nullptr,town);
     }
     if(proximity) {
@@ -1427,6 +1445,15 @@ namespace {
 bool mobliz_lever_memo(UObject* actor) {
     return live(actor)&&path(actor)==L"/Game/Map/Dng/04Dir/04Dir_41/GD/Dng_04Dir_41_02_GD.Dng_04Dir_41_02_GD:PersistentLevel.BP_MapGimmick_BlockObject010_C_1"&&
         read<int>(actor,L"m_UniqueId",808)==8&&byte_value(actor,L"m_MapInteractType",833)==4;
+}
+int mog_trigger(UObject* actor) {
+    if(!is(actor,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")||
+       byte_value(actor,L"m_MapInteractType",833)!=40)return -1;
+    const int id=read<int>(actor,L"m_UniqueId",808).value_or(-1);
+    if(quest_approach::mog_tag_event(id).empty()||!path(actor).starts_with(
+        L"/Game/Map/Town/07Mys/07Mys_01/EV/Town_07Mys_01_01_EV.Town_07Mys_01_01_EV:"
+        L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_"))return -1;
+    return id;
 }
 bool story_check_trigger(UObject* actor) {
     return is(actor,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")&&byte_value(actor,L"m_MapInteractType",833)==4;
@@ -1643,6 +1670,12 @@ std::optional<ActivationBox> capture_library_platform(UObject* pawn,UObject* act
 std::optional<bool> chapter_four_story_door_open(UObject* actor) {
     return chapter_four_story_door(actor)?story_door_box_open(actor):std::nullopt;
 }
+std::optional<bool> potion_factory_door_open(UObject* actor) {
+    if(!native_kind(actor,AreaKind::Door)||read<int>(actor,L"m_UniqueId",808)!=25||
+       path(actor)!=L"/Game/Map/Town/07Mys/07Mys_01/GD/Town_07Mys_01_01_GD.Town_07Mys_01_01_GD:"
+            L"PersistentLevel.BP_MapGimmick_Object_Door003_C_3")return {};
+    return story_door_box_open(actor);
+}
 std::optional<bool> gaberada_facility_door_open(UObject* actor) {
     if(!native_kind(actor,AreaKind::Door))return {};
     constexpr std::wstring_view prefix=L"/Game/Map/Town/08Gro/08Gro_01/GD/Town_08Gro_01_01_GD.Town_08Gro_01_01_GD:"
@@ -1715,6 +1748,25 @@ std::optional<ActivationBox> capture_ladder_bottom_box(UObject* actor) {
     if(!native_kind(actor,AreaKind::Ladder))return {};
     return queryable_interaction_box(actor,object_value(actor,L"m_pBottomBoxComponent",1000));
 }
+constexpr auto wing_ladder_path=L"/Game/Map/Dng/07Mys/07Mys_42/GD/Dng_07Mys_42_01_GD.Dng_07Mys_42_01_GD:"
+    L"PersistentLevel.BP_MapGimmickLadder_Child_C_0";
+bool library_ladder(UObject* actor) {
+    return native_kind(actor,AreaKind::Ladder)&&read<int>(actor,L"m_UniqueId",808)==6&&path(actor)==wing_ladder_path;
+}
+// Keep the save selection across the descent while re-reading its next local
+// approach. The ladder landing is not itself a save interaction.
+std::optional<AreaTarget> capture_library_descent(UObject* pawn,UObject* save,Vec3 origin) {
+    if(!chapter_five::library::ledge_above_save(origin)||!native_kind(save,AreaKind::SavePoint)||
+        actor_world(save)!=actor_world(pawn)||read<int>(save,L"m_UniqueId",808)!=11)return {};
+    auto* ladder=UObjectGlobals::StaticFindObject(wing_ladder_path);
+    if(!live(ladder)||!library_ladder(ladder)||actor_world(ladder)!=actor_world(pawn))return {};
+    const auto box=capture_interaction_box(ladder,pawn);
+    if(!box||!chapter_five::library::ledge_above_save(box->center))return {};
+    const auto p=box->center;
+    return AreaTarget{{utf8(path(save)),tr("Ladder down to the save point"),{},true,false},ladder,
+        std::hypot(p.x-origin.x,p.y-origin.y,p.z-origin.z),area_kind_info(AreaKind::SavePoint).category,
+        L"CPP_MapGimmickLadder",p};
+}
 bool is_town_ladder(UObject* actor) {
     if(!native_kind(actor,AreaKind::Ladder))return false;
     const auto name=path(actor);
@@ -1778,7 +1830,7 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         const auto end=mysidia_warp_end(actor,pawn);
         return end?std::optional{end->box}:std::nullopt;
     }
-    if((is_town_ladder(actor)||is_thunderclap_ladder(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor)||
+    if((library_ladder(actor)||is_town_ladder(actor)||is_thunderclap_ladder(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor)||
         is_water_dungeon_ladder(actor)||is_zoldaad_tunnel_ladder(actor))&&
        actor_world(actor)==actor_world(pawn)&&
        byte_call(actor,L"GetGimmickCondition")==0) {
@@ -1790,7 +1842,7 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         if(!origin||!bottom||!top||top->center.z<=bottom->center.z)return {};
         const bool upper=std::abs(top->center.z-origin->z)<std::abs(bottom->center.z-origin->z);
         if(interaction_box_enabled(actor,upper?high:low)!=true)return {};
-        if(upper&&(is_wind_shrine_ladder(actor)||is_water_dungeon_ladder(actor))) {
+        if(upper&&(library_ladder(actor)||is_wind_shrine_ladder(actor)||is_water_dungeon_ladder(actor))) {
             // The overlap box is on the drop. Use the native standing point
             // on the walkway, where the player can start the climb down.
             auto* landing=object_value(actor,L"m_TopLandingPoint",984);
@@ -1844,7 +1896,7 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
     if(const auto* town=town_interaction(actor))
         return byte_value(actor,L"m_MapInteractType",833)==town->interaction?
             player_overlap(object_value(actor,L"m_pRootBoxComponent",760)):std::nullopt;
-    if(story_check_trigger(actor)||streetcar_timetable(actor)||olderion_inn_door(actor)||chapter_four_story_door(actor)||
+    if(mog_trigger(actor)>=0||story_check_trigger(actor)||streetcar_timetable(actor)||olderion_inn_door(actor)||chapter_four_story_door(actor)||
        factory_shortcut_ladder(actor))
         return player_overlap(object_value(actor,L"m_pRootBoxComponent",760));
     if(is(actor,L"/Script/mucha.CPP_MapGimmick_Object_Raft")&&byte_value(actor,L"m_MapInteractType",833)==15)
@@ -1859,15 +1911,32 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
     }
     return {};
 }
+// During tag the NPCs are retired. Each moving prompt has its own conditional
+// event, removed independently when caught. Never reuse the quest giver's pin.
+std::optional<AreaTarget> capture_mog_tag(UObject* pawn,UObject* actor,Vec3 origin) {
+    if(!live(actor)||actor_world(actor)!=actor_world(pawn))return {};
+    const auto trigger=mog_trigger(actor);
+    if(trigger<0||byte_call(actor,L"GetGimmickCondition")!=0||
+       !quest_approach::active_moogle(trigger,field_gimmick_event(actor)))return {};
+    const auto box=capture_interaction_box(actor,pawn);
+    if(!box)return {};
+    auto id=utf8(path(actor));
+    const auto p=box->center;
+    const bool ready=interactions(pawn).actors.contains(actor);
+    const auto label=trf("{0} {1}",{tr("Moogle"),std::to_string(trigger-499)});
+    return AreaTarget{{std::move(id),label,ready?tr("Interaction available"):std::string{},true,ready},
+        actor,std::hypot(p.x-origin.x,p.y-origin.y,p.z-origin.z),area_kind_info(AreaKind::Person).category,
+        L"CPP_MapGimmick_InteractEventTrigger",p};
+}
 bool requires_checked_interaction_box(UObject* actor) {
-    return town_interaction(actor)||mysidia_warp(actor)||is_town_ladder(actor)||research_lab_warp(actor)||research_lab_rope(actor)||
+    return town_interaction(actor)||mysidia_warp(actor)||library_ladder(actor)||is_town_ladder(actor)||research_lab_warp(actor)||research_lab_rope(actor)||
         is_thunderclap_ladder(actor)||thunderclap_rope_label(actor)||is_mobliz_ladder(actor)||is_wind_shrine_ladder(actor)||
         is_water_dungeon_ladder(actor)||is_zoldaad_tunnel_ladder(actor)||
         research_lab_pickup_or_console(actor)||
         native_kind(actor,AreaKind::TreasureChest)||
         native_kind(actor,AreaKind::Door)||native_kind(actor,AreaKind::ElevatorCall)||native_kind(actor,AreaKind::Elevator)||
         (native_kind(actor,AreaKind::Book)&&(library_book(actor)||placed_pot(actor)))||mobliz_lever_memo(actor)||
-        story_check_trigger(actor)||streetcar_timetable(actor)||olderion_inn_door(actor)||chapter_four_story_door(actor)||
+        mog_trigger(actor)>=0||story_check_trigger(actor)||streetcar_timetable(actor)||olderion_inn_door(actor)||chapter_four_story_door(actor)||
         factory_shortcut_ladder(actor)||is_titan_sealing_stone(actor)||
         is(actor,L"/Script/mucha.CPP_MapGimmick_Object_Raft");
 }

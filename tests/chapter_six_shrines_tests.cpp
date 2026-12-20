@@ -18,6 +18,7 @@ void expect_leg(Location location, TrialState state, Kind kind, int id) {
 
 void roads_distinguish_bridge_levels_and_mountain_exit() {
     using namespace resonance::chapter_six_roads;
+    using resonance::Vec3;
     const auto low=shrine_road({12218,-18013,1264},true);
     const auto high=shrine_road({12218,-18013,1538},true);
     require(low.front().y < -19000 && low.front().z < 1300 && high.front().z > 1400,
@@ -42,6 +43,16 @@ void roads_distinguish_bridge_levels_and_mountain_exit() {
         "Iron Splitter leaves the mountain and Duggle by their own approaches");
     require(valley.front().z<1300&&valley.back().y>-17200&&ridge.back().x==valley.back().x&&
         valley.back().z<1300&&ridge.size()>valley.size(),"the blade is on the low path beneath the crossing");
+    for(const auto position:{Vec3{15586,-19270,1394},Vec3{15960,-19187,1514},Vec3{15047,-18392,1536}})
+        require(sword_road(position).front().x==below_town.front().x,
+            "stay on the rising trail until the west turn above town");
+    for(const auto position:{Vec3{12490,-18888,1389},Vec3{12292,-19114,1289}})
+        require(sword_road(position).front().x>13000.,
+            "keep the final bend until the trail reaches the underpass");
+    const auto spur=sword_road({16161,-17661,1541});
+    const auto bend=sword_road({15934,-17436,1261});
+    require(spur.front().x<16161.&&spur.front().z>1500.&&bend[bend.size()-3].x==15900.,
+        "separate the dead end above the sword from the turn on the low path");
     const auto from_shrine=sword_road({12094,-20216,1621});
     require(from_shrine.front().x>13000&&from_shrine.back().x==ridge.back().x,
         "the route from Gronoa Shrine descends the ramp first");

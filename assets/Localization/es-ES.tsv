@@ -706,6 +706,7 @@ No enabled story continuation is available in this area.	No hay ninguna continua
 No enabled tutorial controls are shown.	No se muestra ningún control habilitado del tutorial.
 No reachable targets in this area.	No hay objetivos alcanzables en esta zona.
 No supported capsule overlap at this exit could be verified.	No se ha podido comprobar en esta salida un solapamiento compatible con la cápsula del personaje.
+No destinations could be verified on the world map.	No se ha podido confirmar ningún destino en el mapa del mundo.
 No visible flight targets.	No hay destinos de vuelo visibles.
 North bridge out of Amore	Puente norte para salir de Amur
 North entrance to Amore	Entrada norte a Amur
@@ -1489,3 +1490,39 @@ The tracked objective changed. Review Side Quests.	Ha cambiado el objetivo en se
 The game gives no destination map for this objective.	El juego no indica un mapa de destino para este objetivo.
 You are in the destination area. No local quest marker is visible.	Estás en la zona de destino. No hay ningún marcador de misión visible aquí.
 The path ahead is blocked. Try guidance again from another position.	El camino está bloqueado. Vuelve a activar la guía desde otra posición.
+Landing Spots	Zonas de aterrizaje
+Landing spot	Zona de aterrizaje
+Dirnado. Cactuars for MRP.	Dirnado. Cactilios para conseguir MRP.
+Mysidia. Snow island for EXP.	Mysidia. Isla nevada para ganar experiencia.
+Use the world map to fast travel to {0}.	Usa el mapa del mundo para viajar rápidamente a {0}.
+Fly to the island. Fast travel to the airship, then select Side Quests in flight.	Vuela a la isla. Viaja rápidamente al barco volador y selecciona Misiones secundarias en vuelo.
+Passage back to the south entrance	Pasaje de vuelta a la entrada sur
+Climb down the long ladder.	Baja por la escalera larga.
+Exit from the Potion Factory	Salida de la fábrica de pociones
+Potion Factory door	Puerta de la fábrica de pociones
+Potion Factory entrance	Entrada de la fábrica de pociones
+Use the warp and choose Potion Factory.	Usa el teletransportador y elige la fábrica de pociones.
+Use the warp and choose Plaza.	Usa el teletransportador y elige la plaza.
+Mysidia city gate	Puerta de Mysidia
+Portal to upper Mysidia	Portal a la parte alta de Mysidia
+Portal to lower Mysidia	Portal a la parte baja de Mysidia
+Amelia	Amelia
+Victoria	Victoria
+Shera	Shera
+Use the save point to teleport to the Forbidden Text Wing.	Usa el punto de guardado para teletransportarte al ala de textos prohibidos.
+Path near the moving moogle. {0}	Ruta para acercarte al moguri en movimiento. {0}
+Near the moogle. Tag it when the prompt appears.	El moguri está cerca. Atrápalo cuando aparezca el aviso.
+Entrance to Umbra's tent	Entrada a la tienda de Umbra
+Enter the tent to speak to Umbra.	Entra en la tienda para hablar con Umbra.
+Passage back to the gate	Pasaje de vuelta al portón
+Return to the gate to investigate it.	Vuelve al portón para investigarlo.
+Passage to the Battlefield	Pasaje al Campo de batalla
+Go through the gate to the Battlefield.	Cruza el portón para llegar al Campo de batalla.
+Return to the gate to reach the Battlefield.	Vuelve al portón para llegar al Campo de batalla.
+Path through the Battlefield	Camino por el Campo de batalla
+Follow the path to the save point.	Sigue el camino hasta el punto de guardado.
+Speak to the marked Veritas in the camp.	Habla con los Veritas señalados en el campamento.
+Passage deeper into the ruins	Pasaje al interior de las ruinas
+Passage past the guardians	Pasaje más allá de los guardianes
+Passage to the inner chamber	Pasaje a la cámara interior
+Continue along the path.	Sigue el camino.

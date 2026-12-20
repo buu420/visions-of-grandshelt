@@ -706,6 +706,7 @@ No enabled story continuation is available in this area.	이 지역에는 활성
 No enabled tutorial controls are shown.	사용할 수 있는 튜토리얼 조작이 표시되어 있지 않습니다.
 No reachable targets in this area.	이 지역에 도달할 수 있는 대상이 없습니다.
 No supported capsule overlap at this exit could be verified.	이 출구에서 캐릭터 캡슐과의 지원되는 겹침을 확인할 수 없었습니다.
+No destinations could be verified on the world map.	월드 맵에서 목적지를 확인할 수 없습니다.
 No visible flight targets.	표시된 비행 목적지가 없습니다.
 North bridge out of Amore	아무르에서 나가는 북쪽 다리
 North entrance to Amore	아무르 마을 북쪽 입구
@@ -1489,3 +1490,39 @@ The tracked objective changed. Review Side Quests.	추적 중인 목표가 변�
 The game gives no destination map for this objective.	이 목표에는 목적지 지도가 지정되어 있지 않습니다.
 You are in the destination area. No local quest marker is visible.	목적지 지역에 있습니다. 여기에 표시된 퀘스트 마커가 없습니다.
 The path ahead is blocked. Try guidance again from another position.	앞길이 막혀 있습니다. 다른 위치에서 안내를 다시 시작하세요.
+Landing Spots	착륙 지점 목록
+Landing spot	착륙 지점
+Dirnado. Cactuars for MRP.	딜나도. MRP를 모으기 좋은 사보텐더 출현지.
+Mysidia. Snow island for EXP.	미시디아. 경험치를 얻기 좋은 눈 덮인 섬.
+Use the world map to fast travel to {0}.	월드 맵에서 {0}(으)로 빠른 이동을 하세요.
+Fly to the island. Fast travel to the airship, then select Side Quests in flight.	섬으로 날아가세요. 비공정으로 빠른 이동 후 비행 중 서브 퀘스트를 선택하세요.
+Passage back to the south entrance	남쪽 입구로 돌아가는 통로
+Climb down the long ladder.	긴 사다리를 내려가세요.
+Exit from the Potion Factory	포션 공장 출구
+Potion Factory door	포션 공장 문
+Potion Factory entrance	포션 공장 입구
+Use the warp and choose Potion Factory.	워프 장치에서 포션 공장을 선택하세요.
+Use the warp and choose Plaza.	워프 장치에서 광장을 선택하세요.
+Mysidia city gate	미시디아 성문
+Portal to upper Mysidia	미시디아 상층으로 가는 포털
+Portal to lower Mysidia	미시디아 하층으로 가는 포털
+Amelia	아멜리아
+Victoria	빅토리아
+Shera	셰라
+Use the save point to teleport to the Forbidden Text Wing.	저장 포인트에서 금서 구역으로 순간이동하세요.
+Path near the moving moogle. {0}	이동 중인 모그리 근처까지 가는 경로입니다. {0}
+Near the moogle. Tag it when the prompt appears.	모그리가 가까이 있습니다. 상호작용 표시가 나타나면 잡으세요.
+Entrance to Umbra's tent	움브라의 천막 입구
+Enter the tent to speak to Umbra.	천막에 들어가 움브라와 대화하세요.
+Passage back to the gate	문으로 돌아가는 통로
+Return to the gate to investigate it.	문으로 돌아가 조사하세요.
+Passage to the Battlefield	전장으로 가는 통로
+Go through the gate to the Battlefield.	문을 통과해 전장으로 가세요.
+Return to the gate to reach the Battlefield.	전장으로 가려면 문으로 돌아가세요.
+Path through the Battlefield	전장을 가로지르는 길
+Follow the path to the save point.	길을 따라 저장 포인트로 가세요.
+Speak to the marked Veritas in the camp.	야영지에서 표시된 베리어스와 대화하세요.
+Passage deeper into the ruins	유적 안쪽으로 가는 통로
+Passage past the guardians	수호자를 지나가는 통로
+Passage to the inner chamber	안쪽 방으로 가는 통로
+Continue along the path.	길을 따라 계속 가세요.

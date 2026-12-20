@@ -25,6 +25,8 @@ struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}
 // inactive or removed entities are never counted here.
 struct AreaCaptureReport { std::string unavailable_reason; std::array<std::size_t,6> unreadable{}; std::array<std::string,6> first_issue; };
 // Active NPCs, supported gimmicks and normal exits in the pawn's world, nearest first.
+std::optional<AreaTarget> capture_library_descent(unreal::UObject* pawn,unreal::UObject* save,Vec3 origin);
+std::optional<AreaTarget> capture_mog_tag(unreal::UObject* pawn,unreal::UObject* actor,Vec3 origin);
 std::vector<AreaTarget> capture_area_targets(resonance::unreal::UObject* pawn);
 // TheBlindOni: every live world-map (map 1000) exit with its default destination map, any
 // discovery state. actor is valid only during the calling game-thread frame.
@@ -93,6 +95,7 @@ std::optional<LibraryPlatformState> capture_library_platform_state(resonance::un
 std::optional<ActivationBox> capture_library_platform(resonance::unreal::UObject* pawn,resonance::unreal::UObject* actor);
 std::optional<bool> olderion_inn_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> chapter_four_story_door_open(resonance::unreal::UObject* actor);
+std::optional<bool> potion_factory_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> gaberada_facility_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> gaberada_elder_door_open(resonance::unreal::UObject* actor);
 std::optional<bool> research_lab_door_open(resonance::unreal::UObject* actor);

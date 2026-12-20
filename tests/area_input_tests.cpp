@@ -327,6 +327,13 @@ void labels_and_categories() {
         const auto* name=exact_placement_label(AreaKind::Person,path,id);
         return std::string_view(name?name:"");
     };
+    constexpr auto amelia=L"/Game/Map/Dng/05Old/05Old_43/EV/Dng_05Old_43_01_EV.Dng_05Old_43_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_2";
+    constexpr auto factory=L"/Game/Map/Town/07Mys/07Mys_01/EV/Town_07Mys_01_01_EV.Town_07Mys_01_01_EV:"
+        L"PersistentLevel.BP_MapUnit_NPC_C_19";
+    require(person(amelia,1)=="Amelia"&&person(factory,25)=="Victoria"&&
+        person(amelia,2).empty()&&person(factory,24).empty()&&!exact_placement_label(AreaKind::Door,amelia,1),
+        "the name follows both the active placement and the native person ID");
     require(person(fishermen,39)=="Fishermen"&&person(merchant,1)=="Merchant"&&
         person(field,13)=="Merchant and sahagin"&&person(forge,0)=="Verun",
         "the actual quest contacts take precedence over their reused sprites");

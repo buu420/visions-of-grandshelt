@@ -4,6 +4,7 @@
 #include "resonance/UnrealApi.hpp"
 #include "resonance/Narration.hpp"
 #include "resonance/Navigation.hpp"
+#include "resonance/FlightGuidance.hpp"
 #include "resonance/DestinationTravel.hpp"
 #include "resonance/RouteBeaconOutput.hpp"
 #include "resonance/Story.hpp"
@@ -210,11 +211,13 @@ private:
     std::string handoff_target_;
     std::size_t handoff_category_{};
     unsigned long long handoff_deadline_{};
-    std::array<std::string,8> flight_targets_;
+    std::array<std::string,9> flight_targets_;
     // TheBlindOni: flying to a destination looks for ground the airship can land on near it.
     struct FlightLanding { std::string target; Vec3 anchor; std::vector<Vec3> points; std::size_t index{}; bool searching{};
         std::optional<Vec3> found; }; // oni10: the last ground the game said you could land on
     std::optional<FlightLanding> flight_landing_;
+    FlightProgress flight_progress_;
+    std::uint64_t flight_arrival_since_{};
     std::optional<StoryFlightDestination> flight_marker_;
     std::string flight_marker_player_;
     std::uint64_t flight_marker_sample_{};

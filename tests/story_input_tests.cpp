@@ -1,3 +1,4 @@
+#include "../src/QuestApproaches.hpp"
 #include "../src/StoryInputValidation.hpp"
 #include "../src/OpeningStoryValidation.hpp"
 #include "../src/ChapterTwoStory.hpp"
@@ -39,6 +40,25 @@ void mysidia_story_requires_the_current_phase_and_goal() {
     require(chapter_step_matches(memory_interactions[3],3210,5170,{&goal,1})&&
             !chapter_step_matches(memory_interactions[3],3210,5165,{&goal,1}),
         "the return book is a Story target when the first visit ends");
+    const Vec3 camp{-2551,77322,102},junction{2100,39700,102},outer{-578,16517,2};
+    const FilteredPoint tent_goal{0,0,3211,true,{6,1}},gate_goal{0,0,3210,true,{3,0}},
+        battlefield{0,0,10040,true,{6,0}},book{0,0,3200,true,{2,27}};
+    const auto matches=[&](int map,int phase,Vec3 at,FilteredPoint target,int actor,int to,int entry) {
+        const std::array points{book,target};
+        const auto* passage=battlefield_passage(map,phase,at,points);
+        return passage&&passage->actor==actor&&passage->destination==to&&passage->entry==entry;
+    };
+    require(matches(3211,5250,camp,tent_goal,16,3211,5002)&&
+        matches(3211,5260,camp,gate_goal,14,3212,4003)&&matches(3212,5260,junction,gate_goal,12,3210,4001),
+        "leave Umbra by the second camp junction, not the first visit's passage");
+    require(matches(3211,5270,camp,battlefield,14,3212,4003)&&
+        matches(3212,5270,junction,battlefield,12,3210,4001)&&matches(3210,5270,outer,battlefield,18,10044,0),
+        "recover from backtracking to the camp while travelling to the Battlefield");
+    require(matches(10044,5270,{0.,50000.,5102.},battlefield,0,10042,2)&&
+        !battlefield_passage(10044,5260,outer,{&gate_goal,1}),"follow the current Battlefield crossing");
+    require(!battlefield_passage(3211,5260,{-1250,-12650,100},{&gate_goal,1})&&
+        !battlefield_passage(3211,5240,camp,{&tent_goal,1})&&!battlefield_passage(3210,5270,outer,{&book,1})&&
+        !battlefield_passage(3210,5270,outer,{&gate_goal,1}),"reject a different room, phase or journal marker");
     const auto* tent=memory_tent_exit(5130,{-2200.,104556.,102.15});
     require(tent&&tent->actor==4&&tent->destination==3211&&tent->entry==6002&&
             !memory_tent_exit(5130,{-1200.,-13850.,102.15})&&
@@ -53,12 +73,29 @@ void mysidia_story_requires_the_current_phase_and_goal() {
     goal.role=1;
     require(!chapter_step_matches(memory_events[3],3200,5190,{&goal,1}),
         "a waypoint without the active goal does not authorize the summit");
+    goal.role=0;
+    goal.map_id=3210;
+    require(chapter_step_matches(memory_events[4],3210,5205,{&goal,1})&&
+            !chapter_step_matches(memory_events[4],3210,5165,{&goal,1})&&
+            chapter_step_matches(passages[7],3210,5210,{&goal,1})&&
+            passages[7].destination==3212&&passages[7].entry==4000,
+        "the open gate follows the second visit event only on the matching side");
+    goal.map_id=3212;
+    require(chapter_step_matches(memory_events[5],3212,5210,{&goal,1})&&
+            chapter_step_matches(passages[8],3212,5220,{&goal,1})&&
+            !chapter_step_matches(passages[8],3212,5230,{&goal,1})&&
+            chapter_step_matches(passages[9],3212,5230,{&goal,1}),
+        "the second visit junction, encounter and eastern passage follow successive objectives");
     require(inside_tower_entrance({-1200.,0.,146.768})&&!inside_tower_entrance(tower_entrance_landing)&&
             !inside_tower_entrance({-1200.,0.,4586.367}),
         "the tower doorway is used only until the player reaches the bottom of the ramp");
 }
 void library_story_routes_from_the_current_floor_to_an_unfinished_tome() {
     using namespace chapter_five::library;
+    require(ledge_above_save({31770,47666,12202})&&!ledge_above_save({31523,46786,11302})&&
+            other_save_floor(6,11302)&&other_save_floor(11,502)&&!other_save_floor(11,11302)&&
+            !other_save_floor(6,502)&&!other_save_floor(8,12202),
+        "separate the library entrance and wing, with a ladder from the upper ledge");
     const std::array all_tomes{5,8,9,10,31};
     const std::array east_tome{8};
     const std::array north_tome{31};
@@ -759,6 +796,18 @@ void destination_identity_changes() {
         "an unavailable destination list must never reuse an authorized signature");
 }
 void minimap_marker_gates() {
+    constexpr auto landmark=L"Field.Object.Interact.Type.Landmark";
+    require(flight_world_landmark(true,1000,6,landmark,true),
+        "a hidden minimap can still have world destinations in flight");
+    require(!flight_world_landmark(false,1000,6,landmark,true)&&!flight_world_landmark(true,2140,6,landmark,true)&&
+        !flight_world_landmark(true,1000,1,landmark,true)&&!flight_world_landmark(true,1000,6,landmark,false)&&
+        !flight_world_landmark(true,1000,6,L"Field.Object.Interact.Type.MythicalBeast",true),
+        "the fallback does not expose hidden offers, rumors, ground or interior markers");
+    require(disclosed_flight_destination(2100,true,false)&&disclosed_flight_destination(2100,false,true),
+        "either known or previously visited is native evidence for a live world entrance");
+    require(!disclosed_flight_destination(2100,false,false)&&!disclosed_flight_destination(2100,{},false)&&
+        !disclosed_flight_destination(2100,{},{})&&!disclosed_flight_destination(-1,true,true)&&
+        !disclosed_flight_destination(1000,true,true),"an unknown or invalid exit cannot disclose a destination");
     // Shipped field minimap: ProjectionScale 0.03, RangeSize 220 by 220 (da-area-minimap.txt).
     require(marker_within_minimap_range(3600,.03,1.,220,220),"an entry 36 metres away at zoom 1 is inside the range rectangle");
     require(!marker_within_minimap_range(3700,.03,1.,220,220),"an entry past the inscribed range circle is not disclosed");
@@ -1237,6 +1286,27 @@ void siren_story_follows_the_door_ascent_and_return() {
 }
 }
 int main() {
+    using namespace quest_approach;
+    require(active_moogle(500,"SubEv_C05_MogChase_05_NPC01")&&active_moogle(501,"SubEv_C05_MogChase_05_NPC02")&&
+            active_moogle(502,"SubEv_C05_MogChase_05_NPC03"),"all three live chase prompts");
+    require(!active_moogle(501,"")&&!active_moogle(502,"SubEv_C05_MogChase_05_NPC01")&&
+            !active_moogle(503,"SubEv_C05_MogChase_05_NPC03")&&!active_moogle(31,"")&&
+            !active_moogle(500,"SubEv_C05_MogChase_09_library"),"exclude caught, mismatched and out-of-play moogles");
+    const auto bridge=mog_bridge(500,{15554.,4513.,120.});
+    const auto ramp=mog_bridge(500,{16100.,4200.,206.});
+    require(bridge&&bridge->x==15554.&&bridge->y==4200.&&bridge->z==42.15&&
+            ramp&&std::abs(ramp->z-106.18)<1.&&!mog_bridge(501,{15554.,4513.,120.})&&
+            !mog_bridge(500,{16100.,-4200.,206.}),"live bridge and slope are limited to the first chase circuit");
+    require(mog_bridge(500,{15445.,3569.,115.})&&mog_bridge(500,{15680.,3525.,229.})&&
+            mog_bridge(500,{15909.,4722.,145.},-160.)&&!mog_bridge(500,{15680.,3350.,229.}),
+        "both outer arcs of the live moogle circuit stay in range of the bridge");
+    require(waterfall(0,false)==12&&waterfall(3,false)==1&&waterfall(6,false)==local,"Amelia's passage chain");
+    require(waterfall(1,false)==climb&&waterfall(2,false)==climb,"Amelia's ladder");
+    require(waterfall(6,true)==14&&waterfall(3,true)==descend&&waterfall(1,true)==13&&waterfall(0,true)==11,"return from Amelia");
+    require(waterfall(99,false)==local,"unknown floor");
+    require(factory_warp({10501,1282,402})==7&&factory_warp({16493,4758,272})==8&&
+            factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
+
     int failures=0;
     const std::array<std::pair<const char*,void(*)()>,53> tests{{
         {"journal_goal_maps",journal_goal_maps},

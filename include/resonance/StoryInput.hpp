@@ -18,7 +18,8 @@ struct TrackedQuest {
 };
 std::optional<TrackedQuest> capture_tracked_quest(unreal::UObject* pawn);
 
-// A currently presented minimap icon, or a verified local passage to a tracked objective.
+// A presented minimap icon, a verified tracked objective or a known
+// world map entrance in flight.
 // actor is valid only during the calling game-thread frame.
 struct NativeMapMarker {
     std::string id, label;

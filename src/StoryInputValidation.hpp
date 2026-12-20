@@ -470,6 +470,14 @@ inline const char* marker_kind_label(std::wstring_view interact_tag) {
     if(kind==L"Talk")return "";
     return nullptr;
 }
+// Hidden mini-map entries require both a world landmark and independent
+// discovery evidence for its active destination map.
+inline bool flight_world_landmark(bool flying,int map,unsigned type,std::wstring_view tag,bool default_display) {
+    return flying&&map==1000&&type==6&&default_display&&tag==L"Field.Object.Interact.Type.Landmark";
+}
+inline bool disclosed_flight_destination(int map,std::optional<bool> known,std::optional<bool> visited) {
+    return map>0&&map!=1000&&(known==true||visited==true);
+}
 // Stable marker identity: the registry id, typed map key and, for a tracked
 // side quest, the quest id. Registry ids are stable while the area is loaded.
 struct MarkerIdentity { bool side_quest{}; int quest{-1}; int object{-1}; std::uint8_t type{}; int key{-1}; };

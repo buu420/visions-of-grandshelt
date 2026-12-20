@@ -706,6 +706,7 @@ No enabled story continuation is available in this area.	In diesem Gebiet ist ke
 No enabled tutorial controls are shown.	Es werden keine nutzbaren Tutorialbefehle angezeigt.
 No reachable targets in this area.	Keine erreichbaren Ziele in diesem Gebiet.
 No supported capsule overlap at this exit could be verified.	An diesem Ausgang konnte keine unterstützte Überlappung mit der Kapsel des Charakters überprüft werden.
+No destinations could be verified on the world map.	Auf der Weltkarte konnten keine Reiseziele bestätigt werden.
 No visible flight targets.	Keine sichtbaren Flugziele.
 North bridge out of Amore	Nordbrücke aus Amore hinaus
 North entrance to Amore	Nordeingang nach Amore
@@ -1489,3 +1490,39 @@ The tracked objective changed. Review Side Quests.	Das verfolgte Ziel hat sich g
 The game gives no destination map for this objective.	Das Spiel zeigt für dieses Ziel keine Zielkarte an.
 You are in the destination area. No local quest marker is visible.	Du bist im Zielgebiet. Hier ist keine Auftragsmarkierung sichtbar.
 The path ahead is blocked. Try guidance again from another position.	Der Weg voraus ist versperrt. Versuche die Wegführung von einem anderen Standort aus erneut.
+Landing Spots	Landeplätze
+Landing spot	Landeplatz
+Dirnado. Cactuars for MRP.	Dirnado. Kaktoren für MRP.
+Mysidia. Snow island for EXP.	Mysidia. Schneeinsel für Erfahrungspunkte.
+Use the world map to fast travel to {0}.	Nutze die Weltkarte für die Schnellreise nach {0}.
+Fly to the island. Fast travel to the airship, then select Side Quests in flight.	Fliege zur Insel. Reise per Schnellreise zum Luftschiff und wähle im Flug Nebenaufträge.
+Passage back to the south entrance	Rückweg zum Südeingang
+Climb down the long ladder.	Steige die lange Leiter hinunter.
+Exit from the Potion Factory	Ausgang der Trankfabrik
+Potion Factory door	Tür zur Trankfabrik
+Potion Factory entrance	Eingang zur Trankfabrik
+Use the warp and choose Potion Factory.	Nutze den Teleporter und wähle die Trankfabrik.
+Use the warp and choose Plaza.	Nutze den Teleporter und wähle den Platz.
+Mysidia city gate	Stadttor von Mysidia
+Portal to upper Mysidia	Portal nach Ober-Mysidia
+Portal to lower Mysidia	Portal nach Unter-Mysidia
+Amelia	Amelia
+Victoria	Victoria
+Shera	Shera
+Use the save point to teleport to the Forbidden Text Wing.	Benutze den Speicherpunkt, um dich zum Flügel der verbotenen Schriften zu teleportieren.
+Path near the moving moogle. {0}	Weg in die Nähe des laufenden Mogrys. {0}
+Near the moogle. Tag it when the prompt appears.	Der Mogry ist in der Nähe. Fang ihn, wenn die Aufforderung erscheint.
+Entrance to Umbra's tent	Eingang zu Umbras Zelt
+Enter the tent to speak to Umbra.	Betritt das Zelt, um mit Umbra zu sprechen.
+Passage back to the gate	Durchgang zurück zum Tor
+Return to the gate to investigate it.	Kehre zum Tor zurück, um es zu untersuchen.
+Passage to the Battlefield	Durchgang zum Schlachtfeld
+Go through the gate to the Battlefield.	Geh durch das Tor zum Schlachtfeld.
+Return to the gate to reach the Battlefield.	Kehre zum Tor zurück, um das Schlachtfeld zu erreichen.
+Path through the Battlefield	Weg durch das Schlachtfeld
+Follow the path to the save point.	Folge dem Weg zum Speicherpunkt.
+Speak to the marked Veritas in the camp.	Sprich im Lager mit den markierten Veritas.
+Passage deeper into the ruins	Durchgang tiefer in die Ruinen
+Passage past the guardians	Durchgang an den Wächtern vorbei
+Passage to the inner chamber	Durchgang zur inneren Kammer
+Continue along the path.	Folge dem Weg weiter.

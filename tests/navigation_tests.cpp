@@ -1,3 +1,4 @@
+#include "resonance/FlightGuidance.hpp"
 #include "resonance/Navigation.hpp"
 #include "../src/ChapterThreeBoats.hpp"
 #include <algorithm>
@@ -1107,6 +1108,23 @@ void directional_beacon() {
 }
 }
 int main() {
+    FlightProgress flight;
+    require(!flight.observe(0,0,120,false),"start is spoken separately");
+    require(!flight.observe(2,44,116,false),"ignore momentary course change");
+    require(flight.observe(2.5,45,114,false),"sustained change of direction");
+    require(!flight.observe(6,45,114,false),"no chatter when stopped");
+    require(flight.observe(8,45,49,true),"distance milestone");
+    require(!flight.observe(8.2,45,46,false),"suppress passing terrain");
+    require(flight.observe(11,45,5,false),"final approach");
+    require(flight.observe(12.5,45,4,true),"new landing opportunity");
+    require(!flight.observe(14,45,4,true),"no repeated landing cue");
+    require(flight.observe(16,45,10,true),"moving away");
+    require(!flight.observe(19,45,13,true),"one warning for sustained drift");
+    require(!flight.observe(20,45,4,std::nullopt),"unreadable terrain cannot imply a landing");
+    flight={};
+    require(!flight.observe(30,179,6,false)&&!flight.observe(35,-179,6,false),"wraparound keeps the heading");
+    require(!flight.observe(40,0,std::numeric_limits<double>::infinity(),true),"reject invalid samples");
+
     try {
         failed_floor_turn_renews_expired_proof();
         native_walking_basis();activation_endpoint_arrival();native_agent_and_speed_policy();capsule_speed_bound();manual_and_auto();corners_and_replanning();cancellation_guards();freshness_blocking_and_geometry();arrival_and_explicit_mode_switch();

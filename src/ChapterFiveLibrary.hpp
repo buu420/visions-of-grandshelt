@@ -31,6 +31,13 @@ enum class Floor {
     Entrance, WestRamp, SouthHall, MainHall, WestBalcony, EastBalcony, MiddleBalcony,
     SouthGallery, NorthGallery, ChestBalcony, ForbiddenWing
 };
+// The upper ledge and the save point below share the Forbidden Wing.
+inline bool ledge_above_save(Vec3 p) {
+    return p.x>=29500.&&p.x<=32250.&&p.y>=44300.&&p.y<=49300.&&p.z>=11900.&&p.z<=12500.;
+}
+inline bool other_save_floor(int id,double height) {
+    return (id==6&&height>=11000.)||(id==11&&height<11000.);
+}
 enum class Leg {
     FirstRamp, SecondRamp, EastStairs, Platform1, Platform2, Platform3,
     Platform4, Platform5, Platform6, TomeA, TomeB, TomeC, TomeD, TomeE, Portal, BossTome

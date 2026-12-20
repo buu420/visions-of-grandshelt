@@ -20,7 +20,7 @@ using resonance::unreal::UObject;
 using MovementTick=void (*)(UObject*,float);
 using ApplyMovement=void (*)(UObject*,float,const void*);
 MovementTick original_tick{};
-ApplyMovement original_apply{};
+ApplyMovement original_apply{},original_ice{};
 std::atomic<bool> ready{};
 thread_local NativeWalkingPulse pending;
 thread_local unsigned long long queued_at{};
@@ -42,13 +42,26 @@ bool same_input(Vec3 a,Vec3 b) {
     return std::hypot(a.x-b.x,a.y-b.y,a.z-b.z)<.000001;
 }
 
-void apply_walking(UObject* pawn,float delta,const void* input) {
+bool ice_steerable(UObject* pawn) {
+    return sunioo_ice_steerable(load<unsigned char>(pawn,0xb74),load<unsigned char>(pawn,0x87c),
+        load<float>(pawn,0xb94),load<float>(pawn,0xb90));
+}
+bool shore_walk(UObject* pawn,const NativeWalkingPulse& pulse) {
+    return pulse.travel==NativeGroundTravel::Walking&&
+        sunioo_shore_walk(pulse.sunioo_shore,load<unsigned char>(pawn,0xb74),load<unsigned char>(pawn,0x87c));
+}
+bool accepts_stick(UObject* pawn,const NativeWalkingPulse& pulse) {
+    if(pulse.travel==NativeGroundTravel::SuniooIce)return ice_steerable(pawn);
+    return !load<unsigned char>(pawn,0xb74)||shore_walk(pawn,pulse);
+}
+void apply_control(UObject* pawn,float delta,const void* input,ApplyMovement apply,bool ice) {
     if(!active||active->pawn!=pawn) {
-        original_apply(pawn,delta,input);
+        apply(pawn,delta,input);
         return;
     }
+    if(ice!=(active->travel==NativeGroundTravel::SuniooIce)||(ice&&!ice_steerable(pawn)))return;
     if(!input||!load<unsigned char>(input)||!zero(load<Vec3>(active->accumulated_input)))return;
-    // This exact routine reads the stack record through the gain at +0x30.
+    // Both handlers use the same stack record. Ice also reads the direction byte at +0x34.
     // Reproject with the yaw selected by the game on this very tick.
     const auto yaw=walking_axes(load<double>(input,0x20));
     const auto stick=yaw?walking_stick(active->world_direction,*yaw):std::nullopt;
@@ -68,18 +81,33 @@ void apply_walking(UObject* pawn,float delta,const void* input) {
     const auto dy=position.y-active->sampled_position.y;
     if(std::abs(dx*direction.y-dy*direction.x)>active->side_margin)return;
     const auto remaining=active->clearance-std::hypot(dx,dy);
-    const auto gain=capsule_input_scale(remaining,std::hypot(velocity.x,velocity.y,velocity.z),active->acceleration,
+    // Ice ramps acceleration during this same call. Reserve for its full native cap.
+    const auto acceleration=ice?load<float>(pawn,0xb9c):active->acceleration;
+    if(ice&&acceleration<active->acceleration)return;
+    const auto gain=capsule_input_scale(remaining,std::hypot(velocity.x,velocity.y,velocity.z),acceleration,
         active->braking,active->tick,analog,std::min(native_gain,1.f));
     if(!gain||*gain<=0)return;
     alignas(8) std::array<std::byte,0x38> bounded{};
-    std::memcpy(bounded.data(),input,0x34);
+    std::memcpy(bounded.data(),input,ice?0x35:0x34);
     store(bounded.data(),8,stick->x);
     store(bounded.data(),16,stick->y);
     store(bounded.data(),0x30,*gain);
-    original_apply(pawn,delta,bounded.data());
+    apply(pawn,delta,bounded.data());
     const auto accumulated=load<Vec3>(active->accumulated_input);
     const Vec3 submitted{direction.x* *gain,direction.y* *gain,0.};
     if(same_input(accumulated,submitted))issued={pawn,accumulated,GetTickCount64()};
+}
+
+void apply_walking(UObject* pawn,float delta,const void* input) {
+    apply_control(pawn,delta,input,original_apply,false);
+}
+void apply_ice(UObject* pawn,float delta,const void* input) {
+    if(active&&active->pawn==pawn&&shore_walk(pawn,*active)) {
+        // Surface 19 calls apply_walking, which bounds the input exactly once.
+        original_ice(pawn,delta,input);
+        return;
+    }
+    apply_control(pawn,delta,input,original_ice,true);
 }
 
 void invoke_with_stick(UObject* pawn,float delta,const NativeWalkingPulse* pulse) {
@@ -106,10 +134,11 @@ void walking_tick(UObject* pawn,float delta) {
     if(foreground!=GetCurrentProcessId()||GetTickCount64()-queued_at>250||
        load<UObject*>(pulse.movement_slot)!=pulse.movement||load<UObject*>(pulse.root_slot)!=pulse.root||
        native_ground_travel(load<unsigned char>(pawn,0x780),load<unsigned char>(pulse.movement_mode),
-           pulse.travel==NativeGroundTravel::Chocobo)!=pulse.travel||
+           pulse.travel==NativeGroundTravel::Chocobo,pulse.travel==NativeGroundTravel::SuniooIce)!=pulse.travel||
        load<Stick>(pulse.input)!=Stick{}||
        !load<unsigned char>(pawn,0xa08)||
-       load<int>(pawn,0x938)!=0||load<unsigned char>(pawn,0x8b8)||load<unsigned char>(pawn,0xb74)) {
+       load<int>(pawn,0x938)!=0||load<unsigned char>(pawn,0x8b8)||
+       !accepts_stick(pawn,pulse)) {
         original_tick(pawn,delta);
         return;
     }
@@ -126,7 +155,8 @@ NativeWalkingInstall install_native_walking() {
     };
     auto* tick=reinterpret_cast<void*>(unreal::native_game_address(&unreal::NativeGameBuild::walking_tick));
     auto* apply=reinterpret_cast<void*>(unreal::native_game_address(&unreal::NativeGameBuild::walking_apply));
-    if(!tick||!apply) {
+    auto* ice=reinterpret_cast<void*>(unreal::native_game_address(&unreal::NativeGameBuild::ice_apply));
+    if(!tick||!apply||!ice) {
         log("NAV native walking setup failed: game image unavailable");
         return NativeWalkingInstall::Unavailable;
     }
@@ -134,15 +164,18 @@ NativeWalkingInstall install_native_walking() {
     // The absolute fallback copies them verbatim and resumes at the next instruction.
     const UINT8 tick_start[]={0x40,0x55,0x53,0x48,0x8d,0x6c,0x24,0xc8,0x48,0x81,0xec,0x38,0x01,0x00,0x00};
     const UINT8 apply_start[]={0x48,0x8b,0xc4,0x53,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x41,0x80,0x38,0x00};
+    const UINT8 ice_start[]={0x40,0x55,0x53,0x57,0x48,0x8d,0x6c,0x24,0xb0,0x48,0x81,0xec,0x50,0x01,0x00,0x00};
+    constexpr std::array<UINT8,6> ice_offsets{0,2,3,4,9,sizeof(ice_start)};
     constexpr std::array<UINT8,5> tick_offsets{0,2,3,8,sizeof(tick_start)};
     constexpr std::array<UINT8,5> apply_offsets{0,3,4,11,sizeof(apply_start)};
-    if(std::memcmp(tick,tick_start,sizeof(tick_start))||std::memcmp(apply,apply_start,sizeof(apply_start))) {
+    if(std::memcmp(tick,tick_start,sizeof(tick_start))||std::memcmp(apply,apply_start,sizeof(apply_start))||
+       std::memcmp(ice,ice_start,sizeof(ice_start))) {
         log("NAV native walking setup failed: instruction bytes changed");
         return NativeWalkingInstall::Unavailable;
     }
     const auto init=MH_Initialize();
     if(init!=MH_OK&&init!=MH_ERROR_ALREADY_INITIALIZED)return failed("initialize MinHook",init);
-    const auto create=[](void* site,void* detour,void** original,const std::array<UINT8,5>& offsets,const char* name) {
+    const auto create=[](void* site,void* detour,void** original,const auto& offsets,const char* name) {
         auto status=MH_CreateHook(site,detour,original);
         if(status==MH_ERROR_MEMORY_ALLOC) {
             status=ResonanceCreateAbsoluteHook(site,detour,original,offsets.data(),static_cast<UINT>(offsets.size()));
@@ -153,20 +186,31 @@ NativeWalkingInstall install_native_walking() {
     auto status=create(apply,reinterpret_cast<void*>(&apply_walking),reinterpret_cast<void**>(&original_apply),
         apply_offsets,"movement input");
     if(status!=MH_OK)return failed("create movement input hook",status);
+    status=create(ice,reinterpret_cast<void*>(&apply_ice),reinterpret_cast<void**>(&original_ice),
+        ice_offsets,"ice input");
+    if(status!=MH_OK)return failed("create ice input hook",status,MH_RemoveHook(apply)==MH_OK);
     status=create(tick,reinterpret_cast<void*>(&walking_tick),reinterpret_cast<void**>(&original_tick),
         tick_offsets,"movement tick");
-    if(status!=MH_OK)return failed("create movement tick hook",status,MH_RemoveHook(apply)==MH_OK);
+    if(status!=MH_OK) {
+        const auto removed_ice=MH_RemoveHook(ice);
+        return failed("create movement tick hook",status,MH_RemoveHook(apply)==MH_OK&&removed_ice==MH_OK);
+    }
 
     const char* stage="enable movement input hook";
     status=MH_EnableHook(apply);
+    if(status==MH_OK) {
+        stage="enable ice input hook";
+        status=MH_EnableHook(ice);
+    }
     if(status==MH_OK) {
         stage="enable movement tick hook";
         status=MH_EnableHook(tick);
     }
     if(status!=MH_OK) {
         const auto removed_tick=MH_RemoveHook(tick);
+        const auto removed_ice=MH_RemoveHook(ice);
         const auto removed_apply=MH_RemoveHook(apply);
-        return failed(stage,status,removed_tick==MH_OK&&removed_apply==MH_OK);
+        return failed(stage,status,removed_tick==MH_OK&&removed_ice==MH_OK&&removed_apply==MH_OK);
     }
     ready.store(true,std::memory_order_release);
     return NativeWalkingInstall::Ready;

@@ -74,6 +74,16 @@ inline const char* object_appearance_label(AreaKind kind,std::wstring_view type,
 inline const char* exact_placement_label(AreaKind kind,std::wstring_view actor,int id) {
     struct Placement {AreaKind kind;int id;std::wstring_view actor;const char* label;};
     constexpr Placement placements[]{
+        {AreaKind::Person,0,L"/Game/Map/Dng/07Mys/07Mys_49/EV/Dng_07Mys_49_01_EV.Dng_07Mys_49_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_1","Victoria"},
+        {AreaKind::Person,14,L"/Game/Map/Dng/06Zol/06Zol_44/EV/Dng_06Zol_44_01_EV.Dng_06Zol_44_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_4","Shera"},
+        {AreaKind::Person,1,L"/Game/Map/Dng/05Old/05Old_43/EV/Dng_05Old_43_01_EV.Dng_05Old_43_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_2","Amelia"},
+        {AreaKind::Person,24,L"/Game/Map/Town/07Mys/07Mys_01/EV/Town_07Mys_01_01_EV.Town_07Mys_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_15","Victoria"},
+        {AreaKind::Person,25,L"/Game/Map/Town/07Mys/07Mys_01/EV/Town_07Mys_01_01_EV.Town_07Mys_01_01_EV:"
+            L"PersistentLevel.BP_MapUnit_NPC_C_19","Victoria"},
         // Dialogue speaker and active placement agree. Shared character
         // models can represent different people even in the same town.
         {AreaKind::Person,52,L"/Game/Map/Town/05Old/05Old_01/EV/Town_05Old_01_01_EV.Town_05Old_01_01_EV:"

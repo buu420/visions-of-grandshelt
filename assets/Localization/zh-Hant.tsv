@@ -706,6 +706,7 @@ No enabled story continuation is available in this area.	此區域沒有可用�
 No enabled tutorial controls are shown.	沒有顯示已啟用的教學操作。
 No reachable targets in this area.	本區域沒有可抵達的目標。
 No supported capsule overlap at this exit could be verified.	無法在此出口確認角色碰撞膠囊的有效重疊。
+No destinations could be verified on the world map.	無法在世界地圖上確認任何目的地。
 No visible flight targets.	沒有可見的飛行目的地。
 North bridge out of Amore	阿穆爾北側出鎮的橋
 North entrance to Amore	阿穆爾鎮北入口
@@ -1489,3 +1490,39 @@ The tracked objective changed. Review Side Quests.	追蹤中的目標已變更�
 The game gives no destination map for this objective.	遊戲未提供此目標的目的地地圖。
 You are in the destination area. No local quest marker is visible.	你已在目的地區域。此處沒有可見的任務標記。
 The path ahead is blocked. Try guidance again from another position.	前方道路受阻。請換個位置重新開始導航。
+Landing Spots	降落地點
+Landing spot	降落點
+Dirnado. Cactuars for MRP.	迪爾納多。可透過仙人掌怪獲取MRP。
+Mysidia. Snow island for EXP.	米西迪亞。可獲得經驗值的雪島。
+Use the world map to fast travel to {0}.	請透過世界地圖快速前往{0}。
+Fly to the island. Fast travel to the airship, then select Side Quests in flight.	請飛往島上。快速移動到飛空艇，起飛後選擇支線任務。
+Passage back to the south entrance	返回南入口的通道
+Climb down the long ladder.	沿長梯往下爬。
+Exit from the Potion Factory	藥水工廠出口
+Potion Factory door	藥水工廠的門
+Potion Factory entrance	藥水工廠入口
+Use the warp and choose Potion Factory.	使用傳送裝置，選擇藥水工廠。
+Use the warp and choose Plaza.	使用傳送裝置，選擇廣場。
+Mysidia city gate	米西迪亞城門
+Portal to upper Mysidia	通往米西迪亞上層的傳送門
+Portal to lower Mysidia	通往米西迪亞下層的傳送門
+Amelia	艾米莉亞
+Victoria	維多利亞
+Shera	雪拉
+Use the save point to teleport to the Forbidden Text Wing.	使用保存點傳送到禁書區。
+Path near the moving moogle. {0}	前往移動中的莫古利附近的路線。{0}
+Near the moogle. Tag it when the prompt appears.	莫古利就在附近。出現互動提示時抓住牠。
+Entrance to Umbra's tent	安布拉的帳篷入口
+Enter the tent to speak to Umbra.	進入帳篷，與安布拉交談。
+Passage back to the gate	返回大門的通道
+Return to the gate to investigate it.	返回大門進行調查。
+Passage to the Battlefield	通往戰場的通道
+Go through the gate to the Battlefield.	穿過大門前往戰場。
+Return to the gate to reach the Battlefield.	返回大門，前往戰場。
+Path through the Battlefield	穿過戰場的道路
+Follow the path to the save point.	沿路前往保存點。
+Speak to the marked Veritas in the camp.	與營地中有標記的維利亞斯交談。
+Passage deeper into the ruins	通往遺跡深處的通道
+Passage past the guardians	經過守護者的通道
+Passage to the inner chamber	通往內室的通道
+Continue along the path.	沿路繼續前進。

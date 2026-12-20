@@ -87,6 +87,8 @@ RB's direct Quests shortcut is reserved while field navigation is available. Ope
 
 Release RB and the right-stick click to begin automatic walking. The mod waits for both controls to be up, even when you release one before the other. Release any held movement controls before starting. Use a movement control or RB+B to stop the walk. Captured closing controls remain withheld until released. Returning to the field, restoring focus, reconnecting or changing bindings never starts navigation from a held chord. One active XInput controller is supported. F10 explains controller availability.
 
+In the **Village of Sunioo**, you can browse targets, ask for directions and follow the beacon on the ice. Auto-walk waits through the initial slide before steering. Use a movement control to take over. You may glide a little farther before you stop.
+
 The categories are All, People, Objects, Exits/doors/ladders, Save points, Story, and Destinations. The field lists show active targets with a walking route from your current location, including offscreen targets on the same reachable ground. People, objects and exits in another interior stay out of your list until you enter it. Offscreen moving actors update their positions live. Visible inn and shop icons distinguish those attendants. Each selection is remembered for its category and area, and navigation checks the target again when you start.
 
 **Map Markers** appears when the game shows supported minimap icons, such as the Vision shop.
@@ -94,6 +96,14 @@ The categories are All, People, Objects, Exits/doors/ladders, Save points, Story
 **Side Quests** keeps the objective marked **Tracked** in the game's Journal available when you leave the area or lose sight of its marker. Use the category and target controls to review the objective. Press F8 for directions, Delete for the beacon, or Right Shift+Delete for auto-walk. When the game identifies a reachable destination, guidance leads you to the next exit. Use the game's interaction button if prompted. Guidance checks the objective again after you cross and picks up the local marker when available.
 
 You can keep the minimap hidden. When the Journal identifies a specific person or object and the game marks it for the current step, **Side Quests** can still guide you to it. **People** uses a character's name or role when the mod can identify them. For example, look for Fishermen in Olderion and Verun at the Dwarven Forge.
+
+For **Iron Splitter**, keep the quest tracked and follow **Side Quests** down to the broken sword in Gronoa. On the return trip through the Nameless Ruins, choose **Save points** to reach the save point by the ramp. Switch back to **Side Quests** to continue to the sword’s owner.
+
+While walking aboard the Chapter 6 airship, select **Weapon shop** in **Map Markers** or **Weapon shop attendant** in **People** to follow the stairs to the counter.
+
+During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Use Page Up or Page Down to choose a moogle. Each keeps its number as it moves. If it flies beyond the walkway, F8 describes a path near it. Use the game's interaction button when the prompt appears. Caught moogles leave the list. The game's timer keeps running.
+
+In the **Forbidden Text Wing** of the Arcane Library, select **Save points**. From the upper ledge, follow the directions to the ladder and climb down. Ask for directions again at the bottom to reach the save point. Use the game's teleport option to return to the entrance.
 
 Guidance can take a detour if the direct approach to an exit is blocked. For a hunt marked as an area, it can lead to a walkable spot inside the area. If the route is blocked or the game gives no precise destination, you can still review the objective. After taking a different exit, request guidance again from your new location. To track a different quest, select it in the Journal.
 
@@ -105,13 +115,23 @@ On Mt. Thunderclap, Story follows the far-side passage from the main trail. On t
 
 Use **Destinations** to pick a town or area once. Select it with Page Up/Down or RB and D-pad Up/Down. Start the beacon with Delete or RB and the left-stick click. Start automatic walking with Shift+Delete or RB and the right-stick click. The selected mode continues after you enter the expected room or area. Automatic walking also resumes after a battle when field controls return. Press the game's Interact button when a door or gate asks for it. RB+B stops the trip.
 
+In **Fina’s Psyche**, use **Story** to choose a marked Veritas, then follow the objectives to Umbra’s tent and back to the gate. If the Journal says **Multiple Regions** for the Battlefield, press F8 in Story for the next local passage. After the crossing, follow Story to the save point and onward.
+
 Story reads the current main objective and the game's available quest destinations. In the opening Battlefield, active continuations appear as Story events. Select the exit to the next Battlefield section when that is the active step. Control-relative direction and straight-line distance distinguish the available points before you request a route.
 
 Use Page Up/Down or RB and D-pad Up/Down to choose a Story target. Start auto-walk with Shift+Delete or RB and the right-stick click. After the expected exit or a battle, auto-walk picks up when field control returns and Story can verify the next walking target. Press Interact at doors, gates, and controls when prompted. If several new routes are available, choose the next target and start again. RB+B or moving takes over from auto-walk.
 
 In the Village of Kol, Story guides you to the inn door, the innkeeper, and the Chocobo Stablehand as the objective advances. While riding a chocobo on the world map, use the field controls for target browsing, F8 directions, the beacon, and auto-walk. The beacon recalculates from where you steer the chocobo, and manual movement cancels auto-walk.
 
-While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, and tracked Side Quests. You can review a tracked objective even when it has no visible flight target. Choose a visible target with Page Up or Page Down, or RB with D-pad Up and Down. F8 reads the heading and distance. Delete or RB with the left-stick click starts the beacon. F9 reads whether the game currently allows landing. Steer and land with the game's controls.
+While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, Side Quests and Landing Spots. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. You can review a tracked objective even when it has no visible flight target.
+
+**Destinations** stays next to Story in flight. If you hide the minimap, the list can still guide you to active entrances for places the world map marks as known or visited. If no destination can be verified, the reader says so. This does not change where you can land or use Fast Travel.
+
+Press F8 for the steering direction, horizontal distance and current landing status. Up means push the stick up. F9 also reports whether the game currently allows landing under the ship. Delete or RB with a left-stick click starts the beacon. Listen for updates as your heading changes, as you get closer and when landing becomes possible near the target. Steer and land with the game's controls.
+
+**Landing Spots** is an optional guide to two clearings. Choose Dirnado for Cactuars and MRP, or the snowy island in Mysidia for EXP. Encounters vary. Check the landing cue before trying to land.
+
+For **Errand’s End**, select Side Quests in Waterfall Way. Follow the passage behind the waterfall, climb the ladder with the game's controls and start guidance again on the upper path. For **Victoria Revivified**, listen for the destination to choose at the Mysidia warp. When the quest sends you to the island, select Side Quests in flight to find a clearing. Once on foot, start Side Quests guidance again to reach the lizards.
 
 For the trip from Dirnado to Gronoa, select **Story** aboard the Enterprise and follow the route to the helm. In flight, start the Story beacon and steer toward Gronoa until the scene starts. You can leave the shrine destinations for later.
 

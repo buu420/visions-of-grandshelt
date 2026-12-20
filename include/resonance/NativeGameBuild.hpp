@@ -10,7 +10,7 @@ struct NativeGameBuild {
     std::string_view executable_sha256;
     unsigned steam_build_id;
     std::uintptr_t name_find, name_to_string, allocator, object_chunks, process_event;
-    std::uintptr_t engine_tick, walking_tick, walking_apply;
+    std::uintptr_t engine_tick, walking_tick, walking_apply, ice_apply;
     std::uintptr_t navigation_select, navigation_construct, navigation_destroy, navigation_find;
     std::uintptr_t navigation_project, navigation_corner_offset, recast_path_vtable, collision_profile;
     std::uintptr_t rich_text_vtable, text_layout_vtable;
@@ -31,6 +31,7 @@ inline constexpr NativeGameBuild steam_24250053{
     .engine_tick = 0x3c75120,
     .walking_tick = 0x50e8830,
     .walking_apply = 0x50e97e0,
+    .ice_apply = 0x50e91c0,
     .navigation_select = 0x35bfc40,
     .navigation_construct = 0x4a148f0,
     .navigation_destroy = 0x4a16a20,
@@ -59,6 +60,7 @@ inline constexpr NativeGameBuild steam_27109489{
     .engine_tick = 0x3c758f0,
     .walking_tick = 0x50eb3a0,
     .walking_apply = 0x50ec350,
+    .ice_apply = 0x50ebd30,
     .navigation_select = 0x35c0400,
     .navigation_construct = 0x4a158b0,
     .navigation_destroy = 0x4a179e0,

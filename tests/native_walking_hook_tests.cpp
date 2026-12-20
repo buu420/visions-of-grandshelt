@@ -34,12 +34,16 @@ void test_build(const resonance::unreal::NativeGameBuild& build) {
     auto* code = center + 0x8000;
     require(VirtualAlloc(code, 0x2000, MEM_COMMIT, PAGE_EXECUTE_READWRITE) == code, "commit test code");
     auto* tick = center + 0x8830;
+    auto* ice = tick + (build.ice_apply - build.walking_tick);
     auto* apply = tick + (build.walking_apply - build.walking_tick);
     bind_native_game_image(reinterpret_cast<std::uintptr_t>(tick) - build.walking_tick, build);
     auto* event = center + 0x9a00;
     const unsigned char tick_bytes[] = {
         0x40,0x55,0x53,0x48,0x8d,0x6c,0x24,0xc8,0x48,0x81,0xec,0x38,0x01,0x00,0x00,
         0x83,0x01,0x01,0x48,0x81,0xc4,0x38,0x01,0x00,0x00,0x5b,0x5d,0xc3};
+    const unsigned char ice_bytes[] = {
+        0x40,0x55,0x53,0x57,0x48,0x8d,0x6c,0x24,0xb0,0x48,0x81,0xec,0x50,0x01,0x00,0x00,
+        0x83,0x01,0x08,0x48,0x81,0xc4,0x50,0x01,0x00,0x00,0x5f,0x5b,0x5d,0xc3};
     const unsigned char apply_bytes[] = {
         0x48,0x8b,0xc4,0x53,0x48,0x81,0xec,0xa0,0x00,0x00,0x00,0x41,0x80,0x38,0x00,
         0x83,0x01,0x02,0x48,0x81,0xc4,0xa0,0x00,0x00,0x00,0x5b,0xc3};
@@ -48,6 +52,7 @@ void test_build(const resonance::unreal::NativeGameBuild& build) {
         0x83,0x01,0x04,0x48,0x81,0xc4,0,1,0,0,0x41,0x5f,0x41,0x5e,0x41,0x5d,0x41,0x5c,0x5f,0x5e,0x5d,0xc3};
     std::memcpy(event, event_bytes, sizeof event_bytes);
     std::memcpy(tick, tick_bytes, sizeof tick_bytes);
+    std::memcpy(ice, ice_bytes, sizeof ice_bytes);
     std::memcpy(apply, apply_bytes, sizeof apply_bytes);
     DWORD previous{};
     require(VirtualProtect(code, 0x2000, PAGE_EXECUTE_READ, &previous) != 0, "seal test code");
@@ -61,7 +66,8 @@ void test_build(const resonance::unreal::NativeGameBuild& build) {
     auto* pawn = reinterpret_cast<resonance::unreal::UObject*>(&value);
     reinterpret_cast<void (*)(resonance::unreal::UObject*, float)>(tick)(pawn, 0.1f);
     reinterpret_cast<void (*)(resonance::unreal::UObject*, float, const void*)>(apply)(pawn, 0.1f, &input);
-    require(value == 3, "both detours must call the native bodies with the complete prologues");
+    reinterpret_cast<void (*)(resonance::unreal::UObject*, float, const void*)>(ice)(pawn, 0.1f, &input);
+    require(value == 11, "all movement detours must call the native bodies with the complete prologues");
 
     constexpr std::array<UINT8, 9> boundaries{0,2,3,4,6,8,10,12,19};
     require(ResonanceCreateAbsoluteHook(event, reinterpret_cast<void*>(&test_event),
@@ -69,11 +75,12 @@ void test_build(const resonance::unreal::NativeGameBuild& build) {
             "the presentation hook needs nine instruction boundaries");
     require(MH_EnableHook(event) == MH_OK, "enable the absolute presentation hook");
     reinterpret_cast<TestEvent>(event)(&value);
-    require(value == 7, "the complete presentation prologue must run");
+    require(value == 15, "the complete presentation prologue must run");
 
     resonance::disable_native_walking();
     require(MH_Uninitialize() == MH_OK, "remove test hooks");
     require(std::memcmp(tick, tick_bytes, sizeof tick_bytes) == 0 &&
+            std::memcmp(ice, ice_bytes, sizeof ice_bytes) == 0 &&
             std::memcmp(apply, apply_bytes, sizeof apply_bytes) == 0 &&
             std::memcmp(event, event_bytes, sizeof event_bytes) == 0, "restore all overwritten instructions");
     require(VirtualFree(reservation, 0, MEM_RELEASE) != 0, "release the test reservation");

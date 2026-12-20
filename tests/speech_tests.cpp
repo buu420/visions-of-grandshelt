@@ -159,6 +159,16 @@ int main(int argc,char** argv) {
             fail();speech.say("fail before shutdown");
             require(until([&]{return !speech.ready();}),"shutdown fixture must reach unavailable state");
         }
+        {
+            // On Windows the mod lets Prism choose; under Wine (Proton) it may only use a Linux bridge.
+            auto best=reinterpret_cast<unsigned(*)()>(GetProcAddress(dll,"test_best_calls"));
+            auto bridges=reinterpret_cast<unsigned(*)()>(GetProcAddress(dll,"test_bridge_calls"));
+            require(best&&bridges,"test backend selection exports missing");
+            const auto ntdll=GetModuleHandleW(L"ntdll.dll");
+            if(ntdll&&GetProcAddress(ntdll,"wine_get_version"))
+                require(best()==0&&bridges()>0,"under Wine speech must come from a Linux bridge, never acquire_best");
+            else require(best()>0&&bridges()==0,"on Windows speech must keep Prism's own choice");
+        }
         FreeLibrary(dll);
         std::cout<<"Speech startup recovery, transient recovery, current capture replay, stale queue and shutdown passed\n";
     } catch(const std::exception& e) {std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
