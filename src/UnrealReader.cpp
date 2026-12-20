@@ -1711,7 +1711,7 @@ bool ground_marker_matches(const NativeMapMarker& marker,std::size_t category) {
     if(marker.hidden)return false;
     // oni19: Quest givers are the minimap's sub-quest offers (the game has no overhead quest icon).
     if(category==quest_givers_category)return marker.offer;
-    if(category==side_quests_category)return marker.side_quest&&!marker.offer;
+    if(category==side_quests_category)return marker.side_quest;
     return !marker.side_quest;
 }
 constexpr std::array<const char*,16> target_categories={
@@ -10003,8 +10003,9 @@ bool flight_marker_matches(const NativeMapMarker& marker,std::size_t category) {
     if(marker.id.starts_with("landing:"))return category==landing_category;
     if(airship_list_category(category))return marker.hidden&&marker.hidden_kind==static_cast<int>(category-exp_spots_category+1);
     if(marker.hidden)return false;
-    // oni27: quest givers belong to Quest givers only, not Side Quests too.
-    if(category==side_quests_category)return marker.side_quest&&!marker.offer;
+    // oni31 (TheBlindOni): "i liked being able to see all side quests and find them as i was around
+    // them". Side Quests lists nearby quest givers again (oni27 had moved them to Quest givers only).
+    if(category==side_quests_category)return marker.side_quest;
     if(category==quest_givers_category)return marker.offer;
     if(category==destination_category)return !marker.side_quest&&marker.destination;
     return category==markers_category&&!marker.side_quest&&!marker.destination;
