@@ -108,7 +108,7 @@ private:
     std::string proximity_world_,proximity_player_;
     StoryTracker story_;
     std::atomic<bool> story_dirty_{true};
-    struct TargetSelection {std::array<std::string,14> targets;};
+    struct TargetSelection {std::array<std::string,16> targets;}; // one per target category (oni29: was 14)
     std::unordered_map<std::string,TargetSelection> navigation_selections_;
     std::string navigation_selection_context_;
     std::size_t navigation_category_{};

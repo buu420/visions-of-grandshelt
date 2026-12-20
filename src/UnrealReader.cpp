@@ -11597,6 +11597,9 @@ bool UnrealReader::before_event(unreal::UObject* object,unreal::UFunction* funct
 }
 
 void UnrealReader::tick(unsigned commands) {
+    // oni29: per-category arrays must match the category lists, or browsing reads past them (crash 2026-12-20).
+    static_assert(std::tuple_size_v<decltype(TargetSelection::targets)> ==target_categories.size());
+    static_assert(std::tuple_size_v<decltype(flight_targets_)> ==flight_categories.size());
     game_thread_=GetCurrentThreadId();
     stage="capture root and player";
     auto* top=top_widget(); auto* p=player();
