@@ -167,6 +167,10 @@ bool output_struct(FProperty* field,const wchar_t* expected,int size) {
         nested_struct(type,L"ObjectData",L"/Script/mucha.FieldObjectData",88,
             {{L"TypeData",8,8},{L"InteractTag",16,8,L"StructProperty"},{L"RelatedMapId",24,4},{L"RelatedQuestIdList",32,16},{L"ReferenceActor",48,40}})&&
         nested_struct(type,L"Appearance",L"/Script/mucha.MiniMapEntryAppearance",16,{{L"Color",0,16,L"StructProperty"}});
+    if(name==L"/Script/mucha.RequestData")return struct_fields(type,{
+        {L"ID",8,4,L"IntProperty"},{L"Name",16,16,L"TextProperty"},{L"ProgressList",344,16,L"ArrayProperty"}});
+    if(name==L"/Script/mucha.RequestSection")return struct_fields(type,{
+        {L"Condition",0,16,L"StrProperty"},{L"DestinationList",16,16,L"ArrayProperty"},{L"QuestList",32,16,L"ArrayProperty"}});
     if(name==L"/Script/mucha.FieldObjectData")return struct_fields(type,{
         {L"TypeData",8,8},{L"RelatedMapId",24,4},{L"RelatedQuestIdList",32,16},{L"ReferenceActor",48,40}});
     if(name==L"/Script/mucha.MapEventData")return struct_fields(type,{
@@ -198,18 +202,19 @@ public:
         const bool progress=method==L"GetMainProgress";
         const bool progress_flag=method==L"GetFlag";
         const bool progress_list=method==L"GetProgressList";
-        const auto library_type=progress?L"/Script/mucha.CPP_BFL_Progress":
+        const bool requests=method==L"GetRequestList";
+        const auto library_type=requests?L"/Script/mucha.CPP_BFL_Request":progress?L"/Script/mucha.CPP_BFL_Progress":
             progress_flag?L"/Script/mucha.CPP_BFL_SaveDataProgress":
             progress_list?L"/Script/mucha.CPP_BFL_DBG_FlagSaveData":L"/Script/mucha.CPP_BFL_Map";
         if(public_library) {
-            const auto default_path=progress?L"/Script/mucha.Default__CPP_BFL_Progress":
+            const auto default_path=requests?L"/Script/mucha.Default__CPP_BFL_Request":progress?L"/Script/mucha.Default__CPP_BFL_Progress":
                 progress_flag?L"/Script/mucha.Default__CPP_BFL_SaveDataProgress":
                 progress_list?L"/Script/mucha.Default__CPP_BFL_DBG_FlagSaveData":L"/Script/mucha.Default__CPP_BFL_Map";
             if(!receiver||path(receiver)!=default_path||
                path(receiver->GetClassPrivate())!=library_type||
                !(static_cast<std::uint32_t>(receiver->GetObjectFlags())&0x10u)||
                (static_cast<std::uint32_t>(receiver->GetObjectFlags())&dying_flags)||
-               (!progress&&!progress_flag&&!progress_list&&
+               (!progress&&!progress_flag&&!progress_list&&!requests&&
                 method!=L"GetCurrentMapId"&&method!=L"GetGroupMapIdListAtMap"))return;
         } else if(!live(receiver))return;
         rejected_at_="function lookup";
@@ -277,6 +282,12 @@ public:
         return inner&&inner->GetOffset_Internal()==0&&inner->GetSize()==4&&inner->field_class()&&
             inner->field_class()->GetName()==L"IntProperty";
     }
+    bool struct_array_return(const wchar_t* type,int size)const {
+        if(!return_kind(L"ArrayProperty"))return false;
+        auto* inner=static_cast<FArrayProperty*>(function_->GetReturnProperty())->GetInner();
+        return inner&&inner->GetOffset_Internal()==0&&inner->GetSize()==size&&inner->field_class()&&
+            inner->field_class()->GetName()==L"StructProperty"&&output_struct(inner,type,size);
+    }
     bool event_array(FProperty* field)const {
         if(!field||field->GetSize()!=16||!field->field_class()||field->field_class()->GetName()!=L"ArrayProperty")return false;
         auto* inner=static_cast<FArrayProperty*>(field)->GetInner();
@@ -334,8 +345,8 @@ template<class T> std::optional<std::vector<T>> copied_array(UObject* owner,cons
     auto header=read<NativeArray<T>>(owner,name,offset);
     return header?copy_array(*header,limit):std::nullopt;
 }
-std::optional<std::vector<FilteredPoint>> quest_points(const std::byte* row) {
-    const auto header=pod<NativeArray<std::byte>>(row,112);
+std::optional<std::vector<FilteredPoint>> points_at(const std::byte* row,std::size_t offset) {
+    const auto header=pod<NativeArray<std::byte>>(row,offset);
     if(!valid_native_array(header.data,header.num,header.max,256))return {};
     std::vector<FilteredPoint> result;
     for(int i=0;i<header.num;++i) {
@@ -347,6 +358,7 @@ std::optional<std::vector<FilteredPoint>> quest_points(const std::byte* row) {
     }
     return result;
 }
+std::optional<std::vector<FilteredPoint>> quest_points(const std::byte* row) {return points_at(row,112);}
 bool field_control(UObject* pawn,UObject* world,UObject* game_instance,unsigned char travel_method=1) {
     const auto controlled=bool_getter(pawn,L"IsLocallyControlled"),enabled=bool_getter(pawn,L"IsEnableUnitInput");
     const auto paused=bool_getter(pawn,L"IsPaused"),ignored=bool_getter(pawn,L"IsMoveInputIgnored");
@@ -3744,7 +3756,12 @@ std::optional<TrackedQuest> capture_tracked_quest(UObject* pawn) {
     return {};
 }
 
-std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_instance,UObject* minimap_vm,
+std::optional<int> current_story_chapter(UObject* game_instance) {
+    const auto scenario=gi_scoped(L"CPP_ScenarioSubsystem",game_instance);
+    if(scenario.ambiguous||!scenario.object)return std::nullopt;
+    return getter<int>(scenario.object,L"GetCurrentChapter");
+}
+std::vector<NativeMapMarker> capture_minimap_markers(UObject* pawn,UObject* game_instance,UObject* minimap_vm,
         std::string_view only_id,std::string_view selected_esper,bool flying) {
     std::vector<NativeMapMarker> result;
     try {
@@ -3821,6 +3838,8 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         }
         const auto units=copied_array<UObject*>(pawn,L"m_InteractMapUnitList",2584,512);
         const auto gimmicks=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
+        std::map<int,std::string> offer_cache;
+        int offers_logged=0;
         for(std::size_t index=0;index<entries.size();++index) {
             const int id=entries[index];
             if(selected&&*selected!=id)continue;
@@ -3848,7 +3867,20 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             FName tag{};std::memcpy(&tag,data+0x70,sizeof tag);
             const auto tag_name=tag.ComparisonIndex?tag.ToString():std::wstring{};
             const char* kind=marker_kind_label(tag_name);
-            if(!tracked_pin&&(!default_display||!kind))continue;
+            // oni19 (TheBlindOni): any entry tied to a Sub quest that hasn't started is a quest offer.
+            // The game marks givers through the minimap's related quest list, not an overhead icon.
+            std::string general_offer;int general_offer_id=-1;
+            if(!tracked_pin&&quest.object)
+                for(const int related_id:*related) {
+                    if(related_id<0)continue;
+                    auto cached=offer_cache.find(related_id);
+                    if(cached==offer_cache.end()) {
+                        const auto q=marker_quest(quest.object,related_id);
+                        cached=offer_cache.emplace(related_id,q&&q->progression==0&&!q->name.empty()?q->name:std::string{}).first;
+                    }
+                    if(!cached->second.empty()){general_offer=cached->second;general_offer_id=related_id;break;}
+                }
+            if(!tracked_pin&&general_offer.empty()&&(!default_display||!kind))continue;
             Call actor_call(field.object,L"GetActorAtId",16,8,8);
             if(!actor_call)throw std::runtime_error("The marker's actor could not be read safely.");
             actor_call.put(0,id);actor_call.invoke(field.object);
@@ -3866,8 +3898,21 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
                 if(quest_offer&&quest_offer->progression==0&&!quest_offer->name.empty())
                     offer_title=trf("{0}. {1}",{quest_offer->name,tr("Chairman")});
             }
+            int offer_quest_id=offer_title.empty()?-1:beyond_the_blue;
+            if(!tracked_pin&&offer_title.empty()&&!general_offer.empty()) {
+                // The person's own name, when the actor carries one, follows the quest's.
+                const auto giver=type==1?field_npc_label(actor):std::string{};
+                offer_title=giver.empty()?trf("{0}. {1}",{general_offer,tr("Quest giver")}):trf("{0}. {1}",{general_offer,giver});
+                offer_quest_id=general_offer_id;
+                // oni27: each offer once per session (it was logged on every minimap read).
+                static std::set<std::string> offers_seen;
+                const auto offer_note="NAV quest offer quest="+std::to_string(general_offer_id)+" type="+std::to_string(type)+
+                    " key="+std::to_string(key)+" actor="+utf8(path(actor));
+                if(offers_seen.size()<400&&offers_seen.insert(offer_note).second)log(offer_note);
+                ++offers_logged;
+            }
             const bool side_quest=tracked_pin||!offer_title.empty();
-            const int marker_quest_id=tracked_pin?*tracked:side_quest?beyond_the_blue:-1;
+            const int marker_quest_id=tracked_pin?*tracked:side_quest?offer_quest_id:-1;
             auto marker_id=blueprints?blueprints_marker:marker_identity_text({side_quest,marker_quest_id,id,type,key});
             const bool titan_rumor=!side_quest&&*map==1000&&type==5&&key==1&&
                 path(actor)==L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_DestAreaBox_C_0";
@@ -3875,7 +3920,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             // On foot only keep the explicit rumor exceptions outside it.
             const bool retained=titan_rumor||
                 (marker_id==selected_esper&&thunderclap_esper_marker(actor));
-            if(!flying&&!tracked_pin&&!edge&&!retained&&!marker_within_minimap_range(
+            if(!flying&&!tracked_pin&&!side_quest&&!edge&&!retained&&!marker_within_minimap_range(
                 std::hypot(position->x-origin->x,position->y-origin->y),projection,zoom,range_x,range_y))continue;
             auto* target=actor;
             auto target_position=*position;
@@ -3958,6 +4003,7 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
             marker.actor=target;
             marker.position=target_position;
             marker.side_quest=side_quest;
+            marker.offer=side_quest&&!tracked_pin;
             marker.destination=destination;
             marker.flight_interaction=flight_interaction;
             marker.interactable=(units&&std::find(units->begin(),units->end(),marker.actor)!=units->end())||
@@ -3969,6 +4015,185 @@ std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_ins
         static NativeProblemDeduplicator reported;
         if(reported.accept(error.what()))log(std::string("STORY INPUT markers unavailable: ")+error.what());
         result.clear();
+    }
+    return result;
+}
+
+// oni21 (TheBlindOni): the way to the tracked Sub quest, read without the minimap. The world map has no
+// minimap, and the tracked quest's own marker only exists on the map it points to, so this routes it the
+// way the main story is routed: the quest's own targets on this map, or the exits whose far side is in (or
+// leads toward) the quest's destination area. No quest relation is needed on the exits themselves.
+namespace {
+// oni23 (TheBlindOni): a Sub quest's QuestData can name only a whole area (the
+// Weapons Factory step lists maps 3130 and 3131). The Sub quest's own request row
+// keeps its steps (RequestSection) with their own destination lists, where the
+// exact thing to examine can be named. Steps whose maps share the current goal
+// maps add their object-level points; nothing is evaluated from the condition text.
+std::vector<FilteredPoint> request_step_points(int request_id,const std::string& title,std::span<const FilteredPoint> goals) {
+    std::vector<FilteredPoint> result;
+    auto* library=UObjectGlobals::StaticFindObject(L"/Script/mucha.Default__CPP_BFL_Request");
+    Call list(library,L"GetRequestList",16,0,16,{},true);
+    static std::string last;
+    auto note=[&](const std::string& text){if(text!=last){last=text;log("NAV side quest steps request="+std::to_string(request_id)+" "+text);}};
+    if(!list){note("unavailable "+list.rejection());return result;}
+    if(!list.struct_array_return(L"/Script/mucha.RequestData",432)){note("unsupported request list layout");return result;}
+    list.invoke(library);
+    const auto header=list.get<NativeArray<std::byte>>(0);
+    if(!valid_native_array(header.data,header.num,header.max,1024)){note("invalid request list");return result;}
+    std::set<int> goal_maps;
+    for(const auto& point:goals)if(point.role==0&&point.map_kind==0)goal_maps.insert(point.map_id);
+    for(int i=0;i<header.num;++i) {
+        const auto* row=header.data+static_cast<std::size_t>(i)*432;
+        if(pod<int>(row,8)!=request_id)continue;
+        const auto name=clean(reinterpret_cast<const FText*>(row+16)->ToString());
+        const std::string name_note=name==title?"":" name="+name;
+        const auto sections=pod<NativeArray<std::byte>>(row,344);
+        if(!valid_native_array(sections.data,sections.num,sections.max,64)){note("invalid steps");return result;}
+        std::string dump;
+        for(int k=0;k<sections.num;++k) {
+            const auto* section=sections.data+static_cast<std::size_t>(k)*80;
+            const auto points=points_at(section,16);
+            dump+=" s"+std::to_string(k)+"=";
+            if(!points){dump+="invalid";continue;}
+            bool shares=false;
+            for(const auto& point:*points) {
+                dump+=std::to_string(point.role)+":"+std::to_string(point.map_kind)+":"+std::to_string(point.map_id);
+                if(point.object_target)dump+="@"+std::to_string(point.object.type)+":"+std::to_string(point.object.id);
+                dump+=",";
+                if(point.map_kind==0&&goal_maps.count(point.map_id))shares=true;
+            }
+            if(!shares)continue;
+            dump+="*";
+            for(const auto& point:*points)
+                if(point.object_target&&point.map_kind==0&&goal_maps.count(point.map_id)&&
+                   std::find(result.begin(),result.end(),point)==result.end())result.push_back(point);
+        }
+        note("steps="+std::to_string(sections.num)+name_note+dump+" added="+std::to_string(result.size()));
+        return result;
+    }
+    note("not in request list");
+    return result;
+}
+std::vector<NativeMapMarker> tracked_quest_route(UObject* pawn,UObject* game_instance) {
+    std::vector<NativeMapMarker> result;
+    auto* world=actor_world(pawn);
+    if(!world)return result;
+    const auto map=current_map(world);
+    if(!map)return result;
+    const auto quest=gi_scoped(L"CPP_QuestSubsystem",game_instance);
+    if(quest.ambiguous||!quest.object)return result;
+    const auto preferred=read<int>(quest.object,L"PreferredQuestId",156);
+    if(!preferred||*preferred<0)return result;
+    const auto entry=marker_quest(quest.object,*preferred);
+    if(!entry||!(entry->progression==1||entry->progression==2))return result;
+    const auto title=entry->name.empty()?entry->subtitle:entry->name;
+    Call row(quest.object,L"FindQuestData",168,160,1,{L"OutData",8,152,L"/Script/mucha.QuestData",
+        L"/Script/mucha.CPP_QuestSubsystem:FindQuestData"});
+    if(!row)return result;
+    row.put(0,*preferred);row.invoke(quest.object);
+    if(!row.get<unsigned char>(160))return result;
+    auto points=quest_points(row.data()+8);
+    if(!points||points->empty()) {
+        static int last=-2;if(last!=*preferred){last=*preferred;log("NAV side quest route quest="+std::to_string(*preferred)+" has no destination points");}
+        return result;
+    }
+    // Only when the quest names no exact thing itself.
+    if(std::none_of(points->begin(),points->end(),[](const auto& p){return p.object_target;}))
+        for(const auto& point:request_step_points(*preferred,title,*points))points->push_back(point);
+    const auto areas=goal_areas(std::span<const FilteredPoint>(*points),native_group_maps);
+    const auto verified=areas?std::span<const GoalArea>(*areas):std::span<const GoalArea>{};
+    const auto field=world_scoped(L"CPP_FieldObjectSubsystem",world);
+    if(field.ambiguous||!field.object)return result;
+    Call list(field.object,L"GetObjectIdList",16,0,16);if(!list)return result;
+    list.invoke(field.object);
+    const auto ids=copy_array(list.get<NativeArray<int>>(0),1024);
+    if(!ids)return result;
+    const auto units=copied_array<UObject*>(pawn,L"m_InteractMapUnitList",2584,512);
+    const auto gimmicks=copied_array<UObject*>(pawn,L"m_pInteractMapGimmickList",2600,512);
+    std::string points_note;
+    for(const auto& point:*points)points_note+=std::to_string(point.role)+":"+std::to_string(point.map_kind)+":"+std::to_string(point.map_id)+",";
+    int direct_count=0,exit_count=0;
+    // Remember the area the player came from, so a quest-tagged door that only
+    // leads back there is never offered as the way forward.
+    static int last_map=-1,previous_map=-1;
+    const bool town=path(world).find(L"/Map/Town/")!=std::wstring::npos;
+    if(*map!=last_map){previous_map=last_map;last_map=*map;}
+    std::string tagged_note;
+    for(const int id:*ids) {
+        Call object(field.object,L"FindObjectData",104,96,1,{L"OutData",8,88,L"/Script/mucha.FieldObjectData",
+            L"/Script/mucha.CPP_FieldObjectSubsystem:FindObjectData"});
+        if(!object)break;
+        object.put(0,id);object.invoke(field.object);if(!object.get<unsigned char>(96))continue;
+        const auto* data=object.data()+8;
+        const auto key=pod<ObjectKey>(data,8);
+        const int related_map=pod<int>(data,24);
+        const bool pointed=point_matches(key,*map,*points);
+        const bool tagged=main_relation(data,*preferred);
+        bool direct=pointed||tagged;
+        if(!direct&&(related_map<=0||!story_exit_advances(*map,related_map,*points,verified)))continue;
+        Call actor_call(field.object,L"GetActorAtId",16,8,8);
+        if(!actor_call)break;
+        actor_call.put(0,id);actor_call.invoke(field.object);
+        auto* actor=actor_call.get<UObject*>(8);
+        if(!live(actor)||actor_world(actor)!=world)continue;
+        bool exit=false;
+        if(!pointed) {
+            // A quest-tagged door is a passage, never the destination itself. Inside
+            // a map-level objective's area it may lead deeper, but not back out.
+            const auto open=story_exit(actor,world);
+            if(open&&*open) {
+                exit=true;direct=false;
+                const bool forward=story_exit_advances(*map,related_map,*points,verified);
+                bool inside=false;
+                for(const auto& area:verified)if(in_area(area,*map)&&in_area(area,related_map))inside=true;
+                // oni27: a town's own doors all carry a town quest's tag ("Reunion" in Sunioo listed
+                // 8 of them); in towns only doors to another map count.
+                const bool keep=forward||(tagged&&inside&&related_map!=previous_map&&!(town&&related_map==*map));
+                tagged_note+=std::to_string(id)+"="+std::to_string(key.type)+":"+std::to_string(key.id)+">"+
+                    std::to_string(related_map)+(keep?"+":"-")+",";
+                if(!keep)continue;
+            } else if(!tagged) continue;
+            else tagged_note+=std::to_string(id)+"="+std::to_string(key.type)+":"+std::to_string(key.id)+":"+
+                utf8(actor->GetClassPrivate()->GetNamePrivate().ToString())+",";
+        }
+        const auto position=tracked_actor_position(actor);
+        if(!position||!finite_point(*position))continue;
+        NativeMapMarker marker;
+        marker.id="side-quest-leg:"+std::to_string(*preferred)+":"+std::to_string(id);
+        std::string what=exit?"Passage":key.type==1?field_npc_label(actor):"Destination";
+        if(what.empty()||what=="Local resident")what="Contact";
+        marker.label=trf("{0}. {1}",{title,tr(what)});
+        marker.actor=actor;marker.position=*position;
+        marker.side_quest=true;marker.destination=exit;
+        marker.interactable=(units&&std::find(units->begin(),units->end(),actor)!=units->end())||
+            (gimmicks&&std::find(gimmicks->begin(),gimmicks->end(),actor)!=gimmicks->end());
+        result.push_back(std::move(marker));
+        (exit?exit_count:direct_count)++;
+    }
+    // The quest's own people and things come before passages.
+    std::stable_partition(result.begin(),result.end(),[](const auto& m){return !m.destination;});
+    static std::string last;
+    const auto note="NAV side quest route quest="+std::to_string(*preferred)+" map="+std::to_string(*map)+" points="+points_note+
+        " direct="+std::to_string(direct_count)+" exits="+std::to_string(exit_count)+" came_from="+std::to_string(previous_map)+
+        " tagged="+tagged_note;
+    if(note!=last){last=note;log(note);}
+    return result;
+}
+}
+
+std::vector<NativeMapMarker> capture_map_markers(UObject* pawn,UObject* game_instance,UObject* minimap_vm,
+        std::string_view only_id,std::string_view selected_esper,bool flying) {
+    const bool leg_selected=only_id.rfind("side-quest-leg:",0)==0;
+    auto result=minimap_vm&&!leg_selected?capture_minimap_markers(pawn,game_instance,minimap_vm,only_id,selected_esper,flying):std::vector<NativeMapMarker>{};
+    if(!only_id.empty()&&!leg_selected)return result;
+    const bool tracked_here=std::any_of(result.begin(),result.end(),[](const auto& m){return m.side_quest&&!m.offer;});
+    if(tracked_here)return result;
+    try {
+        for(auto& leg:tracked_quest_route(pawn,game_instance))
+            if(!leg_selected||leg.id==only_id)result.push_back(std::move(leg));
+    } catch(const std::exception& error) {
+        static NativeProblemDeduplicator reported;
+        if(reported.accept(error.what()))log(std::string("NAV side quest route unavailable: ")+error.what());
     }
     return result;
 }

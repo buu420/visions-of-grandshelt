@@ -124,7 +124,11 @@ if(WIN32 AND BUILD_NATIVE_MOD)
     endif()
   endforeach()
   # Apply the exact-prologue fallback to build copies of the pinned sources.
+  option(RESONANCE_MINHOOK_PREPATCHED "MINHOOK_SDK/src already has cmake/minhook-exact-prologue.patch applied" OFF)
+  option(RESONANCE_MOD_ONLY "Build only the ResonanceAccess.dll mod (no loader or tests)" OFF)
+  if(NOT RESONANCE_MINHOOK_PREPATCHED)
   find_package(Git REQUIRED)
+  endif()
   set(minhook_local "${CMAKE_CURRENT_BINARY_DIR}/minhook")
   set(minhook_patch "${CMAKE_CURRENT_SOURCE_DIR}/cmake/minhook-exact-prologue.patch")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${minhook_patch}")
@@ -133,12 +137,14 @@ if(WIN32 AND BUILD_NATIVE_MOD)
   configure_file("${MINHOOK_SDK}/src/hook.c" "${minhook_local}/hook.c" COPYONLY)
   configure_file("${MINHOOK_SDK}/src/trampoline.h" "${minhook_local}/trampoline.h" COPYONLY)
   configure_file("${MINHOOK_SDK}/src/trampoline.c" "${minhook_local}/trampoline.c" COPYONLY)
+  if(NOT RESONANCE_MINHOOK_PREPATCHED)
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env --unset=GIT_DIR --unset=GIT_WORK_TREE
       "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
       "${GIT_EXECUTABLE}" apply --whitespace=error-all "${minhook_patch}"
     WORKING_DIRECTORY "${minhook_local}"
     COMMAND_ERROR_IS_FATAL ANY)
+  endif()
   add_library(resonance_minhook STATIC "${minhook_local}/buffer.c" "${minhook_local}/hook.c" "${minhook_local}/trampoline.c" "${MINHOOK_SDK}/src/hde/hde64.c")
   target_include_directories(resonance_minhook PUBLIC "${MINHOOK_SDK}/include" PRIVATE "${MINHOOK_SDK}/src")
   set(RESONANCE_BEACON_BANK "${CMAKE_CURRENT_SOURCE_DIR}/assets/beacon/route-beacon.bin")
@@ -157,18 +163,21 @@ if(WIN32 AND BUILD_NATIVE_MOD)
   add_library(ResonanceAccess SHARED src/Mod.cpp src/UnrealReader.cpp src/Speech.cpp src/NarrationOutput.cpp src/NavigationInput.cpp src/NarrationInput.cpp src/StoryInput.cpp src/AreaInput.cpp src/TutorialInput.cpp src/ControllerInput.cpp src/Version.rc)
   target_sources(ResonanceAccess PRIVATE src/LanguageInput.cpp src/DialogueSource.cpp)
   target_sources(ResonanceAccess PRIVATE src/DirectNavigation.cpp src/BattleInput.cpp src/NativeWalking.cpp src/AccessibilityMenu.cpp
-    src/EquipmentInput.cpp src/UnrealApi.cpp src/EngineHooks.cpp src/RouteBeaconOutput.cpp "${beacon_resource}")
+    src/EquipmentInput.cpp src/UnrealApi.cpp src/EngineHooks.cpp src/RouteBeaconOutput.cpp src/DualSenseHaptics.cpp "${beacon_resource}")
   # The logged and file versions come from project(); "-dev" marks the reader build players report.
   file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/version/ResonanceVersion.h" @ONLY CONTENT [[#pragma once
 #define RESONANCE_VERSION_NUMBERS @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
 #define RESONANCE_FILE_VERSION "@PROJECT_VERSION@.0"
-#define RESONANCE_PRODUCT_VERSION "@PROJECT_VERSION@-dev"
+#define RESONANCE_PRODUCT_VERSION "@PROJECT_VERSION@-dev-oni27"
 ]])
   target_include_directories(ResonanceAccess PRIVATE "${PRISM_SDK}/include" generated "${CMAKE_CURRENT_BINARY_DIR}/version")
   target_compile_definitions(ResonanceAccess PRIVATE NOMINMAX UNICODE _UNICODE)
   target_compile_options(ResonanceAccess PRIVATE /W4 /permissive- /utf-8 /wd4100 /wd4324)
   target_link_libraries(ResonanceAccess PRIVATE resonance_core resonance_minhook bcrypt ole32 user32 winmm)
   set_target_properties(ResonanceAccess PROPERTIES OUTPUT_NAME ResonanceAccess)
+  if(RESONANCE_MOD_ONLY)
+    return()
+  endif()
   add_library(ResonanceReloadedHost SHARED tools/reloaded/ReloadedHost.cpp)
   target_compile_definitions(ResonanceReloadedHost PRIVATE NOMINMAX UNICODE _UNICODE)
   target_link_libraries(ResonanceReloadedHost PRIVATE shell32 ole32 uuid)

@@ -1,6 +1,8 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <mmsystem.h>
 #include "resonance/UnrealReader.hpp"
+#include "resonance/DualSenseHaptics.hpp"
 #include "resonance/NavigationInput.hpp"
 #include "resonance/StoryInput.hpp"
 #include "resonance/AreaInput.hpp"
@@ -40,6 +42,10 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <cctype>
+#include <fstream>
+#include <sstream>
+#include <filesystem>
 #include <unordered_map>
 
 namespace resonance {
@@ -293,6 +299,199 @@ template<class T> std::optional<T> getter(UObject* o,const wchar_t* name,int siz
 }
 UObject* get_object(UObject* o,const wchar_t* name) { auto p=getter<UObject*>(o,name); return p&&valid(*p)?*p:nullptr; }
 bool get_bool(UObject* o,const wchar_t* name,bool fallback=false) { return getter<bool>(o,name).value_or(fallback); }
+// ---- TheBlindOni: controller feedback (oni15 rumble, oni16 every cue, oni17 PS5 fine haptics) ----
+// Two outputs, never both at once (rumble takes a DualSense's motors away from its sound path):
+// - PS5 DualSense on USB with "PS5 fine haptics" on: short felt tones on its motor channels
+//   (DualSenseHaptics). Each cue has its own pitch and rhythm, from the research in
+//   Downloads\Rumble Music Haptics: touch is keenest near 250 Hz and tells apart only a few pitches,
+//   so cues differ by pitch band (80 rough / 150 / 250 / 300), count of taps, and left/right.
+// - Otherwise: the game's own rumble path, PlayerController.PlayDynamicForceFeedback.
+// Every cue follows the menu: Controller vibration, Vibration strength, and its own on/off.
+namespace haptics {
+enum class Kind { Beacon, Nearby, Wall, Landing, Battle, General };
+struct State { std::optional<RouteBeaconCue> cue; NavigationMode mode{NavigationMode::Off}; ULONGLONG next{};
+               int uuid{0x4E530000}; UObject* controller{}; bool failed{}, logged{}, fine_logged{};
+               ULONGLONG second_tap{}; bool second_left{true},second_right{true}; float second_strength{.3f};
+               std::set<std::string> close_by; std::array<bool,4> wall{}; bool can_land{}; int actor{-1};
+               AudioSettings settings; };
+State& state() {static State value;return value;}
+void configure(const AudioSettings& settings) {
+    state().settings=settings;
+    if(settings.haptics_enabled&&settings.haptic_fine)DualSenseHaptics::instance().start();
+    DualSenseHaptics::instance().set_strength(static_cast<float>(settings.haptic_strength)/100.f);
+}
+bool allowed(Kind kind) {
+    const auto& s=state().settings;
+    if(!s.haptics_enabled||s.haptic_strength<=0)return false;
+    switch(kind) {
+    case Kind::Beacon:return s.haptic_beacon;
+    case Kind::Nearby:return s.haptic_nearby;
+    case Kind::Wall:return s.haptic_walls;
+    case Kind::Landing:return s.haptic_landing;
+    case Kind::Battle:return s.haptic_battle;
+    default:return true;
+    }
+}
+bool fine() {
+    const auto& s=state().settings;
+    if(!s.haptic_fine)return false;
+    const bool ready=DualSenseHaptics::instance().available();
+    if(ready&&!state().fine_logged){state().fine_logged=true;log("HAPTIC using PS5 fine haptics on "+DualSenseHaptics::instance().device_name());}
+    return ready;
+}
+UObject* controller() {
+    auto& st=state();
+    if(valid(st.controller))return st.controller;
+    st.controller=nullptr;
+    for(auto* candidate:find(L"PlayerController"))
+        if(valid(candidate)&&get_bool(candidate,L"IsLocalPlayerController")){st.controller=candidate;break;}
+    return st.controller;
+}
+void rumble(float intensity,float seconds,bool left,bool right) {
+    auto& st=state();
+    if(st.failed||(!left&&!right))return;
+    auto* pc=controller();
+    if(!pc)return;
+    Call call(pc,L"PlayDynamicForceFeedback",40,-1);
+    if(!call){st.failed=true;log("HAPTIC PlayDynamicForceFeedback unavailable");return;}
+    const float scaled=std::clamp(intensity*static_cast<float>(st.settings.haptic_strength)/70.f,0.f,1.f);
+    call.put<float>(0,scaled);call.put<float>(4,seconds);
+    call.put<bool>(8,left);call.put<bool>(9,left);call.put<bool>(10,right);call.put<bool>(11,right);
+    call.put<std::uint8_t>(12,0);                        // EDynamicForceFeedbackAction::Start
+    call.put<int>(16,-1);call.put<int>(20,++st.uuid);     // LatentActionInfo: Linkage, UUID
+    call.put<std::uint64_t>(24,0);call.put<UObject*>(32,pc); // ExecutionFunction None, CallbackTarget
+    call.invoke(pc);
+    if(!st.logged){st.logged=true;log("HAPTIC first rumble pulse sent");}
+}
+// One cue: the fine version when a DualSense is ready, else the rumble version (with an optional second tap).
+void cue(Kind kind,const std::vector<HapticNote>& notes,float intensity,float seconds,bool left,bool right,
+         int second_tap_ms=0,float second_strength=0) {
+    if(!allowed(kind))return;
+    if(fine()){DualSenseHaptics::instance().play(notes);return;}
+    rumble(intensity,seconds,left,right);
+    if(second_tap_ms>0) {
+        auto& st=state();
+        st.second_tap=GetTickCount64()+second_tap_ms;
+        st.second_left=left;st.second_right=right;st.second_strength=second_strength>0?second_strength:intensity;
+    }
+}
+// Left and right motor levels for a direction (0 ahead, positive right): a smooth pan, both full ahead.
+void pan(double az,float& left,float& right) {
+    const double s=std::sin(az*3.141592653589793/180.);
+    left=static_cast<float>(std::clamp(1.-s,0.,1.));right=static_cast<float>(std::clamp(1.+s,0.,1.));
+}
+void side(double az,bool& left,bool& right) {
+    left=az<=-20.||std::abs(az)>=135.;
+    right=az>=20.||std::abs(az)>=135.;
+    if(!left&&!right)left=right=true;
+}
+void beacon(const NavigationUpdate& update,bool muted) {
+    auto& st=state();
+    const bool was_on=st.mode!=NavigationMode::Off;
+    st.mode=muted?NavigationMode::Off:update.mode;
+    st.cue=muted?std::nullopt:update.beacon;
+    if(muted)return;
+    if(update.reached_target)                                                   // arrived: a rising pair
+        cue(Kind::Beacon,{{0,200,.12},{.13,300,.18}},.8f,.25f,true,true);
+    else if(was_on&&update.mode==NavigationMode::Off)                          // stopped early: two low taps
+        cue(Kind::Beacon,{{0,100,.05,.6f,.6f},{.12,100,.05,.6f,.6f}},.25f,.05f,true,true,140,.25f);
+}
+void proximity(const FieldAudioFrame& frame) {
+    auto& st=state();
+    std::set<std::string> close;
+    for(std::size_t kind=0;kind<frame.entities.size();++kind)
+        for(const auto& item:frame.entities[kind]) {
+            const bool npc=item.kind==FieldCueKind::Npc;
+            if(item.distance_metres>(npc?1.4:1.6))continue;
+            const auto key=(npc?"n:":"i:")+item.id;
+            close.insert(key);
+            if(st.close_by.contains(key))continue;
+            bool left,right;side(item.azimuth_degrees,left,right);
+            float l,r;pan(item.azimuth_degrees,l,r);
+            if(npc)cue(Kind::Nearby,{{0,150,.05,l*.6f,r*.6f}},.2f,.04f,left,right);                       // a person: one soft mid tap
+            else cue(Kind::Nearby,{{0,300,.04,l*.8f,r*.8f},{.09,300,.04,l*.8f,r*.8f}},.35f,.05f,left,right,110); // something to use: two bright taps
+        }
+    st.close_by=std::move(close);
+    for(std::size_t i=0;i<frame.walls.size();++i) {
+        const auto& wall=frame.walls[i];
+        const bool touching=wall&&wall->distance_metres<=.6;
+        const bool clear=!wall||wall->distance_metres>=.9;
+        if(touching&&!st.wall[i]) {
+            st.wall[i]=true;
+            bool left,right;side(wall->azimuth_degrees,left,right);
+            float l,r;pan(wall->azimuth_degrees,l,r);
+            cue(Kind::Wall,{{0,80,.09,l,r,.9}},.45f,.09f,left,right);                  // a wall: a low rough bump
+        } else if(clear)st.wall[i]=false;
+    }
+}
+void landing(std::optional<bool> can) {
+    auto& st=state();
+    const bool now=can==true;
+    if(now&&!st.can_land)cue(Kind::Landing,{{0,120,.15},{.22,120,.15}},.7f,.12f,true,true,200,.7f); // long low double
+    st.can_land=now;
+}
+void battle_turn(const BattleFrame& battle) {
+    auto& st=state();
+    if(!battle.active){st.actor=-1;return;}
+    if(battle.actor==st.actor)return;
+    st.actor=battle.actor;
+    for(const auto& unit:battle.units)
+        if(unit.id==battle.actor&&unit.side==BattleSide::Ally)
+            cue(Kind::Battle,{{0,250,.05},{.1,300,.06}},.4f,.06f,true,true,120);       // your turn: up-step pair
+}
+void grind(bool entering) {
+    if(entering)cue(Kind::General,{{0,150,.07},{.09,200,.07},{.18,250,.1}},.6f,.2f,true,true); // three rising
+    else cue(Kind::General,{{0,200,.05,.5f,.5f}},.2f,.05f,true,true);
+}
+// Haptic Vision "rail" (idea 11): nothing while you walk toward the guide's next point; drift off it and
+// the hand on the side you are drifting to gets gravel, once a step. Only while walking.
+struct Rail { std::optional<Vec3> last; ULONGLONG at{}; unsigned seed{12345}; };
+Rail& rail_state() {static Rail value;return value;}
+void rail(std::optional<Vec3> feet,double scale,ULONGLONG now) {
+    auto& st=state();auto& r=rail_state();
+    if(!feet||scale<=0){r.last.reset();return;}
+    if(r.last&&now-r.at<350)return;
+    const auto prev=r.last;const auto prev_at=r.at;
+    r.last=feet;r.at=now;
+    if(!prev||st.mode==NavigationMode::Off||!st.cue)return;
+    const double dx=feet->x-prev->x,dy=feet->y-prev->y;
+    const double speed=std::sqrt(dx*dx+dy*dy)/scale/std::max(.05,(now-prev_at)/1000.);
+    const double az=st.cue->azimuth_degrees;
+    if(speed<.8||std::abs(az)<30.||std::abs(az)>=135.)return;
+    const bool drift_left=az>0;  // the point is to the right, so you are going left of it
+    const float level=static_cast<float>(std::clamp((std::abs(az)-30.)/60.,.35,1.));
+    std::vector<HapticNote> grains;
+    for(int i=0;i<7;++i) {
+        r.seed=r.seed*1103515245u+12345u;const double u=(r.seed>>8&0xffff)/65535.;
+        r.seed=r.seed*1103515245u+12345u;const double v=(r.seed>>8&0xffff)/65535.;
+        const float g=level*static_cast<float>(.4+.6*v);
+        grains.push_back({i*.022,80.+220.*u,.008+.017*v,drift_left?g:0.f,drift_left?0.f:g,.5});
+    }
+    cue(Kind::Beacon,grains,.25f*level,.07f,drift_left,!drift_left);
+}
+void tick(std::optional<Vec3> feet={},double scale=100.) {
+    auto& st=state();
+    const auto now=GetTickCount64();
+    rail(feet,scale,now);
+    if(st.second_tap&&now>=st.second_tap) {
+        st.second_tap=0;
+        rumble(st.second_strength,.05f,st.second_left,st.second_right);
+        st.second_left=st.second_right=true;st.second_strength=.3f;
+    }
+    if(st.mode==NavigationMode::Off||!st.cue)return;
+    if(now<st.next)return;
+    const double metres=std::isfinite(st.cue->remaining_metres)?std::max(0.,st.cue->remaining_metres):30.;
+    st.next=now+route_beacon_interval_ms(metres);
+    const double az=st.cue->azimuth_degrees;
+    const float close=static_cast<float>(1.-std::min(1.,metres/30.));
+    const float strength=.3f+.4f*close;
+    bool left,right;side(az,left,right);
+    float l,r;pan(az,l,r);
+    const float level=.55f+.45f*close;
+    if(std::abs(az)>=135.)cue(Kind::Beacon,{{0,150,.12,level*.8f,level*.8f}},strength*.8f,.14f,true,true); // behind: longer and lower
+    else cue(Kind::Beacon,{{0,250,.06,l*level,r*level}},strength,std::abs(az)<20.?.06f:.07f,left,right);  // otherwise: panned to the target
+}
+}
 std::optional<int> saved_description_slot(UObject* manager,std::int64_t stamp) {
     const auto count=getter<int>(manager,L"GetSaveSlotNum");
     if(!count||*count<=0||*count>128||stamp<=0)return {};
@@ -1495,9 +1694,29 @@ constexpr std::size_t story_category=5;
 constexpr std::size_t destination_category=6;
 constexpr std::size_t markers_category=7;
 constexpr std::size_t side_quests_category=8;
-constexpr std::array<const char*,9> target_categories={
-    "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests"};
-constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category};
+// Quest givers (TheBlindOni): the minimap entries that start a Sub quest not taken yet (oni19). It is a
+// area category like People, placed last so the marker categories keep their numbers.
+constexpr std::size_t quest_givers_category=9;
+// Airship lists (TheBlindOni): EXP, MRP and gil grind spots and Espers.
+constexpr std::size_t exp_spots_category=10,mrp_spots_category=11,gil_spots_category=12,espers_category=13;
+constexpr bool airship_list_category(std::size_t category) {return category>=exp_spots_category&&category<=espers_category;}
+// The airship lists also work on foot on the world map (oni7), through the marker code.
+constexpr bool marker_category(std::size_t category) {
+    return category==markers_category||category==side_quests_category||category==quest_givers_category||airship_list_category(category);
+}
+bool ground_marker_matches(const NativeMapMarker& marker,std::size_t category) {
+    if(airship_list_category(category))return marker.hidden&&marker.hidden_kind==static_cast<int>(category-exp_spots_category+1);
+    if(marker.hidden)return false;
+    // oni19: Quest givers are the minimap's sub-quest offers (the game has no overhead quest icon).
+    if(category==quest_givers_category)return marker.offer;
+    if(category==side_quests_category)return marker.side_quest&&!marker.offer;
+    return !marker.side_quest;
+}
+constexpr std::array<const char*,14> target_categories={
+    "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests",
+    "Quest givers","EXP spots","MRP spots","Gil spots","Espers"};
+constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category,
+    exp_spots_category,mrp_spots_category,gil_spots_category,espers_category};
 struct Target { TargetSnapshot snapshot; UObject* actor; double distance;std::size_t category;std::wstring type;std::optional<Vec3> position;bool story{};std::string story_detail; };
 std::optional<StorySpatialContext> story_spatial_context(UObject* pawn) {
     auto* world=actor_world(pawn);
@@ -1580,6 +1799,7 @@ std::vector<NativeMapMarker> presented_map_markers(UObject* pawn,std::string_vie
         if(model&&model!=vm)return {};
         model=vm;
     }
+    // oni21: without a minimap (the world map) the tracked side quest is still routed.
     // A hidden minimap suppresses ordinary icons. The player's tracked
     // Journal step can still have a live, marked objective in the field.
     return capture_map_markers(pawn,instance,model,only_id,selected_esper,flying);
@@ -6309,6 +6529,34 @@ std::optional<NativeRoute> town_ladder_landing_route(UObject* pawn,UObject* targ
     return capsule_route(pawn,target,library,mesh,start,*floor,axes,scale,approach,ground_check,path_id,room);
 }
 
+// oni24: exits in places Buu's mod hasn't been taught, where walking as far as a partial path goes is
+// the best guidance there is. Dragon's Maw (map 3010) only, for now.
+bool partial_leg_exit(UObject* target) {
+    return target&&path(target).starts_with(L"/Game/Map/Dng/01Gra/01Gra_41/");
+}
+// oni25 (TheBlindOni asked for it): the far exit of Dragon's Maw leads to the islet with the best
+// grind spots. Starting automatic walking to it places the party leader in its trigger instead.
+constexpr auto dragons_maw_island_exit=
+    L"/Game/Map/Dng/01Gra/01Gra_41/GD/Dng_01Gra_41_GD.Dng_01Gra_41_GD:PersistentLevel.BP_MapTransitionTrigger_C_1";
+bool dragons_maw_island_exit_target(UObject* target) {
+    return target&&path(target)==dragons_maw_island_exit;
+}
+std::optional<bool> teleport_actor(UObject* actor,Vec3 to) {
+    if(!valid(actor))return {};
+    auto* function=actor->GetFunctionByNameInChain(L"K2_TeleportTo");
+    alignas(16) std::array<std::byte,0x40> params{};
+    if(!function||path(function)!=L"/Script/Engine.Actor:K2_TeleportTo"||
+       function->GetParmsSize()>static_cast<int>(params.size())||function->GetPropertiesSize()>static_cast<int>(params.size())||
+       !native_struct_shape(function,{{L"DestLocation",0,24},{L"DestRotation",0x18,24}}))return {};
+    auto* returned=function->GetReturnProperty();
+    if(!returned||returned->GetOffset_Internal()!=0x30||returned->GetSize()!=1)return {};
+    const auto rotation=getter<std::array<double,3>>(actor,L"K2_GetActorRotation");
+    std::memcpy(params.data(),&to,sizeof(Vec3));
+    if(rotation)std::memcpy(params.data()+0x18,rotation->data(),24);
+    stage="island skip teleport";
+    actor->ProcessEvent(function,params.data());
+    return params[0x30]!=std::byte{0};
+}
 std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason,std::uint64_t path_id,UObject* alternate=nullptr,bool log_query=true,
         bool town_collision=false,AreaRouteProbes* browse_probes=nullptr,bool quest_marker=false) {
@@ -7258,6 +7506,7 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     const auto offset_radius=swept_default&&ground_check?
         getter<float>(object(p,L"CapsuleComponent"),L"GetScaledCapsuleRadius"):std::nullopt;
     const direct_nav::CornerOffset corner_offset{offset_radius.value_or(0.f),*scale};
+    std::vector<Vec3> best_partial;double best_partial_left=0;
     const auto query=[&](Vec3 goal,ActivationAnchor anchor,bool face_center=false) {
         if(!current_walking_mesh(p,library,mesh))return direct_nav::Path{.reason="The current walking mesh changed before pathfinding."};
         stage="direct native walking path";
@@ -7281,6 +7530,11 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             }
         }
         if(!current_walking_mesh(p,library,mesh))return direct_nav::Path{.reason="The current walking mesh changed during pathfinding."};
+        if(result.partial&&result.partial_points.size()>=2) {
+            const auto end=result.partial_points.back();
+            const double left=std::hypot(end.x-goal.x,end.y-goal.y,end.z-goal.z);
+            if(best_partial.empty()||left<best_partial_left){best_partial=result.partial_points;best_partial_left=left;}
+        }
         return result;
     };
     std::optional<double> arrival_metres;
@@ -7518,6 +7772,27 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             if(!native.valid)native.reason=trial.valid?"No supported capsule overlap at this exit could be verified.":std::move(trial.reason);
         }
     }
+    if(transition&&!native.valid&&!best_partial.empty()&&partial_leg_exit(target)) {
+        // oni24 (TheBlindOni): Dragon's Maw isn't taught, and the game's path to the far exit
+        // stops short (a boss, a gate, a jump). Walk as far as the game's own path goes.
+        const auto end=best_partial.back();
+        const double walk=std::hypot(end.x-start->x,end.y-start->y,end.z-start->z);
+        static std::string last_leg;
+        const auto note="target="+utf8(path(target))+" from="+coordinates(*start)+" end="+coordinates(end)+
+            " walk_m="+std::to_string(walk / *scale)+" left_m="+std::to_string(best_partial_left / *scale);
+        if(walk>*scale*3.) {
+            if(current_walking_mesh(p,library,mesh)) {
+                auto leg=direct_nav::find_path(direct_navigation_api(),p,library,mesh,*start,end);
+                if(leg.valid&&current_walking_mesh(p,library,mesh)) {
+                    if(log_query&&note!=last_leg){last_leg=note;log("NAV partial leg "+note);}
+                    native=std::move(leg);box.reset();has_activation_goal=false;endpoint.reset();
+                }
+            }
+        } else {
+            if(log_query&&note!=last_leg){last_leg=note;log("NAV partial leg ends here "+note);}
+            return fail("The game's walking path ends here, short of this exit. A boss, a closed gate or a jump may be in the way.");
+        }
+    }
     if(!activation_target&&native.partial) {
         // Rain's room and the hall have separate walking surfaces. Verify the
         // requested target is reachable from the hall side before offering the
@@ -7527,6 +7802,27 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             const auto onward=direct_nav::find_path(direct_navigation_api(),p,library,mesh,*leg->hall_side,destination);
             if(onward.valid&&current_walking_mesh(p,library,mesh))
                 return route_on_mesh(p,leg->actor,leg->position,ground_check,reason,path_id,alternate,log_query);
+        }
+    }
+    if(!native.valid&&!best_partial.empty()) {
+        // oni27 (TheBlindOni): "there are plenty of areas where the navi cuts off if you try to
+        // explore". Anywhere the game's path stops short, walk as far as it goes (oni24 did this
+        // only in Dragon's Maw) and say so where it ends. Buu's own special legs above go first.
+        const auto end=best_partial.back();
+        const double walk=std::hypot(end.x-start->x,end.y-start->y,end.z-start->z);
+        static std::string last_partial;
+        const auto note="target="+utf8(path(target))+" from="+coordinates(*start)+" end="+coordinates(end)+
+            " walk_m="+std::to_string(walk / *scale)+" left_m="+std::to_string(best_partial_left / *scale);
+        if(walk<=*scale*3.) {
+            if(log_query&&note!=last_partial){last_partial=note;log("NAV partial leg ends here "+note);}
+            return fail("The game's walking path ends here, short of the target. A jump, a closed way or a ledge may be in the way.");
+        }
+        if(current_walking_mesh(p,library,mesh)) {
+            auto leg=direct_nav::find_path(direct_navigation_api(),p,library,mesh,*start,end);
+            if(leg.valid&&current_walking_mesh(p,library,mesh)) {
+                if(log_query&&note!=last_partial){last_partial=note;log("NAV partial leg "+note);}
+                native=std::move(leg);box.reset();has_activation_goal=false;endpoint.reset();
+            }
         }
     }
     if(!native.valid){if(reason)*reason=native.reason;return {};}
@@ -7744,6 +8040,8 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
 }
 bool area_target_reachable(UObject* pawn,const AreaTarget& target,AreaRouteProbes* browse_probes) {
     if(target.snapshot.interactable)return true;
+    // oni25: Dragon's Maw's exits always stay listed, so the island skip can be picked from anywhere.
+    if(partial_leg_exit(target.actor)&&is(target.actor,L"/Script/mucha.CPP_MapTransitionTrigger"))return true;
     const auto map=passage_map(pawn);
     const auto section=map!=PassageMap::Other?capture_walking_section(pawn,false):std::nullopt;
     const auto location=section?capture_walking_section(target.actor,false,target.position):std::nullopt;
@@ -8260,6 +8558,7 @@ void UnrealReader::navigation_output(const NavigationUpdate& update,bool passive
         beacon_.publish(NavigationMode::Off,{});
     else
         beacon_.publish(update.mode,update.beacon);
+    haptics::beacon(update,description_busy_||controller_start_pending_);
     if(update.mode!=NavigationMode::Automatic) {
         navigation_input_path_id_=0;
         navigation_start_wait_until_=0;
@@ -8337,6 +8636,502 @@ void UnrealReader::apply_story_update(const StoryUpdate& update) {
     target_id_.clear();target_type_.clear();
     for(auto& [key,selection]:navigation_selections_)selection.targets[story_category].clear();
 }
+// ---- TheBlindOni: airship lists (grind spots, Espers) and landing search ----
+// Each entry lands you by a named world-map entrance (its live destination map).
+// exit (oni27): an exact world-map entrance instead of a destination map, for event-only places
+// you fly into and then use the airship's Interact (Ifrit's vortex).
+struct AirshipPlace { int map; int kind; const char* label; const wchar_t* exit=nullptr; };
+constexpr int exp_kind=1,mrp_kind=2,gil_kind=3,esper_kind=4;
+constexpr std::array airship_places{
+    AirshipPlace{10058,exp_kind,"Metal Cactuars by Jotunn Cave, Shiva's Island. Enemies about level 37. Use hits that can't miss, like Barrage."},
+    AirshipPlace{10235,exp_kind,"Metal Cactuars by the Sanctum of Vaan."},
+    AirshipPlace{2050,exp_kind,"Metal Minituars in the valley by the Dwarven Forge. 2,500 EXP each."},
+    AirshipPlace{3240,exp_kind,"Tonberries inside Gronoa Shrine. 14,400 EXP a group, about 1 fight in 8. Chapter 6 area."},
+    AirshipPlace{3010,exp_kind,"Metal Gigantuars, 150,000 EXP each, on the islet past Dragon’s Maw. Dragon’s Maw is a level 52 dungeon; land by its entrance and go through."},
+    AirshipPlace{10227,mrp_kind,"Cactuars west of the Sanctum of Onion Knight. Guides call these encounters guaranteed. About 220 MRP each, weak to Water and Ice."},
+    AirshipPlace{10232,mrp_kind,"Cactuars around the Sanctum of Y’shtola, best just south of it. Weak to Water and Ice."},
+    AirshipPlace{3250,mrp_kind,"Gigantuars north of Sanctissimus Shrine, Gronoa. Not confirmed by your fights yet. 600 MRP each, weak to Ice and Water."},
+    AirshipPlace{10062,mrp_kind,"Gigantuars northeast of Catacumba Cave, Gronoa. Rare here: the game data says about 1 fight in 38. The Gronoa field 12 entry is about 1 in 10."},
+    AirshipPlace{3010,mrp_kind,"Gigantuars on the islet past Dragon’s Maw, Pharm: about 1 fight in 3, the best rate in the game. Dragon’s Maw is a level 52 dungeon; land by its entrance and go through."},
+    AirshipPlace{2140,gil_kind,"Gil Snappers in the fields of Mysidia, by the Village of Sunioo. 13,000 gil each, level 36, weak only to Ice. The best Mysidia zone gives one about every 3 fights, the others about 1 in 25. Not confirmed by your fights yet."},
+    AirshipPlace{2070,gil_kind,"Mini Gil Snappers around Olderion. 1,500 gil each, level 18, weak to Ice."},
+    AirshipPlace{3010,gil_kind,"King Gil Snappers, 28,000 gil each, on the islet past Dragon’s Maw. Weak only to Ice. Land by Dragon’s Maw and go through."},
+    AirshipPlace{10218,esper_kind,"Sephiroth. Optional boss in Whirlpool Hollow, under a whirlpool at sea in Grandshelt, by the great bridge between its two islands. Land the airship on the whirlpool, go in, and use the Vision Crystal to start the fight; you can leave if you aren't ready. Level 45, 250,000 HP. Heartless Angel drops the whole party to 1 HP, so keep a party heal ready. In his last phase he is weak to Light and absorbs Dark. Winning gives his Vision."},
+    AirshipPlace{10051,esper_kind,"Titan. Sealed rock northeast of Marauder Cave. First win Fledgling League battle 5 at the Colosseum for the Gaia Hammer. Use it on the rock, then fight Titan: level 30, weak to Wind, immune to Earth."},
+    AirshipPlace{-1,esper_kind,"Ifrit. The fiery vortex over the volcano west of the Sanctum of Y’shtola. Fly into it with the airship and don't land; when the airship's Interact comes up, use it and choose Of Course I Am. Level 33, weak to Water, immune to Fire.",
+        L"/Game/Map/Wld/GD/Wld_GD.Wld_GD:PersistentLevel.BP_MapTransitionTrigger_C_3"},
+    AirshipPlace{2070,esper_kind,"Leviathan. In Olderion, talk to Nichol for the side quest Nichol's Duty; Quest givers lists him. No fight."},
+    AirshipPlace{10058,esper_kind,"Shiva. Icy vortex west of Jotunn Cave, in the snowstorm. The Sunioo innkeeper marks it on your map. Touch it and choose Challenge. Level 35, weak to Fire, absorbs Ice."},
+    AirshipPlace{10060,esper_kind,"Odin. Bladerain Stele, east Gronoa, chapter 6. Fina needs Holy. Examine the tablet to start Iron Splitter, win at the second stele south of the Gronoa Shrine crossroads, then take the Broken Sword Blade to the NPC in the north room of the Nameless Ruins. Level 45, weak to Lightning."},
+    AirshipPlace{2130,esper_kind,"Bahamut. After the other 8 Espers and the Aether fight in chapter 7, talk to Evan aboard the airship and choose Yes. Recommended level 50."}};
+// Places where you actually fought grind enemies, saved next to the mod.
+// zones: the game's encounter zones (CPP_MapEncountCollision m_Id) the spot stands in (oni10).
+struct FoundSpot { int kind; std::string enemy; Vec3 position; std::vector<int> zones; bool zones_known{}; };
+std::vector<FoundSpot>& found_spots() {static std::vector<FoundSpot> spots;return spots;}
+std::filesystem::path& found_spots_file() {static std::filesystem::path file;return file;}
+int grind_kind(std::string name) {
+    while(name.size()>2&&name[name.size()-2]==' '&&std::isupper(static_cast<unsigned char>(name.back())))name.resize(name.size()-2);
+    if(name.find("Gil Snapper")!=std::string::npos)return gil_kind;
+    if(name.starts_with("Metal ")||name.find("Tonberry")!=std::string::npos)return exp_kind;
+    if(name.find("Cactuar")!=std::string::npos||name.find("Gigantuar")!=std::string::npos)return mrp_kind;
+    return 0;
+}
+void load_found_spots(const std::filesystem::path& file) {
+    found_spots_file()=file;
+    std::ifstream in(file);
+    std::string line;
+    while(std::getline(in,line)) {
+        std::istringstream row(line);
+        FoundSpot spot;std::string kind;
+        if(std::getline(row,kind,'\t')&&std::getline(row,spot.enemy,'\t')&&(row>>spot.position.x>>spot.position.y>>spot.position.z)) {
+            spot.kind=std::atoi(kind.c_str());
+            std::string zones;
+            if(row>>zones&&zones.starts_with("z:")) {
+                spot.zones_known=true;
+                std::istringstream list(zones.substr(2));
+                for(std::string id;std::getline(list,id,',');)if(!id.empty())spot.zones.push_back(std::atoi(id.c_str()));
+            }
+            if(spot.kind>=exp_kind&&spot.kind<=gil_kind)found_spots().push_back(std::move(spot));
+        }
+    }
+}
+// Called at each new battle on the world map with the enemies' names.
+void record_found_spot(const std::string& enemy,Vec3 position,double scale,const std::vector<int>& zones,bool zones_known) {
+    const int kind=grind_kind(enemy);
+    if(!kind)return;
+    std::string base=enemy;
+    while(base.size()>2&&base[base.size()-2]==' '&&std::isupper(static_cast<unsigned char>(base.back())))base.resize(base.size()-2);
+    // Every battle start is a sample (oni9): encounter tables follow the ground underfoot, so a
+    // few metres or a ledge away can be a different table. Keep points 12 m apart, 30 an enemy.
+    int same=0;
+    for(auto& spot:found_spots()) {
+        if(spot.enemy!=base)continue;
+        ++same;
+        if(std::hypot(spot.position.x-position.x,spot.position.y-position.y)<=12.*scale&&
+           std::abs(spot.position.z-position.z)<=1.5*scale) {
+            if(!spot.zones_known&&zones_known){spot.zones=zones;spot.zones_known=true;}
+            return;
+        }
+    }
+    if(same>=30)return;
+    found_spots().push_back({kind,base,position,zones,zones_known});
+    std::string zone_text;
+    for(const int id:zones)zone_text+=(zone_text.empty()?"":",")+std::to_string(id);
+    log("GRIND found "+base+" at "+std::to_string(position.x)+","+std::to_string(position.y)+","+std::to_string(position.z)+
+        " zones="+(zones_known?zone_text:std::string("unknown")));
+    if(found_spots_file().empty())return;
+    std::ofstream out(found_spots_file(),std::ios::app);
+    out<<kind<<'\t'<<base<<'\t'<<position.x<<' '<<position.y<<' '<<position.z;
+    if(zones_known)out<<" z:"<<zone_text;
+    out<<'\n';
+}
+// Espers you've won, saved next to the mod (EspersObtained.txt, one name a line).
+constexpr std::array esper_names{"Titan","Ifrit","Leviathan","Shiva","Odin","Bahamut","Sephiroth"};
+std::set<std::string>& obtained_espers() {static std::set<std::string> names;return names;}
+std::filesystem::path& obtained_espers_file() {static std::filesystem::path file;return file;}
+// An Esper entry's label starts with the Esper's name.
+bool esper_obtained(std::string_view label) {
+    for(const auto& name:obtained_espers())if(label.starts_with(name)&&label.size()>name.size()&&label[name.size()]=='.')return true;
+    return false;
+}
+void load_obtained_espers(const std::filesystem::path& file) {
+    obtained_espers_file()=file;
+    std::ifstream in(file);
+    for(std::string line;std::getline(in,line);) {
+        while(!line.empty()&&(line.back()=='\r'||line.back()==' '))line.pop_back();
+        if(!line.empty())obtained_espers().insert(line);
+    }
+}
+void record_obtained_esper(const std::string& name) {
+    if(!obtained_espers().insert(name).second)return;
+    log("ESPER obtained "+name);
+    if(obtained_espers_file().empty())return;
+    std::ofstream(obtained_espers_file(),std::ios::app)<<name<<'\n';
+}
+// The Esper in the current battle, if any; a shown result page means it was won.
+std::string& esper_in_battle() {static std::string name;return name;}
+void append_hidden_places(UObject* pawn,std::vector<NativeMapMarker>& markers,std::string_view only_id) {
+    const auto exits=capture_world_exits(pawn,true);
+    std::vector<NativeMapMarker> hidden;
+    const auto add=[&](std::string id,std::string label,Vec3 position,UObject* actor,int kind,bool fly_in=false) {
+        if(!only_id.empty()&&id!=only_id)return;
+        NativeMapMarker marker;
+        if(!label.empty()&&label.back()=='.')label.pop_back();
+        marker.id=std::move(id);marker.label=std::move(label);marker.actor=actor;marker.position=position;
+        marker.hidden=true;marker.hidden_kind=kind;marker.flight_interaction=fly_in;
+        hidden.push_back(std::move(marker));
+    };
+    for(std::size_t i=0;i<airship_places.size();++i) {
+        const auto& place=airship_places[i];
+        if(place.kind==esper_kind&&esper_obtained(place.label))continue;
+        for(const auto& exit:exits)if(place.exit?path(exit.actor)==place.exit:(!exit.event_only&&exit.map_id==place.map)) {
+            add("hidden:place:"+std::to_string(i),tr(place.label),exit.position,exit.actor,place.kind,place.exit!=nullptr);
+            break;
+        }
+    }
+    // oni13: say once which places have no world-map entrance loaded (Whirlpool Hollow's
+    // whirlpool may not be an ordinary exit).
+    static bool listed=false;
+    if(!listed&&only_id.empty()&&!exits.empty()) {
+        listed=true;
+        std::string ids,missing;
+        for(const auto& exit:exits)ids+=std::to_string(exit.map_id)+" ";
+        for(const auto& place:airship_places)
+            if(std::none_of(exits.begin(),exits.end(),[&](const WorldExit& exit){return exit.map_id==place.map;}))
+                missing+=std::to_string(place.map)+" ";
+        log("NAV world exits maps="+ids+"missing places="+missing);
+    }
+    const bool flying=native_airship(pawn);
+    const auto spatial=story_spatial_context(pawn);
+    const double scale=spatial&&spatial->world_to_metres>0?spatial->world_to_metres:100.;
+    for(std::size_t i=0;i<found_spots().size();++i) {
+        const auto& spot=found_spots()[i];
+        // From the air one entry per enemy and area is enough; on foot every point counts.
+        if(flying&&std::any_of(found_spots().begin(),found_spots().begin()+static_cast<std::ptrdiff_t>(i),[&](const FoundSpot& other) {
+               return other.enemy==spot.enemy&&std::hypot(other.position.x-spot.position.x,other.position.y-spot.position.y)<=150.*scale;}))
+            continue;
+        // The nearest entrance stands in as the guide's actor; the spot is the position.
+        UObject* proxy=nullptr;double best=0;
+        for(const auto& exit:exits) {
+            const double d=std::hypot(exit.position.x-spot.position.x,exit.position.y-spot.position.y);
+            if(!proxy||d<best){proxy=exit.actor;best=d;}
+        }
+        if(!proxy)continue;
+        add("hidden:found:"+std::to_string(i),trf("Confirmed: {0}, right where you fought one.",{spot.enemy}),spot.position,proxy,spot.kind);
+    }
+    static bool logged=false;
+    if(!logged&&only_id.empty()){logged=true;log("NAV airship lists "+std::to_string(hidden.size())+" entries from "+
+        std::to_string(exits.size())+" world exits and "+std::to_string(found_spots().size())+" found spots");}
+    for(auto& marker:hidden)markers.push_back(std::move(marker));
+}
+std::optional<bool> airship_can_land(UObject* pawn) {
+    auto* shadow=object(pawn,L"m_pShadowDecalMaterialIntanceDynamic");
+    if(!is(shadow,L"/Script/Engine.MaterialInstanceDynamic"))return std::nullopt;
+    const FName parameter(L"CanLanding",FNAME_Find);
+    if(!parameter.ComparisonIndex)return std::nullopt;
+    Call state(shadow,L"K2_GetScalarParameterValue",12,8);
+    if(!state)return std::nullopt;
+    state.put(0,parameter);
+    state.invoke(shadow);
+    const auto value=state.get<float>(8);
+    if(value==1.f)return true;
+    if(value==0.f)return false;
+    return std::nullopt;
+}
+// Search points around a place: the place itself, then rings farther out.
+std::vector<Vec3> landing_search_points(Vec3 anchor,double scale) {
+    std::vector<Vec3> points{anchor};
+    for(const double metres:{35.,70.,110.,160.,220.}) {
+        const int count=metres<100.?8:12;
+        for(int i=0;i<count;++i) {
+            const double angle=6.283185307179586*i/count;
+            points.push_back({anchor.x+std::cos(angle)*metres*scale,anchor.y+std::sin(angle)*metres*scale,anchor.z});
+        }
+    }
+    return points;
+}
+// oni14: the game's own airship landing points (CPP_MapAirShipLandingPoint). Every world-map
+// entrance names one (CPP_MapTransitionTrigger.m_LandingAirShipPointId); the airship can land
+// there. A place without one uses the nearest point within 250 m.
+struct LandingPoint { int id{-1}; Vec3 position; };
+std::vector<LandingPoint> game_landing_points(UObject* pawn) {
+    std::vector<LandingPoint> points;
+    auto* world=actor_world(pawn);
+    std::set<UObject*> seen;
+    for(const auto* name:{L"CPP_MapAirShipLandingPoint",L"BP_MapAirShipLandingPoint_C"})
+        for(auto* actor:find(name)) {
+            if(!valid(actor)||!seen.insert(actor).second||actor_world(actor)!=world||
+               !is(actor,L"/Script/mucha.CPP_MapAirShipLandingPoint"))continue;
+            const auto position=getter<Vec3>(actor,L"K2_GetActorLocation");
+            if(!position||!finite(*position))continue;
+            points.push_back({read<int>(actor,L"m_Id",L"IntProperty").value_or(-1),*position});
+        }
+    static bool logged=false;
+    if(!logged&&!points.empty()) {
+        logged=true;
+        log("NAV landing points "+std::to_string(points.size()));
+        for(const auto& point:points)log("NAV landing point id="+std::to_string(point.id)+" at="+coordinates(point.position));
+    }
+    return points;
+}
+std::optional<Vec3> game_landing_point(UObject* pawn,const NativeMapMarker& destination,double scale) {
+    // destination: id, position and actor (the entrance, or a stand-in for spots and zones).
+    const auto points=game_landing_points(pawn);
+    if(points.empty())return std::nullopt;
+    const bool entrance=destination.id.starts_with("hidden:place:")||destination.id.starts_with("exit:")||!destination.hidden;
+    if(entrance&&valid(destination.actor)&&is(destination.actor,L"/Script/mucha.CPP_MapTransitionTrigger"))
+        if(const auto id=read<int>(destination.actor,L"m_LandingAirShipPointId",L"IntProperty");id&&*id>=0)
+            for(const auto& point:points)if(point.id==*id) {
+                log("NAV landing point for "+destination.id+" id="+std::to_string(*id)+" at="+coordinates(point.position));
+                return point.position;
+            }
+    const LandingPoint* best=nullptr;double nearest=0;
+    for(const auto& point:points) {
+        const double d=std::hypot(point.position.x-destination.position.x,point.position.y-destination.position.y);
+        if(!best||d<nearest){best=&point;nearest=d;}
+    }
+    if(!best||nearest>250.*scale)return std::nullopt;
+    log("NAV landing point for "+destination.id+" nearest id="+std::to_string(best->id)+" "+std::to_string(nearest/scale)+" m away");
+    return best->position;
+}
+// ---- TheBlindOni: the game's own encounter zones (oni10) ----
+// Random battles come from CPP_MapEncountCollision zones (each with an m_Id and an m_Priority)
+// placed over the world map. A grind enemy belongs to the zone you fought it in, so the whole
+// zone is good ground, not just the point you stood on.
+struct EncounterZone { UObject* actor{}; int id{-1}; int priority{}; ActivationBox box; int shape{}; };
+std::vector<EncounterZone> capture_encounter_zones(UObject* pawn) {
+    std::vector<EncounterZone> zones;
+    auto* world=actor_world(pawn);
+    if(!world)return zones;
+    std::vector<UObject*> actors;
+    for(auto* storage:find(L"CPP_MapEncountStorage"))
+        for(auto* actor:array<UObject*>(storage,L"m_EncountCollisionList"))actors.push_back(actor);
+    for(auto* actor:find(L"CPP_MapEncountCollision"))actors.push_back(actor);
+    std::set<UObject*> seen;
+    for(auto* actor:actors) {
+        if(!valid(actor)||!seen.insert(actor).second||actor_world(actor)!=world||
+           !is(actor,L"/Script/mucha.CPP_MapEncountCollision"))continue;
+        EncounterZone zone;zone.actor=actor;
+        zone.id=read<int>(actor,L"m_Id",L"IntProperty").value_or(-1);
+        zone.priority=read<int>(actor,L"m_Priority",L"IntProperty").value_or(0);
+        auto* shape=object(actor,L"m_pRootShapeComponent");
+        if(!valid(shape))continue;
+        const auto center=getter<Vec3>(shape,L"K2_GetComponentLocation");
+        if(!center||!finite(*center))continue;
+        if(is(shape,L"/Script/Engine.BoxComponent")) {
+            const auto extent=getter<Vec3>(shape,L"GetScaledBoxExtent");
+            const auto rotation=getter<Vec3>(shape,L"K2_GetComponentRotation");
+            if(!extent||!rotation||!finite(*extent))continue;
+            zone.shape=1;zone.box={*center,*extent,rotation->y};
+        } else if(is(shape,L"/Script/Engine.SphereComponent")) {
+            const auto radius=getter<float>(shape,L"GetScaledSphereRadius");
+            if(!radius||!std::isfinite(*radius))continue;
+            zone.shape=2;zone.box={*center,{*radius,*radius,*radius},0};
+        } else if(is(shape,L"/Script/Engine.CapsuleComponent")) {
+            const auto radius=getter<float>(shape,L"GetScaledCapsuleRadius");
+            const auto half=getter<float>(shape,L"GetScaledCapsuleHalfHeight");
+            if(!radius||!half)continue;
+            zone.shape=3;zone.box={*center,{*radius,*radius,*half},0};
+        } else {
+            static std::set<std::wstring> logged;
+            const auto type=path(shape->GetClassPrivate());
+            if(logged.insert(type).second)log("ZONE unsupported shape "+utf8(type));
+            continue;
+        }
+        zones.push_back(zone);
+    }
+    return zones;
+}
+bool zone_contains(const EncounterZone& zone,Vec3 point) {
+    const double dx=point.x-zone.box.center.x,dy=point.y-zone.box.center.y,dz=point.z-zone.box.center.z;
+    const auto& h=zone.box.half_extent;
+    if(zone.shape==2)return dx*dx+dy*dy+dz*dz<=h.x*h.x;
+    if(zone.shape==3)return std::hypot(dx,dy)<=h.x&&std::abs(dz)<=h.z;
+    const double a=-zone.box.yaw_degrees*3.141592653589793/180.;
+    const double lx=dx*std::cos(a)-dy*std::sin(a),ly=dx*std::sin(a)+dy*std::cos(a);
+    return std::abs(lx)<=h.x&&std::abs(ly)<=h.y&&std::abs(dz)<=h.z;
+}
+// The zones in the current world, refreshed every few seconds (they're level actors).
+void remember_zones(const std::vector<EncounterZone>& zones);
+const std::vector<EncounterZone>& world_encounter_zones(UObject* pawn) {
+    static std::vector<EncounterZone> zones;
+    static UObject* world=nullptr;
+    static ULONGLONG sampled=0;
+    auto* current=actor_world(pawn);
+    const auto now=GetTickCount64();
+    if(current!=world||now-sampled>=5000) {
+        const bool changed=current!=world;
+        world=current;sampled=now;
+        zones=capture_encounter_zones(pawn);
+        (void)changed;
+        remember_zones(zones);
+        // Log each zone once as it streams in, so test logs show the real zone layout.
+        static std::set<UObject*> logged;
+        static int lines=0;
+        for(const auto& zone:zones)if(lines<3000&&logged.insert(zone.actor).second) {
+            ++lines;
+            log("ZONE id="+std::to_string(zone.id)+" priority="+std::to_string(zone.priority)+
+                " shape="+std::to_string(zone.shape)+" center="+coordinates(zone.box.center)+
+                " half="+coordinates(zone.box.half_extent)+" yaw="+std::to_string(zone.box.yaw_degrees)+
+                " actor="+utf8(path(zone.actor)));
+        }
+    }
+    return zones;
+}
+std::vector<int> zones_at(UObject* pawn,Vec3 point) {
+    std::vector<int> ids;
+    for(const auto& zone:world_encounter_zones(pawn))if(zone_contains(zone,point))ids.push_back(zone.id);
+    std::sort(ids.begin(),ids.end());
+    ids.erase(std::unique(ids.begin(),ids.end()),ids.end());
+    return ids;
+}
+// Zones seen in earlier sessions, saved next to the mod (EncounterZones.tsv), so the lists can
+// offer them from anywhere: the world map only loads the zones near you.
+std::vector<EncounterZone>& known_zones() {static std::vector<EncounterZone> zones;return zones;}
+std::filesystem::path& known_zones_file() {static std::filesystem::path file;return file;}
+void load_known_zones(const std::filesystem::path& file) {
+    known_zones_file()=file;
+    std::ifstream in(file);
+    EncounterZone zone;
+    while(in>>zone.id>>zone.shape>>zone.box.center.x>>zone.box.center.y>>zone.box.center.z>>
+          zone.box.half_extent.x>>zone.box.half_extent.y>>zone.box.half_extent.z>>zone.box.yaw_degrees)known_zones().push_back(zone);
+}
+void remember_zones(const std::vector<EncounterZone>& zones) {
+    for(const auto& zone:zones) {
+        if(std::any_of(known_zones().begin(),known_zones().end(),[&](const EncounterZone& known) {
+               return known.id==zone.id&&std::hypot(known.box.center.x-zone.box.center.x,known.box.center.y-zone.box.center.y)<1.;}))continue;
+        auto copy=zone;copy.actor=nullptr;
+        known_zones().push_back(copy);
+        if(known_zones_file().empty())continue;
+        std::ofstream out(known_zones_file(),std::ios::app);
+        out<<zone.id<<' '<<zone.shape<<' '<<zone.box.center.x<<' '<<zone.box.center.y<<' '<<zone.box.center.z<<' '<<
+            zone.box.half_extent.x<<' '<<zone.box.half_extent.y<<' '<<zone.box.half_extent.z<<' '<<zone.box.yaw_degrees<<'\n';
+    }
+}
+// A zone's m_Id is region digit, field number, then a two-digit box number: 81201 is Gronoa
+// (region 8) field 12, box 1; 7500 is Mysidia (7) field 5. The field numbers match meowdb's
+// game-file encounter tables, which give each enemy's rate per field.
+struct GrindField { int field; int kind; const char* enemy; const char* label; };
+constexpr std::array grind_fields{
+    GrindField{811,mrp_kind,"Gigantuar","Gigantuar ground, Gronoa field 11. About 1 fight in 4, the best in Gronoa. 600 MRP each, weak to Ice and Water."},
+    GrindField{812,mrp_kind,"Gigantuar","Gigantuar ground, Gronoa field 12. About 1 fight in 10. 600 MRP each, weak to Ice and Water."},
+    GrindField{87,mrp_kind,"Gigantuar","Gigantuar ground, Gronoa field 7. About 1 fight in 20."},
+    GrindField{98,mrp_kind,"Gigantuar","Gigantuar ground, Pharm field 8, the islet past Dragon’s Maw. About 1 fight in 3."},
+    GrindField{75,gil_kind,"Gil Snapper","Gil Snapper ground, Mysidia field 5. About 1 fight in 3. A small patch, about 3 by 6 metres. 13,000 gil each, weak only to Ice."},
+    GrindField{76,exp_kind,"Metal Cactuar","Metal Cactuar ground, Mysidia field 6, where you've been winning them."}};
+const GrindField* grind_field(int zone_id) {
+    for(const auto& field:grind_fields)if(field.field==zone_id/100)return &field;
+    return nullptr;
+}
+// Spots saved before zones were known get theirs from their position.
+void fill_found_spot_zones(UObject* pawn,Vec3 feet) {
+    if(world_encounter_zones(pawn).empty())return;
+    // The world map streams in pieces; only trust zones for spots near you.
+    for(auto& spot:found_spots())if(!spot.zones_known&&std::hypot(spot.position.x-feet.x,spot.position.y-feet.y)<=15000.) {
+        spot.zones=zones_at(pawn,spot.position);
+        spot.zones_known=true;
+        std::string text;
+        for(const int id:spot.zones)text+=(text.empty()?"":",")+std::to_string(id);
+        log("ZONE spot "+spot.enemy+" at "+coordinates(spot.position)+" zones="+text);
+    }
+}
+// Short soft chimes, made once: rising when you step onto grind ground, falling when you leave.
+const std::vector<char>& grind_chime(bool entering) {
+    static const auto make=[](bool up) {
+        constexpr int rate=22050;
+        std::vector<short> samples;
+        const double first=up?659.25:880.,second=up?880.:659.25;
+        for(const double tone:{first,second}) {
+            const int count=rate*11/100;
+            for(int i=0;i<count;++i) {
+                const double t=static_cast<double>(i)/rate;
+                const double envelope=std::min(1.,i/220.)*std::min(1.,(count-i)/900.);
+                samples.push_back(static_cast<short>(std::sin(6.283185307179586*tone*t)*envelope*7000.));
+            }
+        }
+        std::vector<char> wav(44+samples.size()*2);
+        auto put=[&](std::size_t at,std::uint32_t value,int bytes){for(int i=0;i<bytes;++i)wav[at+i]=static_cast<char>((value>>(8*i))&0xff);};
+        std::memcpy(wav.data(),"RIFF",4);put(4,static_cast<std::uint32_t>(wav.size()-8),4);std::memcpy(wav.data()+8,"WAVEfmt ",8);
+        put(16,16,4);put(20,1,2);put(22,1,2);put(24,rate,4);put(28,rate*2,4);put(32,2,2);put(34,16,2);
+        std::memcpy(wav.data()+36,"data",4);put(40,static_cast<std::uint32_t>(samples.size()*2),4);
+        std::memcpy(wav.data()+44,samples.data(),samples.size()*2);
+        return wav;
+    };
+    static const auto rising=make(true),falling=make(false);
+    return entering?rising:falling;
+}
+// The game's own grind zones as list entries (oni11). From the airship, one entry per field:
+// its biggest box. On foot, every box.
+void append_zone_places(UObject* pawn,std::vector<NativeMapMarker>& markers,std::string_view only_id,bool flying) {
+    const auto exits=capture_world_exits(pawn);
+    std::map<int,std::size_t> best;
+    for(std::size_t i=0;i<known_zones().size();++i) {
+        const auto& zone=known_zones()[i];
+        if(!grind_field(zone.id))continue;
+        if(!flying){best[static_cast<int>(i)+100000]=i;continue;}
+        const auto field=zone.id/100;
+        const auto area=[&](std::size_t at){return known_zones()[at].box.half_extent.x*known_zones()[at].box.half_extent.y;};
+        if(!best.contains(field)||area(i)>area(best[field]))best[field]=i;
+    }
+    for(const auto& [key,i]:best) {
+        const auto& zone=known_zones()[i];
+        const auto* field=grind_field(zone.id);
+        auto id="hidden:zone:"+std::to_string(i);
+        if(!only_id.empty()&&id!=only_id)continue;
+        UObject* proxy=nullptr;double nearest=0;
+        for(const auto& exit:exits) {
+            const double d=std::hypot(exit.position.x-zone.box.center.x,exit.position.y-zone.box.center.y);
+            if(!proxy||d<nearest){proxy=exit.actor;nearest=d;}
+        }
+        if(!proxy)continue;
+        NativeMapMarker marker;
+        marker.id=std::move(id);marker.label=tr(field->label);
+        if(!marker.label.empty()&&marker.label.back()=='.')marker.label.pop_back();
+        marker.actor=proxy;marker.position={zone.box.center.x,zone.box.center.y,zone.box.center.z-zone.box.half_extent.z/2};
+        marker.hidden=true;marker.hidden_kind=field->kind;
+        markers.push_back(std::move(marker));
+    }
+}
+// A chime when you step onto ground whose zone has given you a grind enemy, another when you leave.
+void grind_ground_update(UObject* field) {
+    static bool inside=false;
+    static UObject* world=nullptr;
+    static ULONGLONG sampled=0;
+    const auto now=GetTickCount64();
+    if(now-sampled<300)return;
+    sampled=now;
+    if(actor_world(field)!=world){world=actor_world(field);inside=false;}
+    const auto position=tracked_actor_position(field);
+    if(!position)return;
+    fill_found_spot_zones(field,*position);
+    const auto here=zones_at(field,*position);
+    std::string enemies;
+    std::set<std::string> named;
+    for(const auto& spot:found_spots()) {
+        if(spot.kind<exp_kind||spot.kind>gil_kind||spot.zones.empty())continue;
+        if(std::none_of(spot.zones.begin(),spot.zones.end(),[&](int id){return std::find(here.begin(),here.end(),id)!=here.end();}))continue;
+        if(named.insert(spot.enemy).second)enemies+=(enemies.empty()?"":", ")+spot.enemy;
+    }
+    for(const int id:here)if(const auto* field=grind_field(id);field&&named.insert(field->enemy).second)
+        enemies+=(enemies.empty()?"":", ")+std::string(field->enemy);
+    const bool now_inside=!enemies.empty();
+    if(now_inside==inside)return;
+    inside=now_inside;
+    std::string ids;
+    for(const int id:here)ids+=(ids.empty()?"":",")+std::to_string(id);
+    log(std::string("ZONE grind ground ")+(inside?"enter":"leave")+" zones="+ids+" enemies="+enemies);
+    PlaySoundW(reinterpret_cast<LPCWSTR>(grind_chime(inside).data()),nullptr,SND_MEMORY|SND_ASYNC|SND_NODEFAULT);
+    haptics::grind(inside);
+}
+void append_flight_exits(UObject* pawn,std::vector<NativeMapMarker>& markers,std::string_view only_id) {
+    static bool logged=false;
+    if(!logged&&only_id.empty()) {
+        logged=true;
+        int destinations=0,side=0,other=0;
+        for(const auto& marker:markers)(marker.side_quest?side:marker.destination?destinations:other)++;
+        log("NAV flight map pins destinations="+std::to_string(destinations)+" side_quests="+std::to_string(side)+
+            " markers="+std::to_string(other));
+    }
+    const auto spatial=story_spatial_context(pawn);
+    const double scale=spatial&&spatial->world_to_metres>0?spatial->world_to_metres:100.;
+    std::set<int> seen;
+    std::vector<NativeMapMarker> added;
+    for(const auto& exit:capture_world_exits(pawn)) {
+        if(exit.map_id<0||!seen.insert(exit.map_id).second)continue;
+        const auto id="exit:"+std::to_string(exit.map_id);
+        if(!only_id.empty()&&id!=only_id)continue;
+        auto title=std::string(localized_map_title(exit.map_id,current_language()));
+        if(title.empty())continue;
+        // A pin the map already shows for this place wins.
+        if(std::any_of(markers.begin(),markers.end(),[&](const NativeMapMarker& marker) {
+               return marker.destination&&std::hypot(marker.position.x-exit.position.x,marker.position.y-exit.position.y)<=60.*scale;}))
+            continue;
+        NativeMapMarker marker;
+        marker.id=id;marker.label=std::move(title);marker.actor=exit.actor;marker.position=exit.position;marker.destination=true;
+        added.push_back(std::move(marker));
+    }
+    for(auto& marker:added)markers.push_back(std::move(marker));
+}
 std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std::string_view only_id) {
     const bool flying=native_airship(pawn);
     std::optional<NativeMapMarker> encounter;
@@ -8355,6 +9150,39 @@ std::vector<NativeMapMarker> UnrealReader::navigation_markers(UObject* pawn,std:
         });
     }
     if(encounter)markers.push_back(std::move(*encounter));
+    // oni10: from the airship, every named world-map entrance is a Destination. Since oni6 the
+    // map's own pins gave none, so Destinations, Map Markers and Side Quests were skipped.
+    if(flying&&(only_id.empty()||only_id.starts_with("exit:")))append_flight_exits(pawn,markers,only_id);
+    if(only_id.empty()||only_id.starts_with("hidden:")) {
+        if(flying) {
+            append_hidden_places(pawn,markers,only_id);
+            append_zone_places(pawn,markers,only_id,true);
+        } else if(world_map(actor_world(pawn))) {
+            // On foot, only the places you can walk to from here.
+            std::vector<NativeMapMarker> hidden;
+            append_hidden_places(pawn,hidden,only_id);
+            append_zone_places(pawn,hidden,only_id,false);
+            // A route that stops short (a ledge, the other side of a cliff) doesn't count:
+            // a few metres off can be a different set of enemies.
+            const auto feet=tracked_actor_position(pawn);
+            const auto here=feet?zones_at(pawn,*feet):std::vector<int>{};
+            if(only_id.empty())std::erase_if(hidden,[&](const NativeMapMarker& marker) {
+                const auto route=route_snapshot(pawn,marker.actor,marker.position,false,nullptr,0,false);
+                if(!route)return true;
+                if(route->activation_reached) {
+                    // oni10: "At" a remembered spot only counts on its own ground: the same encounter
+                    // zone, or within 1.5 m of its height (not a ledge above it).
+                    if(!marker.id.starts_with("hidden:found:")||!feet)return false;
+                    const auto index=static_cast<std::size_t>(std::atoi(marker.id.c_str()+13));
+                    if(index<found_spots().size())for(const int id:found_spots()[index].zones)
+                        if(std::find(here.begin(),here.end(),id)!=here.end())return false;
+                    return std::abs(feet->z-marker.position.z)>150.;
+                }
+                return !route->snapshot.valid||route->snapshot.partial;
+            });
+            for(auto& marker:hidden)markers.push_back(std::move(marker));
+        }
+    }
     return markers;
 }
 resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::unreal::UObject* pawn) {
@@ -8373,10 +9201,10 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
     }
     const bool quest_exit=quest_trip&&!destination_leg_->quest_exit.empty()&&
         target_id_==destination_leg_->quest->journal_id();
-    if(navigation_category_>=markers_category&&!quest_exit) {
+    if(marker_category(navigation_category_)&&!quest_exit) {
         const auto markers=navigation_markers(pawn,target_id_);
         for(const auto& marker:markers) {
-            if(marker.id!=target_id_||marker.side_quest!=(navigation_category_==side_quests_category))continue;
+            if(marker.id!=target_id_||!ground_marker_matches(marker,navigation_category_))continue;
             if(!marker.side_quest&&thunderclap_esper_marker(marker.actor)) {
                 thunderclap_esper_id_=marker.id;
                 // The Esper pin represents the high trail region. Its centre
@@ -8705,9 +9533,77 @@ bool UnrealReader::raft_exit_commands(UObject* pawn,unsigned commands) {
     return true;
 }
 bool flight_marker_matches(const NativeMapMarker& marker,std::size_t category) {
-    if(category==side_quests_category)return marker.side_quest;
+    if(airship_list_category(category))return marker.hidden&&marker.hidden_kind==static_cast<int>(category-exp_spots_category+1);
+    if(marker.hidden)return false;
+    // oni27: quest givers belong to Quest givers only, not Side Quests too.
+    if(category==side_quests_category)return marker.side_quest&&!marker.offer;
+    if(category==quest_givers_category)return marker.offer;
     if(category==destination_category)return !marker.side_quest&&marker.destination;
     return category==markers_category&&!marker.side_quest&&!marker.destination;
+}
+void UnrealReader::landing_handoff() {
+    static ULONGLONG sampled=0;
+    if(GetTickCount64()-sampled<250)return;
+    sampled=GetTickCount64();
+    // The airship pawn may not be a Playable unit, so take the local controller's pawn.
+    UObject* field=nullptr;
+    for(auto* controller:find(L"PlayerController"))
+        if(get_bool(controller,L"IsLocalPlayerController"))
+            if(auto* pawn=get_object(controller,L"K2_GetPawn");valid(pawn)){field=pawn;break;}
+    if(!field)return;
+    const bool flying=native_airship(field);
+    const auto now=GetTickCount64();
+    if(flying) {
+        haptics::landing(airship_can_land(field));
+        handoff_was_flying_=true;
+        const auto category=flight_categories[flight_category_];
+        const auto& target=flight_targets_[flight_category_];
+        if(airship_list_category(category)&&target.starts_with("hidden:")) {
+            handoff_target_=target;handoff_category_=category;
+        } else handoff_target_.clear();
+        handoff_deadline_=0;
+        return;
+    }
+    if(handoff_was_flying_) {
+        handoff_was_flying_=false;
+        if(!handoff_target_.empty())handoff_deadline_=now+15000;
+    }
+    if(!handoff_deadline_)return;
+    if(now>handoff_deadline_){handoff_deadline_=0;handoff_target_.clear();return;}
+    if(!world_map(actor_world(field)))return;
+    const auto guard=capture_navigation_guard();
+    if(guard.pawn!=field||!guard.foreground||!guard.eligible||!guard.ground)return;
+    handoff_deadline_=0;
+    // oni14: the place entry itself is usually an entrance the game can't route to from the
+    // landing (partial path). Pick the walkable entry of the same list nearest to you instead:
+    // a remembered spot or a grind zone. Nothing walkable: stay quiet, the chime still works.
+    std::string chosen;
+    double nearest=0;
+    const auto feet=tracked_actor_position(field);
+    for(const auto& marker:navigation_markers(field)) {
+        if(!ground_marker_matches(marker,handoff_category_)||!feet)continue;
+        if(marker.id==handoff_target_&&handoff_category_==espers_category){chosen=marker.id;break;}
+        if(marker.id.starts_with("hidden:place:"))continue;
+        const double d=std::hypot(marker.position.x-feet->x,marker.position.y-feet->y);
+        if(chosen.empty()||d<nearest){chosen=marker.id;nearest=d;}
+    }
+    if(chosen.empty()) {
+        log("NAV landing handoff none walkable for "+handoff_target_);
+        handoff_target_.clear();
+        return;
+    }
+    handoff_target_=chosen;
+    stop_navigation("");
+    navigation_category_=handoff_category_;
+    target_id_=handoff_target_;target_type_.clear();
+    if(navigation_selections_.size()>=64)navigation_selections_.clear();
+    navigation_selections_[field_selection_context(field)].targets[handoff_category_]=target_id_;
+    const auto frame=navigation_frame(field,true,guard.eligible,guard.foreground,guard.physical_input,false);
+    const auto update=navigation_.start(NavigationMode::Manual,frame);
+    navigation_controller_=false;
+    navigation_output(update);
+    log("NAV landing handoff "+target_id_+" mode="+std::to_string(static_cast<int>(update.mode)));
+    handoff_target_.clear();
 }
 bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
     const bool previous_category=(commands&PreviousCategory)!=0;
@@ -8819,12 +9715,79 @@ NavigationFrame UnrealReader::flight_frame(UObject* pawn,NavigationFrame frame,b
         return frame;
     }
     frame.position=spatial->origin;
-    const Vec3 goal{destination->position.x,destination->position.y,frame.position.z};
+    Vec3 goal{destination->position.x,destination->position.y,frame.position.z};
+    // TheBlindOni: a destination you fly to is somewhere to land. Near it, the first ground the
+    // game says the airship can land on is the arrival; when the place itself can't take a
+    // landing, the beacon tours points in widening rings around it until one can.
+    if(category!=story_category&&destination->arrival_message.empty()) {
+        const double scale=spatial->world_to_metres;
+        if(!flight_landing_||flight_landing_->target!=destination->id) {
+            // oni14: aim at the game's landing point for the place when it has one.
+            NativeMapMarker lookup;lookup.id=destination->id;lookup.position=destination->position;
+            for(const auto& marker:navigation_markers(pawn,destination->id))
+                if(marker.id==destination->id){lookup=marker;break;}
+            const auto point=game_landing_point(pawn,lookup,scale);
+            const auto anchor=point.value_or(destination->position);
+            flight_landing_=FlightLanding{destination->id,anchor,landing_search_points(anchor,scale)};
+        }
+        auto& landing=*flight_landing_;
+        const auto can=airship_can_land(pawn);
+        const double from_place=std::hypot(frame.position.x-landing.anchor.x,frame.position.y-landing.anchor.y);
+        // Close to the place itself, so the beacon has somewhere to lead first (oni4: 240 m
+        // counted the start as arrival when you took off nearby).
+        // oni10: once the search has started, any ground the game says you can land on counts
+        // (oni9 only accepted it within 60 m of the place, so the search went round in circles).
+        // oni12: but only near the ring the search has reached (oni11 accepted ground anywhere
+        // on the way, 100 to 200 m off, so he landed by Sian instead of the field).
+        double reach=60.;
+        if(landing.searching&&landing.index<landing.points.size())
+            reach=std::max(60.,std::hypot(landing.points[landing.index].x-landing.anchor.x,landing.points[landing.index].y-landing.anchor.y)/scale+25.);
+        if(can==true&&(from_place<=reach*scale||
+                       (landing.found&&std::hypot(frame.position.x-landing.found->x,frame.position.y-landing.found->y)<=25.*scale&&
+                        std::hypot(landing.found->x-landing.anchor.x,landing.found->y-landing.anchor.y)<=245.*scale))) {
+            landing.found=frame.position;
+            frame.target_available=true;
+            frame.target=destination->id;frame.target_label=destination->label;
+            frame.path={{frame.position,frame.position},spatial->right,spatial->up,scale,true,false};
+            frame.path_id=1;frame.path_sample_seconds=frame.sample_seconds;
+            frame.activation_reached=true;
+            auto place=destination->label;
+            if(!place.empty()&&place.back()=='.')place.pop_back();
+            frame.arrival_message=trf("Landing spot near {0}. Landing is available here.",{place});
+            if(refresh)log("NAV flight landing "+destination->id+" at="+coordinates(frame.position)+" point="+std::to_string(landing.index));
+            return frame;
+        }
+        // Drifted off a landing spot already found: lead straight back to it.
+        if(landing.found) {
+            const double back=std::hypot(frame.position.x-landing.found->x,frame.position.y-landing.found->y);
+            if(back>8.*scale) {
+                goal={landing.found->x,landing.found->y,frame.position.z};
+                frame.path={{frame.position,goal},spatial->right,spatial->up,spatial->world_to_metres,true,false};
+                frame.path_id=1;frame.path_sample_seconds=frame.sample_seconds;
+                if(refresh)log("NAV flight back to landing "+coordinates(*landing.found));
+                return frame;
+            }
+            // Back on it and the game still says no: that ground was a fluke, keep searching.
+            landing.found.reset();
+        }
+        while(landing.index<landing.points.size()&&
+              std::hypot(frame.position.x-landing.points[landing.index].x,frame.position.y-landing.points[landing.index].y)<=15.*scale) {
+            ++landing.index;
+            if(!landing.searching) {
+                landing.searching=true;
+                auto place=destination->label;
+                if(!place.empty()&&place.back()=='.')place.pop_back();
+                speech_.say(trf("Can't land right here. Looking for a landing spot near {0}.",{place}));
+            }
+        }
+        if(landing.index>=landing.points.size())landing.index=1;
+        goal={landing.points[landing.index].x,landing.points[landing.index].y,frame.position.z};
+    }
     frame.path={{frame.position,goal},spatial->right,spatial->up,spatial->world_to_metres,true,false};
     frame.path_id=1;
     frame.path_sample_seconds=frame.sample_seconds;
     frame.arrival_message=destination->arrival_message;
-    if(category!=story_category&&std::hypot(goal.x-frame.position.x,goal.y-frame.position.y)<=
+    if(category!=story_category&&!destination->arrival_message.empty()&&std::hypot(goal.x-frame.position.x,goal.y-frame.position.y)<=
         frame.arrival_metres*spatial->world_to_metres) {
         frame.activation_reached=true;
         if(frame.arrival_message.empty()) {
@@ -10077,6 +11040,10 @@ UnrealReader::UnrealReader(Speech& speech,RouteBeaconOutput& beacon,std::filesys
      audio_settings_(load_audio_settings(audio_settings_file_)),
      description_history_(audio_settings_file_.parent_path()/L"DescriptionHistory") {
     beacon_.set_settings(audio_settings_);
+    haptics::configure(audio_settings_);
+    load_found_spots(audio_settings_file_.parent_path()/L"GrindSpotsFound.tsv");
+    load_known_zones(audio_settings_file_.parent_path()/L"EncounterZones.tsv");
+    load_obtained_espers(audio_settings_file_.parent_path()/L"EspersObtained.txt");
 }
 UnrealReader::~UnrealReader()=default;
 
@@ -10151,6 +11118,7 @@ void UnrealReader::tick(unsigned commands) {
     });
     if(previous_audio!=audio_settings_) {
         beacon_.set_settings(audio_settings_);
+        haptics::configure(audio_settings_);
         if(!save_audio_settings(audio_settings_file_,audio_settings_)) {
             log("OPTIONS accessibility audio settings could not be saved");
             speech_.say(tr("Audio setting applied for this session. Could not save audio settings."),false);
@@ -10162,11 +11130,72 @@ void UnrealReader::tick(unsigned commands) {
         BattleBuffs|BattleDebuffs|BattlePanelOpen|BattlePanelClose|BattleVitals|BattleEffects;
     const bool turn_order_request=(commands&BattleTurnOrderReview)&&battle_layout(top)&&unassigned_review_key(L"F11");
     auto battle=battle_input_.capture(top,(commands&battle_requests)!=0,turn_order_request);
+    haptics::battle_turn(battle);
     battle_control_layout_=battle.active?top:nullptr;
     const auto battle_status=battle_input_.diagnostic();
     const bool battle_status_changed=battle_status!=battle_status_;
     if(battle_status_changed){battle_status_=battle_status;log("BATTLE "+battle_status);}
     const bool continuing_battle=battle.active&&!battle.context.empty()&&battle_context_==battle.context;
+    // TheBlindOni: remember where grind enemies were fought on the world map (airship lists).
+    if(battle.active&&!battle.context.empty()) {
+        static std::string recorded;
+        if(recorded!=battle.context&&std::any_of(battle.units.begin(),battle.units.end(),[](const auto& unit) {
+               return unit.side==BattleSide::Enemy&&!unit.name.empty();})) {
+            recorded=battle.context;
+            if(auto* field=player();field&&world_map(actor_world(field)))
+                if(const auto position=tracked_actor_position(field)) {
+                    const auto spatial=story_spatial_context(field);
+                    const double scale=spatial&&spatial->world_to_metres>0?spatial->world_to_metres:100.;
+                    // oni10: which of the game's encounter zones this fight came from.
+                    const bool zones_known=!world_encounter_zones(field).empty();
+                    const auto zones=zones_known?zones_at(field,*position):std::vector<int>{};
+                    std::string ids,names;
+                    for(const int id:zones)ids+=(ids.empty()?"":",")+std::to_string(id);
+                    for(const auto& unit:battle.units)if(unit.side==BattleSide::Enemy&&!unit.name.empty())
+                        names+=(names.empty()?"":", ")+unit.name;
+                    log("ZONE battle at="+coordinates(*position)+" zones="+(zones_known?ids:std::string("unknown"))+" enemies="+names);
+                    for(const auto& unit:battle.units)
+                        if(unit.side==BattleSide::Enemy&&!unit.name.empty())record_found_spot(unit.name,*position,scale,zones,zones_known);
+                }
+            esper_in_battle().clear();
+            for(const auto& unit:battle.units)if(unit.side==BattleSide::Enemy)
+                for(const auto* name:esper_names)if(unit.name==name)esper_in_battle()=name;
+        }
+    }
+    if(!battle.active)landing_handoff();
+    if(!battle.active) {
+        auto* walker=player();
+        const auto feet=walker&&!native_airship(walker)?tracked_actor_position(walker):std::optional<Vec3>{};
+        haptics::tick(feet,navigation_path_.world_to_metres>0?navigation_path_.world_to_metres:100.);
+    }
+    if(!battle.active)
+        if(auto* field=player();field&&!native_airship(field)&&ground_travel(field)) {
+            if(world_map(actor_world(field))){grind_ground_update(field);log_area_layout(field);}
+            else {
+                // oni12: in a place the mod hasn't been taught, log why each exit has or lacks a
+                // walking route: on entry, then every 30 s as you move through it.
+                static std::vector<WorldExit> exits;
+                static UObject* exits_world=nullptr;
+                static ULONGLONG next_probe=0;
+                auto logged=log_area_layout(field);
+                if(!logged.empty()){exits=std::move(logged);exits_world=actor_world(field);next_probe=0;}
+                const auto now=GetTickCount64();
+                if(exits_world==actor_world(field)&&!exits.empty()&&now>=next_probe) {
+                    next_probe=now+30000;
+                    const auto feet=tracked_actor_position(field);
+                    for(const auto& exit:exits) {
+                        if(!valid(exit.actor))continue;
+                        std::string reason;
+                        const auto route=route_snapshot(field,exit.actor,exit.position,false,&reason,0,false);
+                        log("LAYOUT route from="+(feet?coordinates(*feet):std::string("?"))+" to="+utf8(path(exit.actor))+
+                            " map="+std::to_string(exit.map_id)+" route="+(route?std::string("yes"):std::string("no"))+
+                            (route?" valid="+std::to_string(route->snapshot.valid)+" partial="+std::to_string(route->snapshot.partial)+
+                                " reached="+std::to_string(route->activation_reached)+" points="+std::to_string(route->snapshot.points.size()):std::string())+
+                            " reason="+reason);
+                    }
+                }
+            }
+        }
     auto* review_layout=battle.active&&battle_layout(top)&&!battle.prompt&&
         std::any_of(battle.units.begin(),battle.units.end(),[](const auto& unit){return unit.side==BattleSide::Ally;})?top:nullptr;
     if(battle_review_layout_!=review_layout||(review_layout&&!continuing_battle)) {
@@ -10256,6 +11285,7 @@ void UnrealReader::tick(unsigned commands) {
         if(result.diagnostic!=battle_result_status_) {
             battle_result_status_=result.diagnostic;
             log("BATTLE RESULT "+battle_result_status_);
+            if(!esper_in_battle().empty()){record_obtained_esper(esper_in_battle());esper_in_battle().clear();}
         }
     } else {
         battle_result_status_.clear();
@@ -10336,6 +11366,7 @@ void UnrealReader::tick(unsigned commands) {
             stage="capture nearby walls";
             FieldWallCues walls;
             if(wall_cues)walls=capture_field_walls(p,*spatial,passages);
+            haptics::proximity({entities,walls});
             beacon_.publish_proximity({std::move(entities),std::move(walls)});
         } else beacon_.cancel_proximity();
     }
@@ -10625,17 +11656,17 @@ void UnrealReader::tick(unsigned commands) {
     }
     if(target_id_.empty())target_id_=memory.targets[navigation_category_];
     const bool category_changed=(commands&(PreviousCategory|NextCategory))!=0;
-    const bool entering_markers=(commands&PreviousCategory)?navigation_category_==0:
-        ((commands&NextCategory)&&navigation_category_==destination_category);
-    const bool need_markers=entering_markers||navigation_category_>=markers_category;
+    // oni21: Quest givers became a marker category too, so any category change reads the markers.
+    const bool entering_markers=category_changed;
+    const bool need_markers=entering_markers||marker_category(navigation_category_);
     const auto markers=need_markers?
         navigation_markers(guard.pawn):std::vector<NativeMapMarker>{};
     const auto quest=need_markers?capture_tracked_quest(guard.pawn):std::nullopt;
     const auto category_available=[&](std::size_t category) {
-        if(category<markers_category)return true;
+        if(!marker_category(category))return true;
         if(category==side_quests_category&&quest)return true;
         return std::any_of(markers.begin(),markers.end(),[category](const auto& marker) {
-            return marker.side_quest==(category==side_quests_category);
+            return ground_marker_matches(marker,category);
         });
     };
     if(commands==static_cast<unsigned>(ReviewNavigation|ControllerOrigin)&&navigation_category_!=story_category&&
@@ -10745,6 +11776,27 @@ void UnrealReader::tick(unsigned commands) {
                     reason.empty()?tr("A complete native walking route is unavailable."):tr(reason));
             }
         }
+        if((commands&ToggleAutomatic)&&dragons_maw_island_exit_target(live_target)&&navigation_.mode()!=NavigationMode::Automatic) {
+            // oni25: skip to the island exit. Try the trigger's centre, then a little higher in
+            // case the centre sits on the floor; the game's own trigger then changes the map.
+            const auto centre=getter<Vec3>(live_target,L"K2_GetActorLocation");
+            const auto from=tracked_actor_position(guard.pawn);
+            std::optional<bool> moved;
+            Vec3 used{};
+            if(centre)for(const double lift:{0.,100.,200.}) {
+                used=Vec3{centre->x,centre->y,centre->z+lift};
+                moved=teleport_actor(guard.pawn,used);
+                if(!moved||*moved)break;
+            }
+            log("NAV island skip from="+(from?coordinates(*from):std::string("?"))+" to="+coordinates(used)+
+                " result="+(moved?std::to_string(*moved):std::string("unsupported")));
+            stop_navigation("");
+            if(moved&&*moved) {
+                haptics::cue(haptics::Kind::Landing,{{0,180,.12f},{.15,240,.12f}},.7f,.12f,true,true,200,.7f);
+                speech_.say(tr("Skipping to the island exit."));
+            } else speech_.say(tr("The island skip didn't work here."));
+            return true;
+        }
         if(commands&(ToggleGuidance|ToggleAutomatic)) {
             const auto requested=commands&ToggleAutomatic?NavigationMode::Automatic:NavigationMode::Manual;
             if(story_walk_&&requested==NavigationMode::Automatic&&!(commands&ControllerOrigin)) {
@@ -10806,10 +11858,10 @@ void UnrealReader::tick(unsigned commands) {
     std::vector<Target> current;
     if(navigation_category_==story_category) {
         current=collect_story_targets(guard.pawn,story_.snapshot());
-    } else if(navigation_category_>=markers_category) {
+    } else if(marker_category(navigation_category_)) {
         const auto origin=controlled_agent_position(guard.pawn);
         for(const auto& marker:markers) {
-            if(marker.side_quest!=(navigation_category_==side_quests_category))continue;
+            if(!ground_marker_matches(marker,navigation_category_))continue;
             const auto distance=origin?std::hypot(marker.position.x-origin->x,marker.position.y-origin->y):0.;
             current.push_back({{marker.id,marker.label,marker.interactable?tr("Interaction available"):std::string{},
                 true,marker.interactable},marker.actor,distance,navigation_category_,path(marker.actor->GetClassPrivate()),marker.position});
@@ -10848,7 +11900,9 @@ void UnrealReader::tick(unsigned commands) {
             std::vector<std::string> unchecked;
             bool pickup_in_reach=false;
             for(auto& entry:entries) {
-                if(navigation_category_&&entry.category!=navigation_category_)continue;
+                if(navigation_category_==quest_givers_category) {
+                    if(!entry.quest_giver)continue;
+                } else if(navigation_category_&&entry.category!=navigation_category_)continue;
                 if(!entry.snapshot.interactable) {
                     const auto check=browse.routes.find(entry.snapshot.id);
                     const bool person=entry.type==L"CPP_MapUnit_NPC";
@@ -10918,7 +11972,7 @@ void UnrealReader::tick(unsigned commands) {
     }
     auto selected=std::find_if(current.begin(),current.end(),[&](const auto& target){return target.snapshot.id==target_id_;});
     int index=selected==current.end()?-1:static_cast<int>(selected-current.begin());
-    const bool only_target=(navigation_category_==3||navigation_category_>=markers_category)&&!unchecked_routes&&current.size()==1&&
+    const bool only_target=(navigation_category_==3||marker_category(navigation_category_))&&!unchecked_routes&&current.size()==1&&
         (commands&(Route|ToggleGuidance|ToggleAutomatic));
     if(index<0&&!target_id_.empty()&&(commands&ReviewNavigation)&&!category_changed&&!(commands&(Previous|Next))) {
         if(navigation_category_==story_category) {

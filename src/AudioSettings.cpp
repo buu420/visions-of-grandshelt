@@ -16,12 +16,20 @@ constexpr std::array volume_fields{
     std::pair{"wall_volume",&AudioSettings::wall_volume},
     std::pair{"npc_volume",&AudioSettings::npc_volume},
     std::pair{"object_volume",&AudioSettings::object_volume},
+    std::pair{"haptic_strength",&AudioSettings::haptic_strength},
 };
 constexpr std::array toggle_fields{
     std::pair{"wall_enabled",&AudioSettings::wall_enabled},
     std::pair{"npc_enabled",&AudioSettings::npc_enabled},
     std::pair{"object_enabled",&AudioSettings::object_enabled},
     std::pair{"repeat_battle_skill_descriptions",&AudioSettings::repeat_battle_skill_descriptions},
+    std::pair{"haptics_enabled",&AudioSettings::haptics_enabled},
+    std::pair{"haptic_fine",&AudioSettings::haptic_fine},
+    std::pair{"haptic_beacon",&AudioSettings::haptic_beacon},
+    std::pair{"haptic_nearby",&AudioSettings::haptic_nearby},
+    std::pair{"haptic_walls",&AudioSettings::haptic_walls},
+    std::pair{"haptic_landing",&AudioSettings::haptic_landing},
+    std::pair{"haptic_battle",&AudioSettings::haptic_battle},
 };
 
 constexpr int bounded_volume(int percent) noexcept {return std::clamp(percent,0,100);}

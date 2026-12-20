@@ -28,6 +28,8 @@ struct Path {
     std::string reason;
     std::optional<std::uint32_t> native_flags;
     std::vector<Vec3> offset_points;
+    // oni24: the walkable part of a partial path (the result stays invalid).
+    std::vector<Vec3> partial_points;
 };
 struct CornerOffset {double distance_world{},world_to_metres{};};
 Api exact_build_api(Api::ResolveWeak);

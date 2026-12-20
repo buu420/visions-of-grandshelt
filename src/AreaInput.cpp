@@ -10,11 +10,13 @@
 #include "resonance/NativeBoundary.hpp"
 #include "resonance/NativeMetadata.hpp"
 #include "resonance/StoryInput.hpp"
+#include "resonance/Speech.hpp"
 #include "resonance/WorldPlaceNames.hpp"
 #include "AreaInputValidation.hpp"
 #include "FieldLabels.hpp"
 #include "TownInteractions.hpp"
 #include <array>
+#include <set>
 #include <cmath>
 #include <cstring>
 #include <span>
@@ -262,8 +264,42 @@ bool presented_widget_chain(UObject* widget,UObject* root) {
 }
 // The area list stays available off camera. A service role comes only from the
 // NPC's own displayed overhead brush (npc-label-audit-20261105).
+// The NPC's displayed overhead icon tag, empty when no icon is presented.
+std::wstring presented_npc_tag(UObject* npc,bool& presented);
 const char* presented_npc_role(UObject* npc) {
-    constexpr auto generic="";
+    bool presented=false;
+    const auto tag=presented_npc_tag(npc,presented);
+    return tag.empty()?"":person_service_label(tag,presented);
+}
+// Side-quest offers use the same overhead brush table as the shop roles. The exact
+// tag names are not in the audited list yet, so any presented quest or sub-event
+// icon counts, and each new tag is logged once so the list can be made exact.
+bool npc_offers_side_quest(UObject* npc) {
+    // oni14: describe each person once (interact type, event count) to find what marks a quest giver.
+    static std::set<UObject*> described;
+    if(described.size()<600&&described.insert(npc).second) {
+        struct RawArray { const std::uint8_t* data; std::int32_t count,max; };
+        const auto list=read<RawArray>(npc,L"m_MapInteractTypeList",2864);
+        const auto events=read<RawArray>(npc,L"m_EventList",2464);
+        std::string types;
+        if(list&&list->data&&list->count>0&&list->count<=8&&list->max>=list->count)
+            for(int i=0;i<list->count;++i)types+=std::to_string(list->data[i*24])+" ";
+        log("NAV npc "+utf8(path(npc))+" interact="+std::to_string(byte_value(npc,L"m_MapInteractType",2862).value_or(255))+
+            " list=["+types+"] events="+std::to_string(events?events->count:-1));
+    }
+    bool presented=false;
+    const auto tag=presented_npc_tag(npc,presented);
+    if(tag.empty()||!presented)return false;
+    static std::set<std::wstring> seen;
+    if(seen.size()<64&&seen.insert(tag).second)log("NAV npc head tag="+utf8(tag));
+    if(tag.find(L".Shop.")!=std::wstring::npos)return false;
+    for(const auto* word:{L"Quest",L"quest",L"SubEvent",L"Sub",L"Request",L"Exclamation"})
+        if(tag.find(word)!=std::wstring::npos)return true;
+    return false;
+}
+std::wstring presented_npc_tag(UObject* npc,bool& presented) {
+    presented=false;
+    const std::wstring generic;
     auto* head=blueprint_object_value(npc,L"BP_ObjectHeadComponent",2912);
     if(!native_shape(head,L"/Script/mucha.CPP_WC_ObjectHead",1776)||head->GetOuterPrivate()!=npc)return generic;
     Getter owner(head,L"GetOwner",8,0,8);
@@ -277,7 +313,16 @@ const char* presented_npc_role(UObject* npc) {
     Getter content(border,L"GetContent",8,0,8);
     if(!content||path(content.function())!=L"/Script/UMG.ContentWidget:GetContent")return generic;
     auto* standard=content.call<UObject*>(border);
-    if(!live(standard)||!is(standard,L"/Game/UI/Field/Object/Head/Widget/WBP_ObjectHead_Standard.WBP_ObjectHead_Standard_C"))return generic;
+    if(live(standard)&&!is(standard,L"/Game/UI/Field/Object/Head/Widget/WBP_ObjectHead_Standard.WBP_ObjectHead_Standard_C")) {
+        // oni14: a head widget other than the standard one (maybe the side-quest icon).
+        static std::set<std::wstring> logged;
+        const auto type=path(standard->GetClassPrivate());
+        if(logged.size()<32&&logged.insert(type).second)log("NAV npc head widget="+utf8(type)+" npc="+utf8(path(npc)));
+        for(const auto* word:{L"Quest",L"Event",L"Sub",L"Exclam",L"Notice",L"Request"})
+            if(type.find(word)!=std::wstring::npos){presented=true;return L"Head.Widget.Quest."+type;}
+        return generic;
+    }
+    if(!live(standard))return generic;
     auto* brush=blueprint_object_value(standard,L"CPP_WBP_GameplayTagBrush_26",832);
     if(!native_shape(brush,L"/Script/mucha.CPP_WBP_GameplayTagBrush",464))return generic;
     // Native brush apply 0x1451ec8d0 sets bIsValidBrush only after installing
@@ -295,7 +340,8 @@ const char* presented_npc_role(UObject* npc) {
     Getter rendered(head,L"WasRecentlyRendered",8,4,1);
     if(!rendered||path(rendered.function())!=L"/Script/Engine.PrimitiveComponent:WasRecentlyRendered")return generic;
     rendered.put(0,0.1f);
-    return person_service_label(tag->ToString(),native_bool(rendered.call<std::uint8_t>(head))==true);
+    presented=native_bool(rendered.call<std::uint8_t>(head))==true;
+    return tag->ToString();
 }
 const char* person_label(UObject* npc) {
     if(const auto* role=presented_npc_role(npc);*role)return role;
@@ -743,6 +789,9 @@ const OblivionRewardDoor* oblivion_reward_door(UObject* actor,bool passage=false
     return nullptr;
 }
 const char* authored_transition_label(int map_id,UObject* actor,const EffectiveTransition& transition) {
+    // oni25: Dragon's Maw's two exits both lead to the world map; name the far one.
+    if(map_id==3010&&!transition.event_only&&transition.map_id==1000&&transition.point_id==3011)
+        return "Exit to the island";
     if(map_id==3020&&!transition.event_only&&transition.map_id==3020&&transition.point_id==5&&
        burning_castle_chamber_exit(actor))return "Passage to the king's chamber";
     if(thunderclap_far_passage(map_id,actor)) {
@@ -1062,7 +1111,7 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         }
         const auto distance=std::hypot(position->x-origin->x,position->y-origin->y,position->z-origin->z);
         result.push_back({{std::move(id),std::move(label),interactable?tr("Interaction available"):std::string{},true,interactable},
-            actor,distance,category,info.type,*position});
+            actor,distance,category,info.type,*position,kind==AreaKind::Person&&npc_offers_side_quest(actor)});
     };
     const auto layout=unknown("native layout differs from the audited build");
     for(auto* actor:native.units) {
@@ -1083,6 +1132,27 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
             if(thunderclap_rope_label(actor)) {
                 const auto id=identity(actor,AreaKind::Interaction);
                 if(id&&capture_interaction_box(actor,pawn))add(actor,*id,AreaKind::Interaction,std::nullopt);
+                continue;
+            }
+            // The parked Enterprise on the world map (map 1000). Its boarding point is
+            // the gimmick itself; the game's own interaction list confirms arrival.
+            if(!proximity&&map.current_map()==1000&&is(actor,L"/Script/mucha.CPP_MapGimmick_AirShip")) {
+                auto id=utf8(path(actor));
+                if(id.empty()||(only&&id!=*only))continue;
+                const auto hidden=byte_value(actor,L"bHidden",0x58);
+                if(hidden&&masked(*hidden,hidden_mask))continue;
+                const auto box=capture_interaction_box(actor,pawn);
+                const auto position=box?std::optional{box->center}:navigation_position(actor);
+                if(!position)continue;
+                ++considered;
+                tally.listed();
+                const auto at=nearby.actors.contains(actor);
+                static bool logged=false;
+                if(!logged){logged=true;log("NAV parked airship "+id+" at "+std::to_string(position->x)+","+
+                    std::to_string(position->y)+","+std::to_string(position->z)+(box?" box":" origin"));}
+                const auto distance=std::hypot(position->x-origin->x,position->y-origin->y,position->z-origin->z);
+                result.push_back({{std::move(id),tr("Airship"),at?tr("Interaction available"):std::string{},true,at},
+                    actor,distance,3,L"CPP_MapGimmick_AirShip",*position});
                 continue;
             }
             if(map.current_map()!=2130||proximity)continue;
@@ -1989,6 +2059,72 @@ std::optional<AreaTarget> capture_area_target(UObject* pawn,const std::string& t
     return current_target<AreaTarget>(current,target_id);
 }
 AreaCaptureReport area_capture_report() {return scan_report;}
+std::vector<WorldExit> capture_world_exits(UObject* pawn,bool include_event_only) {
+    std::vector<WorldExit> result;
+    auto* world=actor_world(pawn);
+    if(!world)return result;
+    const auto native=registry(world);
+    if(native.problem)return result;
+    MapContext map(world,native.manager);
+    if(map.current_map()!=1000)return result;
+    for(auto* exit:native.exits) {
+        if(!live(exit)||!native_kind(exit,AreaKind::Exit)||actor_world(exit)!=world)continue;
+        // The live destination, as the walking list names it: an entrance's default m_MapId
+        // can differ from where its current conditions send you (oni3).
+        const auto live=effective_transition(exit,map);
+        std::optional<int> destination;
+        if(include_event_only&&live.state==Availability::Available&&live.transition.event_only) {
+            if(const auto position=navigation_position(exit))result.push_back({exit,*position,-1,true});
+            continue;
+        }
+        if(live.state==Availability::Available&&!live.transition.event_only)destination=live.transition.map_id;
+        else if(live.state!=Availability::Inactive)destination=read<int>(exit,L"m_MapId",772);
+        if(!destination||*destination<=0||*destination==1000)continue;
+        const auto position=navigation_position(exit);
+        if(!position)continue;
+        result.push_back({exit,*position,*destination});
+    }
+    return result;
+}
+
+// TheBlindOni (oni11): one-time layout dump of a place the mod hasn't been taught yet, so a
+// test log shows every exit and gimmick with its class, position and where it leads.
+std::vector<WorldExit> log_area_layout(UObject* pawn) {
+    std::vector<WorldExit> exits;
+    auto* world=actor_world(pawn);
+    if(!world)return exits;
+    static std::set<std::wstring> done;
+    const auto name=path(world);
+    if(!done.insert(name).second)return exits;
+    const auto native=registry(world);
+    if(native.problem){log(std::string("LAYOUT unavailable: ")+native.problem);return exits;}
+    MapContext map(world,native.manager);
+    const auto where=[&](UObject* actor) {
+        const auto p=navigation_position(actor);
+        return p?std::to_string(static_cast<long>(p->x))+","+std::to_string(static_cast<long>(p->y))+","+std::to_string(static_cast<long>(p->z)):std::string("?");
+    };
+    log("LAYOUT map="+std::to_string(map.current_map().value_or(-1))+" world="+utf8(name)+" exits="+std::to_string(native.exits.size())+
+        " gimmicks="+std::to_string(native.gimmicks.size()));
+    for(auto* actor:native.exits) {
+        if(!live(actor))continue;
+        const auto live_transition=effective_transition(actor,map);
+        log("LAYOUT exit "+utf8(path(actor))+" at="+where(actor)+" state="+std::to_string(static_cast<int>(live_transition.state))+
+            " map="+std::to_string(live_transition.transition.map_id)+" point="+std::to_string(live_transition.transition.point_id.value_or(-1))+
+            " event_only="+std::to_string(live_transition.transition.event_only)+
+            " default_map="+std::to_string(read<int>(actor,L"m_MapId",772).value_or(-1))+
+            " auto="+std::to_string(native_bool(byte_value(actor,L"m_IsAutoTransition",788))==true));
+        if(const auto position=navigation_position(actor))exits.push_back({actor,*position,live_transition.transition.map_id});
+    }
+    for(auto* actor:native.gimmicks) {
+        if(!live(actor))continue;
+        const auto kind=chain_kind(actor,true);
+        log("LAYOUT gimmick "+utf8(path(actor))+" class="+utf8(actor->GetClassPrivate()->GetNamePrivate().ToString())+
+            " kind="+(kind?std::to_string(static_cast<int>(kind->kind)):std::string("none"))+" at="+where(actor)+
+            " id="+std::to_string(read<int>(actor,L"m_UniqueId",808).value_or(-1)));
+    }
+    return exits;
+}
+
 bool story_actor_available(UObject* pawn,UObject* actor,bool require_exit) {
     auto* world=actor_world(pawn);
     if(!world)return unreadable_query("The current field character is unavailable.");

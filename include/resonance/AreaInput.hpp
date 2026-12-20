@@ -15,7 +15,8 @@
 #include <vector>
 namespace resonance {
 // actor is valid only during the calling game-thread frame; never retain it.
-struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}; double distance{}; std::size_t category{}; std::wstring type; Vec3 position; };
+// quest_giver: a person whose own displayed overhead icon offers a side quest (TheBlindOni, Quest givers category).
+struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}; double distance{}; std::size_t category{}; std::wstring type; Vec3 position; bool quest_giver{}; };
 // Latest capture only, indexed like the reader's categories: All (0), People, Objects,
 // Exits/doors/ladders, Save points, Story (5, never counted by area captures).
 // unavailable_reason: the pawn, its position or the registries could not be read, so
@@ -25,6 +26,14 @@ struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}
 struct AreaCaptureReport { std::string unavailable_reason; std::array<std::size_t,6> unreadable{}; std::array<std::string,6> first_issue; };
 // Active NPCs, supported gimmicks and normal exits in the pawn's world, nearest first.
 std::vector<AreaTarget> capture_area_targets(resonance::unreal::UObject* pawn);
+// TheBlindOni: every live world-map (map 1000) exit with its default destination map, any
+// discovery state. actor is valid only during the calling game-thread frame.
+struct WorldExit { resonance::unreal::UObject* actor{}; Vec3 position; int map_id{-1}; bool event_only{}; };
+// include_event_only (oni27): also event-only entrances (map_id -1), such as Ifrit's vortex.
+std::vector<WorldExit> capture_world_exits(resonance::unreal::UObject* pawn,bool include_event_only=false);
+// Logs every exit and gimmick of the current world once (LAYOUT lines).
+// Returns the exits it logged (empty after the first call for a world).
+std::vector<WorldExit> log_area_layout(resonance::unreal::UObject* pawn);
 struct FieldLocation {int map,area;};
 std::optional<FieldLocation> capture_field_location(resonance::unreal::UObject* pawn);
 std::optional<TravelLocation> capture_travel_location(resonance::unreal::UObject* pawn);

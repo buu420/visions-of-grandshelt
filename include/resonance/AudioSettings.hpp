@@ -13,6 +13,15 @@ struct AudioSettings {
     bool npc_enabled=true;
     bool object_enabled=true;
     bool repeat_battle_skill_descriptions=false;
+    // TheBlindOni (oni17): controller vibration.
+    bool haptics_enabled=true;
+    int haptic_strength=70;
+    bool haptic_fine=true;      // PS5 DualSense over USB: felt tones through its motors instead of rumble
+    bool haptic_beacon=true;
+    bool haptic_nearby=true;
+    bool haptic_walls=true;
+    bool haptic_landing=true;
+    bool haptic_battle=true;
     BeaconOutput beacon_output=BeaconOutput::Audio;
     int vibration_strength=60;
     bool operator==(const AudioSettings&) const=default;

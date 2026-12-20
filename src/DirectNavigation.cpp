@@ -171,7 +171,10 @@ Path find_path(const Api& api,const void* owner,void* system,void* mesh,Vec3 sta
     if(!points||!flags||(*flags&3)!=3)
         return fail("The game has not supplied a ready walking path.");
     result.partial=(*flags&4)!=0;
-    if(result.partial)return fail("The game returned only a partial path. A complete walking route is unavailable.");
+    if(result.partial) {
+        copy_points(*points,result.partial_points);
+        return fail("The game returned only a partial path. A complete walking route is unavailable.");
+    }
     if(!copy_points(*points,result.points))return fail("The native walking path points could not be read safely.");
     if(offset.distance_world>0&&read<LONG>(native.value.path.controller,8)==1)
         copy_corner_offset(api,native.value.path.object,mesh,*points,offset,result);

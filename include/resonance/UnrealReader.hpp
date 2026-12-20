@@ -107,7 +107,7 @@ private:
     std::string proximity_world_,proximity_player_;
     StoryTracker story_;
     std::atomic<bool> story_dirty_{true};
-    struct TargetSelection {std::array<std::string,9> targets;};
+    struct TargetSelection {std::array<std::string,14> targets;};
     std::unordered_map<std::string,TargetSelection> navigation_selections_;
     std::string navigation_selection_context_;
     std::size_t navigation_category_{};
@@ -204,7 +204,17 @@ private:
     bool vibration_fallback_announced_{};
     resonance::unreal::UObject* refresh_navigation_target(resonance::unreal::UObject*);
     std::size_t flight_category_{};
-    std::array<std::string,4> flight_targets_;
+    // TheBlindOni (oni12): after landing from a flight to a list entry, guidance carries on foot.
+    void landing_handoff();
+    bool handoff_was_flying_{};
+    std::string handoff_target_;
+    std::size_t handoff_category_{};
+    unsigned long long handoff_deadline_{};
+    std::array<std::string,8> flight_targets_;
+    // TheBlindOni: flying to a destination looks for ground the airship can land on near it.
+    struct FlightLanding { std::string target; Vec3 anchor; std::vector<Vec3> points; std::size_t index{}; bool searching{};
+        std::optional<Vec3> found; }; // oni10: the last ground the game said you could land on
+    std::optional<FlightLanding> flight_landing_;
     std::optional<StoryFlightDestination> flight_marker_;
     std::string flight_marker_player_;
     std::uint64_t flight_marker_sample_{};

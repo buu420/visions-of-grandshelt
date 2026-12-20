@@ -113,6 +113,33 @@ inline const char* exact_placement_label(AreaKind kind,std::wstring_view actor,i
             L"PersistentLevel.BP_MapUnit_NPC_C_3","Gladiator Staff"},
         {AreaKind::Person,5,L"/Game/Map/Town/01Gra/01Gra_05/EV/Town_01Gra_05_01_EV_02.Town_01Gra_05_01_EV_02:"
             L"PersistentLevel.BP_MapUnit_NPC_C_1","Champion League reception"},
+        // oni27 (TheBlindOni): Chamber of Arms altars. Each altar's nearest weapon display (Weapon001-012)
+        // is assumed to follow the game's Ancient order: Greatsword, Katana, Bow, Hammer, Tome, Firearm,
+        // Rod, Whip, Cuirass, Garment, Cloak, Accessory.
+        {AreaKind::Interaction,1,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_1","Ancient Cuirass altar"},
+        {AreaKind::Interaction,2,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_10","Ancient Tome altar"},
+        {AreaKind::Interaction,3,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_11","Ancient Firearm altar"},
+        {AreaKind::Interaction,4,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_12","Ancient Rod altar"},
+        {AreaKind::Interaction,5,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_2","Ancient Whip altar"},
+        {AreaKind::Interaction,6,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_3","Ancient Garment altar"},
+        {AreaKind::Interaction,7,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_4","Ancient Cloak altar"},
+        {AreaKind::Interaction,8,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_5","Ancient Accessory altar"},
+        {AreaKind::Interaction,9,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_6","Ancient Greatsword altar"},
+        {AreaKind::Interaction,10,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_7","Ancient Katana altar"},
+        {AreaKind::Interaction,11,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_8","Ancient Bow altar"},
+        {AreaKind::Interaction,12,L"/Game/Map/Dng/04Dir/04Dir_45/EV/Dng_04Dir_45_01_EV.Dng_04Dir_45_01_EV:"
+            L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_9","Ancient Hammer altar"},
         {AreaKind::Interaction,133,L"/Game/Map/Dng/10Cry/10Cry_40/GD/Dng_10Cry_40_01_GD.Dng_10Cry_40_01_GD:"
             L"PersistentLevel.BP_MapGimmick_InteractEventTrigger_C_1","White teleport portal"},
         {AreaKind::Book,142,L"/Game/Map/Dng/10Cry/10Cry_40/GD/Dng_10Cry_40_01_GD.Dng_10Cry_40_01_GD:"
