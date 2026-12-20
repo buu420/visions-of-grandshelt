@@ -1700,8 +1700,8 @@ constexpr std::size_t side_quests_category=8;
 // area category like People, placed last so the marker categories keep their numbers.
 constexpr std::size_t quest_givers_category=9;
 // Airship lists (TheBlindOni): EXP, MRP and gil grind spots and Espers.
-constexpr std::size_t exp_spots_category=10,mrp_spots_category=11,gil_spots_category=12,espers_category=13;
-constexpr bool airship_list_category(std::size_t category) {return category>=exp_spots_category&&category<=espers_category;}
+constexpr std::size_t exp_spots_category=10,mrp_spots_category=11,gil_spots_category=12,espers_category=13,ancient_arms_category=14,vision_quests_category=15;
+constexpr bool airship_list_category(std::size_t category) {return category>=exp_spots_category&&category<=vision_quests_category;}
 // The airship lists also work on foot on the world map (oni7), through the marker code.
 constexpr bool marker_category(std::size_t category) {
     return category==markers_category||category==side_quests_category||category==quest_givers_category||airship_list_category(category);
@@ -1714,13 +1714,13 @@ bool ground_marker_matches(const NativeMapMarker& marker,std::size_t category) {
     if(category==side_quests_category)return marker.side_quest&&!marker.offer;
     return !marker.side_quest;
 }
-constexpr std::array<const char*,14> target_categories={
+constexpr std::array<const char*,16> target_categories={
     "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests",
-    "Quest givers","EXP spots","MRP spots","Gil spots","Espers"};
+    "Quest givers","EXP spots","MRP spots","Gil spots","Espers","Ancient arms","Visions and Gilgamesh"};
 // Buu's Landing Spots (0.2.108) comes after every target category.
 constexpr auto landing_category=target_categories.size();
 constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category,
-    exp_spots_category,mrp_spots_category,gil_spots_category,espers_category,landing_category};
+    exp_spots_category,mrp_spots_category,gil_spots_category,espers_category,ancient_arms_category,vision_quests_category,landing_category};
 std::string flight_category_label(std::size_t category) {
     return category==landing_category?tr("Landing Spots"):tr(target_categories[category]);
 }
@@ -9085,7 +9085,7 @@ void UnrealReader::apply_story_update(const StoryUpdate& update) {
 // exit (oni27): an exact world-map entrance instead of a destination map, for event-only places
 // you fly into and then use the airship's Interact (Ifrit's vortex).
 struct AirshipPlace { int map; int kind; const char* label; const wchar_t* exit=nullptr; };
-constexpr int exp_kind=1,mrp_kind=2,gil_kind=3,esper_kind=4;
+constexpr int exp_kind=1,mrp_kind=2,gil_kind=3,esper_kind=4,ancient_kind=5,vision_kind=6;
 constexpr std::array airship_places{
     AirshipPlace{10058,exp_kind,"Metal Cactuars by Jotunn Cave, Shiva's Island. Enemies about level 37. Use hits that can't miss, like Barrage."},
     AirshipPlace{10235,exp_kind,"Metal Cactuars by the Sanctum of Vaan."},
@@ -9107,7 +9107,28 @@ constexpr std::array airship_places{
     AirshipPlace{2070,esper_kind,"Leviathan. In Olderion, talk to Nichol for the side quest Nichol's Duty; Quest givers lists him. No fight."},
     AirshipPlace{10058,esper_kind,"Shiva. Icy vortex west of Jotunn Cave, in the snowstorm. The Sunioo innkeeper marks it on your map. Touch it and choose Challenge. Level 35, weak to Fire, absorbs Ice."},
     AirshipPlace{10060,esper_kind,"Odin. Bladerain Stele, east Gronoa, chapter 6. Fina needs Holy. Examine the tablet to start Iron Splitter, win at the second stele south of the Gronoa Shrine crossroads, then take the Broken Sword Blade to the NPC in the north room of the Nameless Ruins. Level 45, weak to Lightning."},
-    AirshipPlace{2130,esper_kind,"Bahamut. After the other 8 Espers and the Aether fight in chapter 7, talk to Evan aboard the airship and choose Yes. Recommended level 50."}};
+    AirshipPlace{2130,esper_kind,"Bahamut. After the other 8 Espers and the Aether fight in chapter 7, talk to Evan aboard the airship and choose Yes. Recommended level 50."},
+    // oni28 (TheBlindOni): where each Ancient piece comes from (primagames.com and allthings.how guides).
+    AirshipPlace{3290,ancient_kind,"Chamber of Arms. Take an Ancient piece to its altar and win its trial; level 50 is recommended. In the chamber, Objects lists the altars."},
+    AirshipPlace{2017,ancient_kind,"Ancient Greatsword and Ancient Cuirass. Colosseum in Grandshelt, the Royal Capital: the first win of Fledgling League battle 3, recommended level 29, gives the Greatsword; the first win of Brawler League battle 5, level 48, gives the Cuirass."},
+    AirshipPlace{2190,ancient_kind,"Ancient Rod. Chest in the Abandoned Cabin, northeast Pharm. The door is locked: examine it first, then get the key from the man outside the northwest inn in the Town of Sian, and come back to open the chest."},
+    AirshipPlace{2170,ancient_kind,"Ancient Rod, the cabin key. Town of Sian: after examining the Abandoned Cabin's locked door, talk to the man outside the northwest inn."},
+    AirshipPlace{10031,ancient_kind,"Ancient Accessory. Chest inside Quarry Cave, on the small island off Zoldaad's west coast. Land near the cave and go in."},
+    AirshipPlace{2040,ancient_kind,"Ancient Bow. Town of Felicitas: after the side quest Secrets Unearthed, talk to Chloe in the northern item shop. Then speak to her again by the bow altar in the Chamber of Arms to receive it."},
+    AirshipPlace{2031,ancient_kind,"Ancient Firearm and Ancient Whip. Oblivion Palace: give the Enigmatic Princess 76 Tablet Shards for the Firearm, chest 4 in Treasure Room 3, and 84 for the Whip, chest 6."},
+    AirshipPlace{2150,ancient_kind,"Magi-tenna for the airship's treasure radar. From the person behind the inn in Gaberada, the Undertown, chapter 6. With it and the Resonance Stone upgrade, the radar finds the Ancient Hammer and the Ancient Garment."},
+    AirshipPlace{3290,ancient_kind,"Ancient Hammer. Hidden treasure on Dirnado's west coast, found with the airship's treasure radar; it needs the Magi-tenna and the Resonance Stone upgrade. The Chamber of Arms is in northwest Dirnado, so start the radar from here and follow the west coast."},
+    AirshipPlace{10060,ancient_kind,"Ancient Garment. Hidden treasure on Gronoa's east coast, found with the airship's treasure radar and the Magi-tenna. Bladerain Stele is in east Gronoa, so start the radar from here and follow the coast."},
+    // oni28 (TheBlindOni): side quests that give Visions, and Gilgamesh (games.gg, videogameschronicle.com, allthings.how).
+    AirshipPlace{2060,vision_kind,"Aileen, from Forger of Wills. After first boarding the airship, talk to the Gossiping Girl in Dilmagia. Then talk to Aileen at the Dilmagia Shipyard; ask the Military Engineer at Dilmagia's weapon shop, the Affable Woman in the Village of Kol and the Former Rebel in the Rebel Hideout; then answer Aileen's three questions."},
+    AirshipPlace{2110,vision_kind,"Amelia, part 1, Token Legacy. After the Nameless Ruins story event, sleep at any inn to start it. Talk to the Info Dealer in the Zoldaad Slums, take the train from Capital Station to Kellis Station and examine both objective points, then talk to Shera at Zoldaad Castle."},
+    AirshipPlace{2110,vision_kind,"Amelia, part 2, Errand's End. After Token Legacy, examine The Drofox Gazette Vol. 4 board at the Zoldaad Imperial Hotel. Talk to Shera at Zoldaad Castle, find Amelia near the Olderion Inn, then on the rock bridge above the Waterfall Way save point, then go back to the Gazette board. Track it and Side Quests guides each step."},
+    AirshipPlace{2130,vision_kind,"Victoria, from Victoria Revivified. After the Sunioo story, talk to Victoria at Mysidia's northeast save point. Then the Potion Factory, Victoria's Shrine in northwest Mysidia, the Black Lizards on the island northeast of the Mysidia continent, and Mysidia's fountain. Track it and Side Quests guides each step."},
+    AirshipPlace{2111,vision_kind,"Wilhelm, from O General! My General!. After The Call from Beyond, talk to Ozetta in Zoldaad Castle Plaza. Visit the two Empire camps, go back to Ozetta, examine the quest marker in the north of the Weapons Factory, then talk to Foxie at the Zoldaad Inn."},
+    AirshipPlace{2030,vision_kind,"Charlotte, from The Shield of the Weak, chapter 7. Talk to Charlotte at Grandport Harbor. Talk to two marked people and examine the marked shelf in Grandshelt Castle, beat the hooded men at Kolobos Ruins with Thunder, talk to the Mother at the Cavern of Swords and beat the Magitek Weapon, then talk to Charlotte in front of Grandshelt Castle."},
+    AirshipPlace{2170,vision_kind,"Ayaka, from The Admirable Apprentice, chapter 7, once the story sends you to Mt. Reizan. Talk to Ayaka in Sian. Visit the first room of Waterfall Way, fly into the fire vortex by the Zoldaad volcano to Infernal Hollow and beat the Ashasaur, visit Mt. Thunderclap, then go back to Ayaka."},
+    AirshipPlace{3100,vision_kind,"Gilgamesh, the talk he needs first. He appears on the airship only after you've talked to him in Waterfall Way, in the area 1 corridor on the third floor. Guides place him there during the chapter 3 story; if he's gone, you may already have talked to him."},
+    AirshipPlace{2040,vision_kind,"Gilgamesh, Battle at the Big Bridge. After the Sunioo story, when battle music plays on the airship deck, talk to him there and win, level 40. Then take him to four bridges: northeast Zoldaad, northeast Dilmagia, south of Waterfall Way and near Mozul Station. Last, the Kolobos Bridge north of Felicitas: choose to cross with him and win, level 45, for the Genji Armor."}};
 // Places where you actually fought grind enemies, saved next to the mod.
 // zones: the game's encounter zones (CPP_MapEncountCollision m_Id) the spot stands in (oni10).
 struct FoundSpot { int kind; std::string enemy; Vec3 position; std::vector<int> zones; bool zones_known{}; };
@@ -9205,6 +9226,14 @@ void append_hidden_places(UObject* pawn,std::vector<NativeMapMarker>& markers,st
         marker.hidden=true;marker.hidden_kind=kind;marker.flight_interaction=fly_in;
         hidden.push_back(std::move(marker));
     };
+    {
+        // oni28: Merchant Ships move, so each read gives their current place. Trade from the airship.
+        const auto ships=capture_merchant_ships(pawn);
+        for(std::size_t i=0;i<ships.size();++i)
+            add("hidden:ship:"+std::to_string(i),trf("Merchant Ship {0}. Sells the Ancient Cloak, 40,000 gil, and the Ancient Tome, "
+                "45,000 gil, from chapter 7; not every ship carries both. Fly up beside it and use the airship's Interact.",
+                {std::to_string(i+1)}),ships[i].position,ships[i].actor,ancient_kind,true);
+    }
     for(std::size_t i=0;i<airship_places.size();++i) {
         const auto& place=airship_places[i];
         if(place.kind==esper_kind&&esper_obtained(place.label))continue;

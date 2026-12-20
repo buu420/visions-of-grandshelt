@@ -211,7 +211,7 @@ private:
     std::string handoff_target_;
     std::size_t handoff_category_{};
     unsigned long long handoff_deadline_{};
-    std::array<std::string,9> flight_targets_;
+    std::array<std::string,11> flight_targets_;
     // TheBlindOni: flying to a destination looks for ground the airship can land on near it.
     struct FlightLanding { std::string target; Vec3 anchor; std::vector<Vec3> points; std::size_t index{}; bool searching{};
         std::optional<Vec3> found; }; // oni10: the last ground the game said you could land on

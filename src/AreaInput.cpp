@@ -2128,6 +2128,21 @@ std::optional<AreaTarget> capture_area_target(UObject* pawn,const std::string& t
     return current_target<AreaTarget>(current,target_id);
 }
 AreaCaptureReport area_capture_report() {return scan_report;}
+std::vector<WorldExit> capture_merchant_ships(UObject* pawn) {
+    std::vector<WorldExit> result;
+    auto* world=actor_world(pawn);
+    if(!world)return result;
+    const auto native=registry(world);
+    if(native.problem)return result;
+    MapContext map(world,native.manager);
+    if(map.current_map()!=1000)return result;
+    for(auto* gimmick:native.gimmicks) {
+        if(!live(gimmick)||actor_world(gimmick)!=world)continue;
+        if(path(gimmick).find(L"BP_MapGimmick_MerchantShip_C")==std::wstring::npos)continue;
+        if(const auto position=navigation_position(gimmick))result.push_back({gimmick,*position,-1,true});
+    }
+    return result;
+}
 std::vector<WorldExit> capture_world_exits(UObject* pawn,bool include_event_only) {
     std::vector<WorldExit> result;
     auto* world=actor_world(pawn);

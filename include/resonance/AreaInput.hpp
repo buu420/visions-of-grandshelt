@@ -33,6 +33,8 @@ std::vector<AreaTarget> capture_area_targets(resonance::unreal::UObject* pawn);
 struct WorldExit { resonance::unreal::UObject* actor{}; Vec3 position; int map_id{-1}; bool event_only{}; };
 // include_event_only (oni27): also event-only entrances (map_id -1), such as Ifrit's vortex.
 std::vector<WorldExit> capture_world_exits(resonance::unreal::UObject* pawn,bool include_event_only=false);
+// oni28: the roaming Merchant Ships on the world map (they sell the Ancient Cloak and Tome).
+std::vector<WorldExit> capture_merchant_ships(resonance::unreal::UObject* pawn);
 // Logs every exit and gimmick of the current world once (LAYOUT lines).
 // Returns the exits it logged (empty after the first call for a world).
 std::vector<WorldExit> log_area_layout(resonance::unreal::UObject* pawn);
