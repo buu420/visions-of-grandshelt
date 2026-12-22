@@ -104,6 +104,9 @@ std::vector<SpeechEvent> BattleCore::observe(const BattleFrame& f){
     if(!f.active||f.context.empty()){reset();return {};}
     if(context_!=f.context){reset();context_=f.context;}
     remember(known_units_,f.units);
+    const auto previous_speed=speed_step_;
+    speed_step_=f.prompt?std::nullopt:f.speed_step;
+    if(speed_step_&&(*speed_step_<0||*speed_step_>=3))speed_step_.reset();
     if(f.prompt&&!f.prompt->id.empty()&&!f.prompt->text.empty()) {
         if(prompt_!=f.prompt->id) {
             prompt_=f.prompt->id;prompt_selection_=f.prompt->selection;
@@ -117,6 +120,8 @@ std::vector<SpeechEvent> BattleCore::observe(const BattleFrame& f){
     }
     prompt_.clear();prompt_selection_.clear();
     std::vector<SpeechEvent> result;
+    if(previous_speed&&speed_step_&&previous_speed!=speed_step_)
+        result.push_back({trf("Battle speed {0} of 3.",{std::to_string(*speed_step_+1)}),false});
     const auto* acting=unit(f.units,f.actor);
     const auto actor_name=acting?identity(*acting,false):std::string{};
     const auto actor_key=acting?std::to_string(acting->id)+'|'+actor_name:std::string{};
@@ -282,7 +287,7 @@ std::string BattleCore::status(const BattleFrame& f, BattleStatusAction action) 
     }
     return speech;
 }
-void BattleCore::reset(){context_.clear();actor_.clear();targets_.clear();banner_.clear();unavailable_.clear();prompt_.clear();prompt_selection_.clear();known_units_.clear();last_event_=0;reviewed_ally_=-1;muted_action_.reset();}
+void BattleCore::reset(){speed_step_.reset();context_.clear();actor_.clear();targets_.clear();banner_.clear();unavailable_.clear();prompt_.clear();prompt_selection_.clear();known_units_.clear();last_event_=0;reviewed_ally_=-1;muted_action_.reset();}
 namespace {
 // Counted values (digits with their group and decimal marks) do not change
 // which page is shown; the rest of its presented text does.

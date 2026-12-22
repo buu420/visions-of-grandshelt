@@ -11,6 +11,7 @@
 #include "resonance/ActivationGoal.hpp"
 #include "CrystalTowerSpiral.hpp"
 #include "resonance/NarrationInput.hpp"
+#include "resonance/ProjectedMovie.hpp"
 #include "resonance/TutorialInput.hpp"
 #include "resonance/NativeBoundary.hpp"
 #include "resonance/NativeMetadata.hpp"
@@ -1775,11 +1776,14 @@ constexpr std::size_t story_category=5;
 constexpr std::size_t destination_category=6;
 constexpr std::size_t markers_category=7;
 constexpr std::size_t side_quests_category=8;
+// Buu's Tablet Shards (0.2.116) and Regions keep 9 and 10.
+constexpr std::size_t shards_category=9;
+constexpr std::size_t regions_category=10;
 // Quest givers (TheBlindOni): the minimap entries that start a Sub quest not taken yet (oni19). It is a
-// area category like People, placed last so the marker categories keep their numbers.
-constexpr std::size_t quest_givers_category=9;
-// Airship lists (TheBlindOni): EXP, MRP and gil grind spots and Espers.
-constexpr std::size_t exp_spots_category=10,mrp_spots_category=11,gil_spots_category=12,espers_category=13,ancient_arms_category=14,vision_quests_category=15;
+// area category like People, placed after Buu's so the marker categories keep their numbers.
+constexpr std::size_t quest_givers_category=11;
+// Airship lists (TheBlindOni): EXP, MRP and gil grind spots, Espers, Ancient arms, Visions.
+constexpr std::size_t exp_spots_category=12,mrp_spots_category=13,gil_spots_category=14,espers_category=15,ancient_arms_category=16,vision_quests_category=17;
 constexpr bool airship_list_category(std::size_t category) {return category>=exp_spots_category&&category<=vision_quests_category;}
 // The airship lists also work on foot on the world map (oni7), through the marker code.
 constexpr bool marker_category(std::size_t category) {
@@ -1793,13 +1797,14 @@ bool ground_marker_matches(const NativeMapMarker& marker,std::size_t category) {
     if(category==side_quests_category)return marker.side_quest;
     return !marker.side_quest;
 }
-constexpr std::array<const char*,16> target_categories={
+constexpr std::array<const char*,18> target_categories={
     "All","People","Objects","Exits, doors and ladders","Save points","Story","Destinations","Map Markers","Side Quests",
-    "Quest givers","EXP spots","MRP spots","Gil spots","Espers","Ancient arms","Visions and Gilgamesh"};
+    "Tablet Shards","Regions","Quest givers","EXP spots","MRP spots","Gil spots","Espers","Ancient arms","Visions and Gilgamesh"};
 // Buu's Landing Spots (0.2.108) comes after every target category.
 constexpr auto landing_category=target_categories.size();
 constexpr std::array flight_categories{story_category,destination_category,markers_category,side_quests_category,
-    exp_spots_category,mrp_spots_category,gil_spots_category,espers_category,ancient_arms_category,vision_quests_category,landing_category};
+    exp_spots_category,mrp_spots_category,gil_spots_category,espers_category,ancient_arms_category,vision_quests_category,
+    landing_category,regions_category};
 std::string flight_category_label(std::size_t category) {
     return category==landing_category?tr("Landing Spots"):tr(target_categories[category]);
 }
@@ -1990,6 +1995,9 @@ UObject* default_walking_surface(UObject* pawn,UObject* system,UObject* preferre
 bool world_map(UObject* world) {
     return path(world)==L"/Game/Map/Wld/Wld_PL.Wld_PL";
 }
+bool dragons_maw(UObject* world) {
+    return path(world)==L"/Game/Map/Dng/01Gra/01Gra_41/Dng_01Gra_41_PL.Dng_01Gra_41_PL";
+}
 bool wind_shrine_world(UObject* world) {
     return path(world)==L"/Game/Map/Dng/04Dir/04Dir_42/Dng_04Dir_42_PL.Dng_04Dir_42_PL";
 }
@@ -2059,7 +2067,7 @@ bool swept_default_mesh(UObject* world,std::wstring_view mesh) {
     // At the Earth Shrine the Default bake has a connected path around the
     // merchant. A straight capsule graph can miss that turn from the talk box.
     return mesh.ends_with(L".RecastNavMesh-Default")&&
-        (world_map(world)||crystal_tower_spiral(world)||earth_shrine_exterior(world)||wind_shrine_world(world));
+        (world_map(world)||crystal_tower_spiral(world)||earth_shrine_exterior(world)||wind_shrine_world(world)||dragons_maw(world));
 }
 bool olderion_south_exit(UObject* target) {
     return path(target)==L"/Game/Map/Town/05Old/05Old_01/GD/Town_05Old_01_01_GD.Town_05Old_01_01_GD:"
@@ -6915,6 +6923,119 @@ std::optional<bool> teleport_actor(UObject* actor,Vec3 to) {
     actor->ProcessEvent(function,params.data());
     return params[0x30]!=std::byte{0};
 }
+// The two battle barriers in Dragon's Maw cut permanent gaps in both
+// navigation bakes. The connected strips are on Default. Only join a gap
+// when the whole crossing supports the live capsule in the current world.
+bool tablet_shard_actor(UObject* target) {
+    return is(target,L"/Script/mucha.CPP_MapGimmick_FieldItem")&&
+        target->GetClassPrivate()->GetNamePrivate().ToString()==L"BP_MapGimmick_FieldItem_Medal_C";
+}
+// The two monster encounters in Dragon's Maw use a blocking volume and
+// a proximity prompt. Their NPC event boxes do not accept player overlaps.
+std::optional<ActivationBox> maw_gate(UObject* world,int index) {
+    for(auto* gate:find(L"CPP_MapGimmick_BlockingBox")) {
+        if(actor_world(gate)!=world||read<int>(gate,L"m_UniqueId")!=(index?11:7)||
+           !get_bool(gate,L"GetActorEnableCollision"))continue;
+        auto* root=object(gate,L"m_pRootBoxComponent");
+        const auto mode=getter<unsigned char>(root,L"GetCollisionEnabled");
+        if(!mode||(*mode!=1&&*mode!=3))continue;
+        const auto center=getter<Vec3>(root,L"K2_GetComponentLocation");
+        const auto half=getter<Vec3>(root,L"GetScaledBoxExtent");
+        if(center&&half&&finite(*center)&&finite(*half)&&std::abs(half->y-50.)<1.&&
+           std::abs(center->y-(index?-5895.:-12650.))<1.)return ActivationBox{*center,*half,0.};
+    }
+    return {};
+}
+std::optional<NativeRoute> dragons_maw_walk(UObject* pawn,UObject* target,UObject* system,UObject* mesh,
+        Vec3 start,WalkingAxes axes,double scale,bool ground_check,std::uint64_t path_id,bool log_query) {
+    const bool battle=is(target,L"/Script/mucha.CPP_MapUnit_NPC");
+    const bool exit=is(target,L"/Script/mucha.CPP_MapTransitionTrigger");
+    const auto unit=battle?read<int>(target,L"m_MapUnitId"):std::nullopt;
+    if(battle&&unit!=10085&&unit!=10086)return {};
+    auto* world=actor_world(pawn);
+    const auto box=battle?maw_gate(world,unit==10086):
+        exit?capture_activation_box(target):capture_interaction_box(target,pawn);
+    const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
+    if(!sweep)return {};
+    constexpr ActivationBox cave{{0,-6000,0},{6500,13000,1800},0};
+    constexpr std::array gates{
+        std::array{Vec3{4500,-12805,-1120},Vec3{4500,-12300,-1190}},
+        std::array{Vec3{-2490,-6110,0},Vec3{-2490,-5590,0}}};
+    if(battle) {
+        const bool upper=unit==10086;
+        const double y=box->center.y-box->half_extent.y-sweep->radius-1.;
+        const Vec3 stop{upper?-2470.:4500.,y,upper?2.:-1150.};
+        // The last downward ramp is steeper than the simplified mesh. Prove
+        // the whole final approach against the floor with the player's body.
+        constexpr ActivationBox lower_slope{{4360,-13420,-955},{620,790,405},0};
+        constexpr ActivationBox upper_slope{{-2480,-6420,85},{525,530,265},0};
+        const auto& slope=upper?upper_slope:lower_slope;
+        if(inside_box(slope,start)&&start.y<box->center.y) {
+            std::string rejection;
+            auto end=room_lane(*sweep,slope,start,stop,scale,nullptr,log_query?&rejection:nullptr);
+            if(end&&std::abs(end->z-stop.z)<65.) {
+                const std::array final_steps{*end};
+                if(auto ramp=verified_walking_turns(*sweep,slope,start,final_steps,axes,scale,ground_check,path_id,.025))
+                    return ramp;
+            } else if(log_query)log("NAV Maw slope from="+coordinates(start)+" to="+coordinates(stop)+" "+rejection);
+        }
+    }
+    const auto approach=[&](Vec3 from)->std::optional<InteractionRoute> {
+        if(battle) {
+            // Stop just short of the near face. Only the live prompt can
+            // signal interaction, and the player decides whether to fight.
+            const double y=box->center.y-box->half_extent.y-sweep->radius-5.;
+            const Vec3 point{unit==10085?4500.:-2470.,y,unit==10085?-1160.:2.};
+            auto path=direct_nav::find_path(direct_navigation_api(),pawn,system,mesh,from,point);
+            if(!path.valid||path.points.empty())return {};
+            const auto edge=path.points.back();
+            if(std::hypot(edge.x-point.x,edge.y-point.y)>30.||std::abs(edge.z-point.z)>75.)return {};
+            return InteractionRoute{std::move(path),.09};
+        }
+        const auto z=exit?(box->center.y>0?1100.:-400.):box->center.z;
+        return interaction_route_on_mesh(*sweep,system,mesh,from,*box,z,scale,false,{},true);
+    };
+    auto tail=approach(start);
+    std::vector<Vec3> chain;
+    if(!tail) {
+        for(int direction:{1,-1}) {
+            for(int first=0;first<2&&!tail;++first) {
+                Vec3 from=start;
+                chain.clear();
+                for(int i=first;i>=0&&i<2;i+=direction) {
+                    if(maw_gate(world,i))break;
+                    auto to=gates[i][direction<0],across=gates[i][direction>0];
+                    auto prefix=direct_nav::find_path(direct_navigation_api(),pawn,system,mesh,from,to);
+                    if(!prefix.valid||prefix.points.empty())break;
+                    const auto edge=prefix.points.back();
+                    if(std::hypot(edge.x-to.x,edge.y-to.y)>35.)break;
+                    const auto floor=room_lane(*sweep,cave,edge,across,scale);
+                    if(!floor||std::abs(floor->z-across.z)>35.)break;
+                    chain.insert(chain.end(),prefix.points.begin(),prefix.points.end());
+                    from=*floor;
+                    tail=approach(from);
+                    if(tail)break;
+                }
+            }
+            if(tail)break;
+        }
+    }
+    if(!tail||tail->path.points.empty())return {};
+    chain.insert(chain.end(),tail->path.points.begin(),tail->path.points.end());
+    PathSnapshot snapshot{std::move(chain),axes.right,axes.up,scale,true,false};
+    if(!describe_route(snapshot))return {};
+    std::optional<GroundCoverage> ground;
+    std::string reason;
+    std::size_t bypass{};
+    if(ground_check) {
+        const auto policy=capture_ground_policy(pawn,scale);
+        if(!policy)return {};
+        ground=ordinary_ground_path(pawn,system,mesh,snapshot,path_id,policy->budget,reason,bypass,GroundProof::CapsuleSweep,0);
+        if(!ground)return {};
+    }
+    if(log_query)log("NAV Dragon's Maw approach from="+coordinates(start)+" to="+coordinates(snapshot.points.back()));
+    return NativeRoute{std::move(snapshot),ground,std::move(reason),tail->arrival_metres,false,{},{},path(mesh),bypass};
+}
 std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason,std::uint64_t path_id,UObject* alternate=nullptr,bool log_query=true,
         bool town_collision=false,AreaRouteProbes* browse_probes=nullptr,bool quest_marker=false) {
@@ -6937,7 +7058,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     const bool person=is(target,L"/Script/mucha.CPP_MapUnit_NPC");
     const bool save_point=is(target,L"/Script/mucha.CPP_MapGimmick_SavePoint");
     const bool checked_prop=requires_checked_interaction_box(target);
-    const bool local_interaction=person||save_point||checked_prop;
+    const bool shard=tablet_shard_actor(target);
+    const bool local_interaction=person||save_point||checked_prop||shard;
     const bool surveyed_waterfall=waterfall_world(p)&&(transition||waterfall_ladder_id(target));
     const bool shrine_bridge=is_story_shrine_bridge_goal(target,destination);
     const bool tunnel_exit=zoldaad_tunnel_exit(target);
@@ -6959,6 +7081,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
         }
     }
     if(!scale)return fail("The area's distance scale is unavailable.");
+    if(has_mesh&&dragons_maw(world)&&(swept_default||person)&&actor_world(target)==world)
+        if(auto route=dragons_maw_walk(p,target,library,mesh,*start,*axes,*scale,ground_check,path_id,log_query))return route;
     if(first_memory_camp_event(target)&&actor_world(target)==world&&inside_box(first_memory_camp,*start))
         if(const auto box=capture_activation_box(target))
             if(auto route=capsule_route(p,target,library,mesh,*start,{destination.x,destination.y,start->z},
@@ -8005,8 +8129,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     if(chase)preferred_approach=Vec3{interaction->center.x,interaction->center.y,feet_z};
     auto approach=!boarding&&interaction&&sweep&&actor_world(target)==world?
         interaction_route_on_mesh(*sweep,library,mesh,*start,*interaction,feet_z,*scale,
-            chest||mailbox||interact_door||checked_prop,elder_door?std::optional{elder_prompt}:preferred_approach,
-            chase||lab_portal||mountain_approach.has_value()||chest_landing||victoria_resident):std::nullopt;
+            chest||mailbox||interact_door||checked_prop||shard,elder_door?std::optional{elder_prompt}:preferred_approach,
+            chase||lab_portal||mountain_approach.has_value()||chest_landing||victoria_resident||shard):std::nullopt;
     // A moogle can fly above the street or beyond the edge of a bridge.
     // Follow it to the nearest supported path, never to a guessed landing
     // or a predicted position. Only the live interaction list authorizes a tag.
@@ -8492,7 +8616,8 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
     }
     auto native=route_on_mesh(pawn,target,destination,ground_check,reason,path_id,nullptr,log_query,false,browse_probes,quest_marker);
     if(browse_probes&&browse_probes->deferred())return {};
-    const bool shrine_walkway=wind_shrine_world(world);
+    const bool shrine_walkway=wind_shrine_world(world)||dragons_maw(world);
+    const bool shard=tablet_shard_actor(target);
     const bool blocked_shrine_route=shrine_walkway&&native&&native->ground&&
         native->ground->limit==GroundLimit::Obstruction;
     if(native&&!blocked_shrine_route)return native;
@@ -8515,7 +8640,7 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
     const bool cave_dock=dock_interaction&&inside_box(waterfall_dock,dock_interaction->center);
     const bool chest_landing=shrine_or_cave_chest(pawn,target);
     if(!alternate&&(town_world(world)||wandering_crystal_gate(target)||
-       crystal_tower_spiral(world)||shrine_walkway||cave_dock||chest_landing)) {
+       crystal_tower_spiral(world)||shrine_walkway||cave_dock||chest_landing||shard)) {
         // The local bake can cover the party while leaving a connected
         // walkway or landing on the Default bake. Check the party's feet
         // before using that surface for an onward route.
@@ -8523,7 +8648,7 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
         const auto projected=candidate&&candidate!=preferred?
             project_navigation(pawn,system,candidate,*start):std::nullopt;
         if(projected&&projected->on_mesh&&std::hypot(projected->position.x-start->x,projected->position.y-start->y)<25.&&
-           (!(cave_dock||chest_landing)||std::abs(projected->position.z-start->z)<25.))
+           (!(cave_dock||chest_landing||shard||dragons_maw(world))||std::abs(projected->position.z-start->z)<25.))
             alternate=candidate;
     }
     if(alternate&&chest_landing) {
@@ -8541,7 +8666,20 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
         if(reason)reason->clear();
         return native;
     }
-    if(town_world(world)&&!felicitas_world(world)) {
+    if(reason&&dragons_maw(world)&&!is(target,L"/Script/mucha.CPP_MapUnit_NPC")) {
+        for(int index:{0,1}) {
+            const auto gate=maw_gate(world,index);
+            if(gate&&(start->y-gate->center.y)*(destination.y-gate->center.y)<0.) {
+                *reason="A monster blocks the passage. Choose People to approach it.";
+                break;
+            }
+        }
+    }
+    // On compact station platforms and dungeon landings a pickup can
+    // sit beyond the mesh. Reuse the bounded room walk only if every
+    // footstep and the final overlap are proved by the live capsule.
+    if((town_world(world)&&!felicitas_world(world))||
+       (shard&&!dragons_maw(world)&&!world_map(world)&&capture_interaction_box(target,pawn))) {
         std::string fallback_reason;
         if(auto local=route_on_mesh(pawn,target,destination,ground_check,&fallback_reason,path_id,nullptr,log_query,true,browse_probes)) {
             if(reason)reason->clear();
@@ -8991,12 +9129,17 @@ std::optional<DialogueSnapshot> vision_finisher_subtitle(UObject* top,const Narr
 std::vector<NarrationClock> capture_narration_clocks(UObject* top,bool foreground,bool battle_present) {
     std::vector<NarrationClock> result;
     const auto sampled=static_cast<double>(GetTickCount64())/1000.;
-    constexpr std::string_view epilogue_sequence=
-        "sequence:/Game/Sequencer/Event/Main_Event/C08/Ev_C08_822_02/SEQ_C08_822_02.SEQ_C08_822_02";
-    constexpr std::string_view epilogue_movie="movie:/Game/Movies/Event/C08/MV_C08_822_02.MV_C08_822_02";
-    constexpr std::string_view epilogue_movie_vp9="movie:/Game/Movies/Event/C08/MV_C08_822_02_vp9.MV_C08_822_02_vp9";
-    std::optional<NarrationClock> epilogue_owner;
-    unsigned epilogue_owners=0;
+    ProjectedMovie epilogue{
+        "sequence:/Game/Sequencer/Event/Main_Event/C08/Ev_C08_822_02/SEQ_C08_822_02.SEQ_C08_822_02",
+        "movie:/Game/Movies/Event/C08/MV_C08_822_02.MV_C08_822_02",
+        "movie:/Game/Movies/Event/C08/MV_C08_822_02_vp9.MV_C08_822_02_vp9"};
+    ProjectedMovie credits{
+        "sequence:/Game/Sequencer/Event/Main_Event/C08/Ev_StuffedRoll/SEQ_StaffRoll.SEQ_StaffRoll",
+        "movie:/Game/Movies/Event/C08/MV_Ending.MV_Ending",
+        "movie:/Game/Movies/Event/C08/MV_Ending_vp9.MV_Ending_vp9"};
+    const auto observe=[&](NarrationClock& clock) {
+        if(!epilogue.observe(clock)&&!credits.observe(clock))result.push_back(std::move(clock));
+    };
     // Only a manager's current scene/player is authoritative. Loaded sequence
     // assets, templates, preloaded future scenes and unrelated players are ignored.
     for(auto* manager:find(L"CPP_TalkEventManager")) {
@@ -9007,12 +9150,7 @@ std::vector<NarrationClock> capture_narration_clocks(UObject* top,bool foregroun
         auto* sequence_player=object(event,L"m_pSequencePlayer");
         if(auto clock=sequence_clock(sequence_player,utf8(path(scene))+"|"+utf8(path(sequence_player)),
                                     "sequence:",sampled,foreground)) {
-            if(clock->scene==epilogue_sequence) {
-                if(clock->playing||clock->paused) {
-                    ++epilogue_owners;
-                    epilogue_owner=std::move(*clock);
-                }
-            } else result.push_back(std::move(*clock));
+            observe(*clock);
         }
     }
     const bool cinematic_layout=visible(top)&&is(top,battle_cinematic_layout);
@@ -9034,8 +9172,6 @@ std::vector<NarrationClock> capture_narration_clocks(UObject* top,bool foregroun
     // Movie screens can also be played outside a TalkEvent root. Require the
     // actual live viewport projector rather than enumerating all Mana assets.
     std::set<UObject*> seen;
-    std::optional<NarrationClock> epilogue_projection;
-    unsigned epilogue_projections=0;
     for(const auto* type:{L"CPP_WBP_MovieScreen",L"CPP_WBP_Movie"}) for(auto* screen:find(type)) {
         if(!visible(screen)) continue;
         auto* projector=object(screen,L"Projector");
@@ -9043,21 +9179,11 @@ std::vector<NarrationClock> capture_narration_clocks(UObject* top,bool foregroun
         auto* movie_player=object(screen,L"m_pManaPlayer");
         if(!movie_player||!seen.insert(movie_player).second) continue;
         if(auto clock=movie_clock(movie_player,sampled,foreground,false)) {
-            if(clock->scene==epilogue_movie||clock->scene==epilogue_movie_vp9) {
-                if(clock->playing||clock->paused) {
-                    ++epilogue_projections;
-                    epilogue_projection=std::move(*clock);
-                }
-            } else result.push_back(std::move(*clock));
+            observe(*clock);
         }
     }
-    // Caption waits can hold Sequencer while the visible montage advances.
-    // Keep the event's occurrence identity and schedule against its movie.
-    if(epilogue_owners==1&&epilogue_projections==1) {
-        epilogue_projection->scene=std::move(epilogue_owner->scene);
-        epilogue_projection->session=std::move(epilogue_owner->session);
-        result.push_back(std::move(*epilogue_projection));
-    }
+    epilogue.append_to(result);
+    credits.append_to(result);
     // The battle cinematic layout composites a Mana texture outside MovieScreen.
     // Its player can keep looping after the layout disappears. Require the
     // visible native cinematic and just one active battle movie while it is up.
@@ -9864,10 +9990,13 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
     }
     const bool quest_exit=quest_trip&&!destination_leg_->quest_exit.empty()&&
         target_id_==destination_leg_->quest->journal_id();
-    if(marker_category(navigation_category_)&&!quest_exit) {
+    if((marker_category(navigation_category_)||navigation_category_==regions_category)&&!quest_exit) {
         const auto markers=navigation_markers(pawn,target_id_);
         for(const auto& marker:markers) {
-            if(marker.id!=target_id_||!ground_marker_matches(marker,navigation_category_))continue;
+            if(marker.id!=target_id_)continue;
+            if(navigation_category_==regions_category) {
+                if(!marker.destination||!destination_region(marker.destination_map))continue;
+            } else if(!ground_marker_matches(marker,navigation_category_))continue;
             if(!marker.side_quest&&thunderclap_esper_marker(marker.actor)) {
                 thunderclap_esper_id_=marker.id;
                 // The Esper pin represents the high trail region. Its centre
@@ -10195,7 +10324,28 @@ bool UnrealReader::raft_exit_commands(UObject* pawn,unsigned commands) {
         trf("{0} of {1}",{std::to_string(index+1),std::to_string(count)}));
     return true;
 }
+bool region_marker(const NativeMapMarker& marker) {
+    return marker.destination&&!marker.side_quest&&destination_region(marker.destination_map);
+}
+std::vector<NativeMapMarker> region_markers(const std::vector<NativeMapMarker>& markers) {
+    // Use a stable revealed landmark for each region. Its own identity and
+    // position stay attached to the beacon even when a nearer icon appears.
+    std::array<const NativeMapMarker*,world_regions.size()> selected{};
+    for(const auto& marker:markers) {
+        if(!region_marker(marker))continue;
+        auto& best=selected[destination_region(marker.destination_map)];
+        if(!best||marker.destination_map<best->destination_map||
+            (marker.destination_map==best->destination_map&&marker.id<best->id))best=&marker;
+    }
+    std::vector<NativeMapMarker> result;
+    for(std::size_t i=1;i<selected.size();++i)if(selected[i]) {
+        auto& marker=result.emplace_back(*selected[i]);
+        marker.label=tr(world_regions[i])+". "+marker.label;
+    }
+    return result;
+}
 bool flight_marker_matches(const NativeMapMarker& marker,std::size_t category) {
+    if(category==regions_category)return region_marker(marker);
     if(marker.id.starts_with("landing:"))return category==landing_category;
     if(airship_list_category(category))return marker.hidden&&marker.hidden_kind==static_cast<int>(category-exp_spots_category+1);
     if(marker.hidden)return false;
@@ -10301,7 +10451,8 @@ bool UnrealReader::flight_selection_commands(UObject* pawn,unsigned commands) {
         speech_.say(review);
         return true;
     }
-    std::erase_if(markers,[&](const auto& marker){return !flight_marker_matches(marker,category);});
+    if(category==regions_category)markers=region_markers(markers);
+    else std::erase_if(markers,[&](const auto& marker){return !flight_marker_matches(marker,category);});
     if(markers.empty()) {
         stop_navigation("");
         flight_targets_[flight_category_].clear();
@@ -10512,9 +10663,22 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     const bool nameless_ruins=nameless_ruins_world(actor_world(pawn));
     frame.interaction_available=!shrine_bridge&&(!navigation_door_approach_||nameless_ruins)&&
         nearby_navigation_target(pawn,live_target)&&navigation_room_door_.empty();
+    if(is(live_target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")) {
+        if(const auto moogle=capture_mog_tag(pawn,live_target,*position)) {
+            frame.mog_tag=true;
+            frame.target_label=moogle->snapshot.label;
+            frame.interaction_available=moogle->snapshot.interactable;
+            active_target_->position=moogle->position;
+            // A prompt is only a chance to tag. Discard the previous approach
+            // so leaving reach always requires a new path and ground proof.
+            if(frame.interaction_available) {
+                if(navigation_path_sample_!=0)log("NAV Mog Tag in reach "+frame.target_label);
+                navigation_path_sample_=0;
+                navigation_path_={};navigation_ground_.reset();
+            }
+        }
+    }
     if(frame.interaction_available)return frame;
-    if(is(live_target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")&&capture_mog_tag(pawn,live_target,*position))
-        frame.arrival_message=tr("Near the moogle. Tag it when the prompt appears.");
     bool aligned_with_activation=false;
     if(navigation_activation_arrival_metres_&&!navigation_path_.points.empty()) {
         const auto& end=navigation_path_.points.back();
@@ -10522,7 +10686,15 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         aligned_with_activation=std::hypot(end.x-position->x,end.y-position->y)<1e-8*scale&&
             std::abs(end.z-position->z)<=.5*scale;
     }
-    const double refresh_interval=navigation_path_.valid?.25:.5;
+    // The moogle can reverse before the next ordinary quarter-second query.
+    // Refresh on significant motion, with a rate limit on game-thread sweeps.
+    double refresh_interval=navigation_path_.valid?.25:.5;
+    if(frame.mog_tag) {
+        const auto& goal=active_target_->position;
+        const auto moved=std::hypot(goal.x-navigation_route_goal_.x,goal.y-navigation_route_goal_.y,
+                                    goal.z-navigation_route_goal_.z);
+        if(!navigation_path_.valid||moved>=.20*navigation_path_.world_to_metres)refresh_interval=.1;
+    }
     const bool stale=frame.sample_seconds-navigation_path_sample_>=refresh_interval;
     bool renewed=false;
     if(stale&&!refresh&&!aligned_with_activation&&frame.target_available&&
@@ -10537,7 +10709,9 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
             if(shrine_bridge)endpoint_available=capture_story_shrine_bridge(pawn,live_target,goal).has_value();
             const bool exit=is(live_target,L"/Script/mucha.CPP_MapTransitionTrigger");
             const bool event_trigger=olderion_arsha_trigger(live_target)||wardens_cape_trigger(live_target);
-            if(navigation_capsule_room_&&(exit||event_trigger||is(live_target,L"/Script/mucha.CPP_MapUnit_NPC")||
+            const bool monster_stop=dragons_maw(actor_world(pawn))&&is(live_target,L"/Script/mucha.CPP_MapUnit_NPC");
+            if(monster_stop)endpoint_available=maw_gate(actor_world(pawn),read<int>(live_target,L"m_MapUnitId")==10086).has_value();
+            if(navigation_capsule_room_&&!monster_stop&&(exit||event_trigger||is(live_target,L"/Script/mucha.CPP_MapUnit_NPC")||
                is(live_target,L"/Script/mucha.CPP_MapGimmick_SavePoint")||requires_checked_interaction_box(live_target))) {
                 const auto box=exit||event_trigger?capture_activation_box(live_target):capture_interaction_box(live_target,pawn);
                 auto* component=object(pawn,L"CapsuleComponent");
@@ -10748,6 +10922,13 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         } else {frame.walking_path=false;frame.ground_unavailable_reason="The character's walking and braking state could not be read.";}
     }
     frame.route_unavailable_reason=navigation_path_reason_;
+    if(!automatic&&!frame.path.valid&&frame.use_beacon&&tablet_shard_actor(live_target)) {
+        if(const auto ctx=story_spatial_context(pawn)) {
+            const auto p=active_target_->position;
+            frame.shard_bearing=NavigationFrame::ShardBearing{
+                {p.x-ctx->origin.x,p.y-ctx->origin.y,p.z-ctx->origin.z},ctx->right,ctx->up,ctx->world_to_metres};
+        }
+    }
     return frame;
 }
 bool UnrealReader::recheck_floor_turn(UObject* pawn,NavigationFrame& frame,std::size_t next) {
@@ -11064,6 +11245,9 @@ void UnrealReader::movement_tick() {
     const bool beginning_movement=released||(waiting_for_input&&now<navigation_start_wait_until_);
     auto frame=navigation_frame(guard.pawn,false,guard.eligible,guard.foreground,guard.physical_input,automatic);
     frame.beginning_movement=beginning_movement;
+    // A prompt or braking hold can go several ticks without a walking pulse.
+    // A stick takeover during that gap still cancels the chase.
+    if(automatic&&frame.mog_tag&&!check_controller(false))return;
     if(!frame.field_eligible){stop("Navigation stopped. Player walking state or location is unavailable.");return;}
     if(frame.target.empty()){stop("Navigation stopped. The selected target has no known position in this area.");return;}
     // The rendered shadow can still describe the previous position on
@@ -12076,6 +12260,14 @@ void UnrealReader::tick(unsigned commands) {
     }
     bool story_can_announce=story_announcement_allowed(frame,foreground==GetCurrentProcessId(),
         speech_.ready(),story_capture.field_control,description_busy_);
+    const auto region_now=GetTickCount64();
+    if(!p||!world_map(actor_world(p)))regions_={};
+    else if(region_now>=next_region_sample_) {
+        next_region_sample_=region_now+200;
+        const auto island=story_can_announce?current_world_region(p):0u;
+        if(regions_.observe(island,region_now))
+            speech_.say(trf("Region. {0}.",{tr(world_regions[island])}),false);
+    }
     if(story_can_announce) {
         const auto feet=world_map(actor_world(p))&&ordinary_walking(p)?controlled_agent_position(p):std::nullopt;
         const auto sinkhole=feet?capture_antlion_sinkhole(p,*feet):std::nullopt;
@@ -12194,6 +12386,9 @@ void UnrealReader::tick(unsigned commands) {
         }
         if(frame.menu&&frame.menu->shop_row)append_menu_text(screen,menu_gil(top));
         append_menu_text(screen,frame.menu_hints);
+        if(p&&navigation_field_surface(top)&&!frame.dialogue&&world_map(actor_world(p))) {
+            if(const auto island=current_world_region(p))append_menu_text(screen,trf("Region. {0}.",{tr(world_regions[island])}));
+        }
         if(native_airship(p)&&navigation_field_surface(top)&&!frame.dialogue) {
             const auto control=capture_navigation_guard(true);
             if(control.eligible)append_menu_text(screen,airship_landing_status(p));
@@ -12378,11 +12573,18 @@ void UnrealReader::tick(unsigned commands) {
     const bool category_changed=(commands&(PreviousCategory|NextCategory))!=0;
     // oni21: Quest givers became a marker category too, so any category change reads the markers.
     const bool entering_markers=category_changed;
-    const bool need_markers=entering_markers||marker_category(navigation_category_);
-    const auto markers=need_markers?
+    const bool need_markers=entering_markers||marker_category(navigation_category_)||navigation_category_==regions_category;
+    auto markers=need_markers?
         navigation_markers(guard.pawn):std::vector<NativeMapMarker>{};
     const auto quest=need_markers?capture_tracked_quest(guard.pawn):std::nullopt;
+    std::optional<std::vector<AreaTarget>> shard_scan;
     const auto category_available=[&](std::size_t category) {
+        if(category==regions_category)return world_map(actor_world(guard.pawn))&&
+            std::any_of(markers.begin(),markers.end(),region_marker);
+        if(category==shards_category) {
+            shard_scan=capture_area_targets(guard.pawn);
+            return std::any_of(shard_scan->begin(),shard_scan->end(),[](const auto& t){return t.tablet_shard;});
+        }
         if(!marker_category(category))return true;
         if(category==side_quests_category&&quest)return true;
         return std::any_of(markers.begin(),markers.end(),[category](const auto& marker) {
@@ -12490,11 +12692,18 @@ void UnrealReader::tick(unsigned commands) {
                 const auto guidance=path?describe_route(path->snapshot):std::optional<std::string>{};
                 log("NAV explicit route points="+std::to_string(path?path->snapshot.points.size():0)+" reason="+reason);
                 const bool doorway=path&&!path->room_door.empty();
+                auto unavailable=reason.empty()?tr("A complete native walking route is unavailable."):tr(reason);
+                if(!guidance&&tablet_shard_actor(live_target)) {
+                    if(const auto context=story_spatial_context(guard.pawn)) {
+                        const auto bearing=describe_field_position(active_target_->position,*context);
+                        if(!bearing.empty())unavailable+=" "+bearing;
+                    }
+                }
                 speech_.say(path&&path->activation_reached?tr(doorway?hall_door_arrival:"At the target's activation area."):
                     guidance?(doorway?trf("First, go to the door to the hall. {0}",{*guidance}):
                         path->chase_approach?trf("Path near the moving moogle. {0}",{*guidance}):
                         path->door_approach?trf("First, go to the door. {0}",{*guidance}):*guidance):
-                    reason.empty()?tr("A complete native walking route is unavailable."):tr(reason));
+                    unavailable);
             }
         }
         if((commands&ToggleAutomatic)&&dragons_maw_island_exit_target(live_target)&&navigation_.mode()!=NavigationMode::Automatic) {
@@ -12579,7 +12788,8 @@ void UnrealReader::tick(unsigned commands) {
     std::vector<Target> current;
     if(navigation_category_==story_category) {
         current=collect_story_targets(guard.pawn,story_.snapshot());
-    } else if(marker_category(navigation_category_)) {
+    } else if(marker_category(navigation_category_)||navigation_category_==regions_category) {
+        if(navigation_category_==regions_category)markers=region_markers(markers);
         const auto origin=controlled_agent_position(guard.pawn);
         for(const auto& marker:markers) {
             if(!ground_marker_matches(marker,navigation_category_))continue;
@@ -12615,7 +12825,7 @@ void UnrealReader::tick(unsigned commands) {
                 });
             }
             const auto started=std::chrono::steady_clock::now();
-            auto entries=capture_area_targets(guard.pawn);
+            auto entries=shard_scan?std::move(*shard_scan):capture_area_targets(guard.pawn);
             report=area_capture_report();
             const auto radius=getter<float>(object(guard.pawn,L"CapsuleComponent"),L"GetScaledCapsuleRadius").value_or(0.f);
             std::vector<std::string> unchecked;
@@ -12624,12 +12834,16 @@ void UnrealReader::tick(unsigned commands) {
             for(auto& entry:entries) {
                 if(navigation_category_==quest_givers_category) {
                     if(!entry.quest_giver)continue;
+                } else if(navigation_category_==shards_category) {
+                    if(!entry.tablet_shard)continue;
                 } else if(navigation_category_&&entry.category!=navigation_category_)continue;
                 // Tag prompts move between every browse check and presentation.
                 // List the fresh live identity. F8 and guidance still require
                 // a checked path to its current interaction volume.
                 const bool moving_prompt=entry.category==1&&entry.type==L"CPP_MapGimmick_InteractEventTrigger";
-                if(!entry.snapshot.interactable&&!moving_prompt) {
+                // A shard can be visible on another floor or behind a live gate.
+                // Keep the pickup selectable. Movement still requires a complete route.
+                if(!entry.snapshot.interactable&&!moving_prompt&&!entry.tablet_shard) {
                     const auto check=browse.routes.find(entry.snapshot.id);
                     const bool person=entry.type==L"CPP_MapUnit_NPC";
                     const bool origin_matches=check!=browse.routes.end()&&
@@ -12656,7 +12870,7 @@ void UnrealReader::tick(unsigned commands) {
                             std::move(entry.type),entry.position});
                         continue;
                     }
-                } else if(entry.type==L"CPP_MapGimmick_FieldItem")pickup_in_reach=true;
+                } else if(entry.snapshot.interactable&&entry.type==L"CPP_MapGimmick_FieldItem")pickup_in_reach=true;
                 current.push_back({std::move(entry.snapshot),entry.actor,entry.distance,entry.category,
                     std::move(entry.type),entry.position});
             }

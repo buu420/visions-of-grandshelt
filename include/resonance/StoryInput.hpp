@@ -29,9 +29,11 @@ struct NativeMapMarker {
     bool offer{}; // oni19: a person or spot that starts a sub quest not taken yet (Quest givers).
     bool hidden{}; // TheBlindOni: an airship list entry the map doesn't mark.
     int hidden_kind{}; // 1 EXP spots, 2 MRP spots, 3 Gil spots, 4 Espers.
+    int destination_map{};
 };
 // The game's current story chapter (CPP_ScenarioSubsystem::GetCurrentChapter), when readable.
 std::optional<int> current_story_chapter(unreal::UObject* game_instance);
+unsigned current_world_region(unreal::UObject* pawn);
 // minimap_vm is the caller's current, owned and displayed CPP_VM_MiniMap. only_id limits
 // the result to the requested marker or its currently usable approach.
 std::vector<NativeMapMarker> capture_map_markers(unreal::UObject* pawn,unreal::UObject* game_instance,

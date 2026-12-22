@@ -1,5 +1,6 @@
 #include "resonance/FlightGuidance.hpp"
 #include "resonance/Navigation.hpp"
+#include "resonance/BeaconHaptics.hpp"
 #include "../src/ChapterThreeBoats.hpp"
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,26 @@ std::string speech(const NavigationUpdate& out) {
     std::string text;for(const auto& s:out.speech) {if(!text.empty())text+=' ';text+=s.text;}return text;
 }
 bool near(double a,double b) {return std::abs(a-b)<1e-6;}
+void shard_direction_only() {
+    NavigationFollower follower;
+    auto f=frame();f.use_beacon=true;f.target_label="Tablet Shard";
+    f.path={};f.walking_path=false;f.ground.reset();f.route_unavailable_reason="Call the first elevator down to reach this pickup.";
+    f.shard_bearing=NavigationFrame::ShardBearing{{300,0,400},{1,0,0},{0,1,0},100};
+    auto out=follower.start(Mode::Manual,f);
+    require(out.beacon&&near(out.beacon->remaining_metres,5)&&near(out.beacon->azimuth_degrees,90)&&
+        speech(out).find("Direction only")!=std::string::npos&&speech(out).find("first elevator")!=std::string::npos&&!out.movement,"unrouted shard bearing");
+    f.shard_bearing->offset.x=-300;
+    out=follower.observe(f);
+    require(out.beacon&&near(out.beacon->azimuth_degrees,-90)&&out.speech.empty(),"update direction silently");
+    auto restored=frame(.2);restored.use_beacon=true;
+    out=follower.observe(restored);
+    require(out.beacon&&speech(out).find("Walking route available")!=std::string::npos,"recover the walking path");
+    require(follower.start(Mode::Automatic,f).mode==Mode::Off,"no automatic input on a bearing");
+    follower.start(Mode::Manual,f);f.target_available=false;
+    require(follower.observe(f).mode==Mode::Off,"remove collected shard guidance");
+    f.target_available=true;f.shard_bearing->scale=0;
+    require(follower.start(Mode::Manual,f).mode==Mode::Off,"reject unreadable scale");
+}
 void rowing_around_obstacles() {
     using namespace resonance::chapter_three;
     const Vec3 start{40,80,12},goal{440,80,12};
@@ -741,6 +762,73 @@ void manual_without_ground_proof() {
     f=at(.7,{0,0,0},stairs);f.path_sample_seconds=0;f.walking_path=false;
     require(stale.observe(f).mode==Mode::Off,"manual guidance must stop on a stale path");
 }
+void mog_tag_chase() {
+    const auto moving=[](double time,double x) {
+        auto f=at(time,{0,0,0},{{0,0,0},{x,0,0}});
+        f.target_label="Moogle 2";f.mog_tag=f.use_beacon=true;
+        return f;
+    };
+    for(auto mode:{Mode::Manual,Mode::Automatic}) {
+        NavigationFollower nav;
+        const auto first=nav.start(mode,moving(0,400));
+        require(first.mode==mode&&first.beacon&&first.beacon->mog_tag&&
+            near(first.beacon->azimuth_degrees,90)&&near(first.beacon->remaining_metres,4),
+            "a chase starts with the live route");
+        auto turned=nav.observe(moving(.1,-200));
+        require(turned.beacon&&near(turned.beacon->azimuth_degrees,-90)&&near(turned.beacon->remaining_metres,2)
+            &&(mode==Mode::Automatic?turned.movement&&turned.movement->x<0:!turned.movement),
+            "a reversing moogle turns both beacons and only automatic movement");
+        auto near_end=moving(.2,-30);
+        auto waiting=nav.observe(near_end);
+        require(waiting.mode==mode&&!waiting.movement&&!waiting.reached_target&&
+            speech(waiting).find("Near the moogle")!=std::string::npos&&nav.observe(near_end).speech.empty(),
+            "the reachable end of a walkway is not a catch or a repeating announcement");
+        auto prompt=moving(.3,-30);prompt.path={};prompt.ground.reset();prompt.interaction_available=true;
+        auto tag=nav.observe(prompt);
+        require(tag.mode==mode&&!tag.movement&&!tag.beacon&&!tag.reached_target&&!nav.leg()&&
+            speech(tag)=="Tag now."&&nav.observe(prompt).speech.empty(),
+            "offer one tag cue, clear stale movement and wait without pressing interact");
+        auto lost=moving(1,210);lost.path={};lost.ground.reset();lost.route_unavailable_reason="No complete route.";
+        auto held=nav.observe(lost);
+        require(held.mode==mode&&!held.beacon&&!held.movement,"stay armed without following a lost route");
+        prompt.sample_seconds=1.1;
+        require(speech(nav.observe(prompt))=="Tag now.","a new prompt takes priority even between route samples");
+        const auto resumed=nav.observe(moving(2,300));
+        require(resumed.mode==mode&&resumed.beacon&&near(resumed.beacon->azimuth_degrees,90)
+            &&(resumed.movement.has_value()==(mode==Mode::Automatic)),"resume after a missed tag");
+        prompt.sample_seconds=3;
+        require(nav.observe(prompt).speech.size()==1,"a second chance can be announced");
+        prompt.target_available=false;
+        auto done=nav.observe(prompt);
+        require(done.mode==Mode::Off&&!done.beacon&&!done.movement&&!done.reached_target&&
+            nav.observe(moving(4,200)).mode==Mode::Off,"a retired moogle ends the chase and cannot rearm it");
+        prompt.target_available=true;
+        const auto in_reach=nav.start(mode,prompt);
+        require(in_reach.mode==mode&&speech(in_reach).starts_with("Tag now.")&&nav.toggle(mode,{}).mode==Mode::Off,
+            "chasing can start and be cancelled in reach");
+        nav.start(mode,moving(5,300));
+        auto other=moving(5.1,200);other.target="other";
+        require(nav.observe(other).mode==Mode::Off,"never switch to a different moogle");
+        nav.start(mode,moving(6,300));
+        auto changed=moving(6.1,250);changed.mog_tag=false;
+        require(nav.observe(changed).mode==Mode::Off,"a retired event cannot inherit the chase");
+    }
+    NavigationFollower nav;
+    auto bridge=obstructed(0,{0,0,0},3.5,false,GroundLimit::Surface);
+    bridge.mog_tag=bridge.use_beacon=true;
+    auto hold=nav.start(Mode::Automatic,bridge);
+    require(hold.mode==Mode::Automatic&&hold.beacon&&!hold.movement,"brake at a short bridge approach without dropping the cue");
+    auto missing=moving(.1,500);missing.ground.reset();
+    require(!nav.observe(missing).movement&&nav.observe(moving(.2,500)).movement,
+        "resume only after recovering proof of ground");
+    auto f=moving(0,200);nav.start(Mode::Automatic,f);
+    f.interaction_available=f.manual_input=true;
+    require(nav.observe(f).mode==Mode::Off,"player input takes precedence over a tag opportunity");
+    require(route_beacon_interval_ms(2,true)<route_beacon_interval_ms(20,true)&&
+        route_beacon_interval_ms(20,true)<route_beacon_interval_ms(20)&&
+        haptic_interval_ms(0,true)>270&&haptic_interval_ms(2,true)<haptic_interval_ms(20,true)&&
+        haptic_interval_ms(20,true)<haptic_interval_ms(20),"faster chase cadence keeps haptic pairs distinct");
+}
 void active_target_following() {
     NavigationFollower unavailable;
     auto f=frame();f.target_available=false;
@@ -1126,9 +1214,9 @@ int main() {
     require(!flight.observe(40,0,std::numeric_limits<double>::infinity(),true),"reject invalid samples");
 
     try {
-        failed_floor_turn_renews_expired_proof();
+        shard_direction_only();failed_floor_turn_renews_expired_proof();
         native_walking_basis();activation_endpoint_arrival();native_agent_and_speed_policy();capsule_speed_bound();manual_and_auto();corners_and_replanning();cancellation_guards();freshness_blocking_and_geometry();arrival_and_explicit_mode_switch();
-        chatter_and_turns();manual_without_ground_proof();active_target_following();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();grazing_obstruction_holds_before_stopping();own_ground_check_is_not_lost_progress();stall_credit_edges();real_block_under_repeated_checks();surface_following_corridor_and_progress();
+        chatter_and_turns();manual_without_ground_proof();active_target_following();mog_tag_chase();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();grazing_obstruction_holds_before_stopping();own_ground_check_is_not_lost_progress();stall_credit_edges();real_block_under_repeated_checks();surface_following_corridor_and_progress();
         verified_capsule_routes();walking_path_around_a_town_building();nearby_target_does_not_require_a_route();capsule_route_renewal_keeps_the_turn();
         slow_progress_into_a_narrow_interaction();reroute_from_live_position();directional_beacon();manual_beacon_tracks_live_position();rowing_around_obstacles();
         std::cout<<"Navigation follower checks passed\n";return 0;

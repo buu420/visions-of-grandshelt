@@ -348,6 +348,16 @@ std::wstring presented_npc_tag(UObject* npc,bool& presented) {
     return tag->ToString();
 }
 const char* person_label(UObject* npc) {
+    if(byte_value(npc,L"m_MapInteractType",2862)==10) {
+        constexpr std::wstring_view maw=L"/Game/Map/Dng/01Gra/01Gra_41/EV/"
+            L"Dng_01Gra_41_EV.Dng_01Gra_41_EV:PersistentLevel.";
+        const auto placement=path(npc);
+        if(placement.starts_with(maw)) {
+            const auto id=read<int>(npc,L"m_MapUnitId",2048);
+            if(id==10085&&placement.ends_with(L".BP_MapUnit_NPC_C_2"))return "Monster at the entrance ramp";
+            if(id==10086&&placement.ends_with(L".BP_MapUnit_NPC_C_1"))return "Monster at the upper passage";
+        }
+    }
     if(const auto* role=presented_npc_role(npc);*role)return role;
     if(const auto* role=person_service_label(byte_value(npc,L"m_MapInteractType",2862));*role)return role;
     constexpr std::wstring_view deck=L"/Game/Map/Town/00Com/00Com_03/EV/Town_00Com_03_01_EV."
@@ -884,13 +894,6 @@ const char* water_dungeon_object_label(int map,AreaKind kind,UObject* actor) {
     if(map!=3080&&map!=3110)return nullptr;
     const auto name=path(actor);
     const auto id=read<int>(actor,L"m_UniqueId",808);
-    if(kind==AreaKind::FieldItem) {
-        const auto prefix=map==3080?cave_of_waters_gimmicks:water_shrine_gimmicks;
-        const int first=map==3080?38:58;
-        if(id&&*id>=first&&*id<=first+2&&name.starts_with(prefix)&&
-           std::wstring_view(name).substr(prefix.size()).starts_with(L"BP_MapGimmick_FieldItem_Medal_C_"))
-            return "Tablet Shard";
-    }
     if(map==3110&&kind==AreaKind::Elevator&&id==72&&name.starts_with(water_shrine_gimmicks)&&
        name.ends_with(L":PersistentLevel.BP_MapGimmick_Floor_Elevator_Interact2_004_C_1"))
         return "Lift between the lower floors of the Water Shrine";
@@ -1041,7 +1044,7 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
     };
     auto add=[&](UObject* actor,std::string id,AreaKind kind,std::optional<bool> object_state,
             const EffectiveTransition* transition=nullptr,const town_interactions::Placement* town=nullptr) {
-        if(kind==AreaKind::FieldItem&&!wind_entrance_pickup_ready(pawn,actor))return;
+        // List the active shard even when its elevator is up. The route check explains the barrier.
         const auto& info=area_kind_info(kind);
         const auto category=town?town->category:info.category;
         const bool mountain_ladder=kind==AreaKind::Ladder&&is_thunderclap_ladder(actor);
@@ -1115,7 +1118,8 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         }
         const auto distance=std::hypot(position->x-origin->x,position->y-origin->y,position->z-origin->z);
         result.push_back({{std::move(id),std::move(label),interactable?tr("Interaction available"):std::string{},true,interactable},
-            actor,distance,category,info.type,*position,kind==AreaKind::Person&&npc_offers_side_quest(actor)});
+            actor,distance,category,info.type,*position,kind==AreaKind::Person&&npc_offers_side_quest(actor),
+            kind==AreaKind::FieldItem&&actor->GetClassPrivate()->GetNamePrivate().ToString()==L"BP_MapGimmick_FieldItem_Medal_C"});
     };
     const auto layout=unknown("native layout differs from the audited build");
     for(auto* actor:native.units) {

@@ -634,7 +634,6 @@ Mailbox by the inn	宿屋のそばのポスト
 Man	男性
 Man in blue	青い服の男
 Masamune	政宗の構え
-Medal pickup	地面のメダル
 Merchant	商人
 Merchant and sahagin	商人とサハギン
 Meteoroid	運命の宣告
@@ -1526,3 +1525,23 @@ Passage deeper into the ruins	遺跡の奥への通路
 Passage past the guardians	守護者の先の通路
 Passage to the inner chamber	奥の部屋への通路
 Continue along the path.	道に沿って進んでください。
+Tag now.	今すぐ捕まえて！
+Tablet Shard	石板の欠片
+Tablet Shards	石板の欠片一覧
+Battle speed {0} of 3.	バトルスピード、3段階中の{0}。
+Regions	地域
+Region. {0}.	地域。{0}。
+Monster at the entrance ramp	入口の坂にいるモンスター
+Monster at the upper passage	上の通路にいるモンスター
+A monster blocks the passage. Choose People to approach it.	モンスターが道をふさいでいます。人物を選んで近づいてください。
+Direction only. No walking route.	方向のみです。徒歩ルートはありません。
+Walking route available.	徒歩ルートがあります。
+Airship	飛空艇
+Can't land right here. Looking for a landing spot near {0}.	ここには着陸できません。{0}付近の着陸地点を探しています。
+Confirmed: {0}, right where you fought one.	確認済み：{0}、戦った場所そのものです。
+Landing spot near {0}. Landing is available here.	{0}付近の着陸地点。ここで着陸できます。
+Merchant Ship {0}. Sells the Ancient Cloak, 40,000 gil, and the Ancient Tome, 45,000 gil, from chapter 7; not every ship carries both. Fly up beside it and use the airship's Interact.	商船{0}。第7章から古代のマントを40,000ギル、古代の書を45,000ギルで販売。両方を扱わない船もあります。横まで飛んで飛空艇の調べるを使ってください。
+Quest giver	クエスト依頼人
+Skipping to the island exit.	島への出口へスキップします。
+The island skip didn't work here.	ここでは島へのスキップができませんでした。
+{0}. Left or right to choose. Confirm to feel it.	{0}。左右で選択し、決定で振動を体験します。

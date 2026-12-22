@@ -14,6 +14,8 @@ Moving through a menu prioritizes the current selection. If you move quickly thr
 
 When you browse gear for a slot, the reader announces the item, its displayed effect, and only the character stats that change. “Physical Defense 358, plus 10” means the new total would be 358, up 10. **F5** reads the full comparison, including visible gear values and unchanged character totals. **F9** also reads the control hints. Turn on the game’s tips to hear item effects.
 
+When you change battle speed with Y or Tab, the reader announces the setting shown by the game, from 1 to 3. While controller status is open, Y still reads the Limit gauge.
+
 ## Battle status
 
 The review starts on the acting ally when their party row is visible. You can change the review selection independently of the combat cursor.
@@ -89,9 +91,13 @@ Release RB and the right-stick click to begin automatic walking. The mod waits f
 
 In the **Village of Sunioo**, you can browse targets, ask for directions and follow the beacon on the ice. Auto-walk waits through the initial slide before steering. Use a movement control to take over. You may glide a little farther before you stop.
 
-The categories are All, People, Objects, Exits/doors/ladders, Save points, Story, and Destinations. The field lists show active targets with a walking route from your current location, including offscreen targets on the same reachable ground. People, objects and exits in another interior stay out of your list until you enter it. Offscreen moving actors update their positions live. Visible inn and shop icons distinguish those attendants. Each selection is remembered for its category and area, and navigation checks the target again when you start.
+Categories include All, People, Objects, Exits/doors/ladders, Save points, Story, Destinations, Tablet Shards and Regions. The available categories depend on your location. Most field lists show active targets with a walking route from your current location, including offscreen targets on the same reachable ground. People, objects and exits in another interior stay out of your list until you enter it. Offscreen moving actors update their positions live. Visible inn and shop icons distinguish those attendants. Each selection is remembered for its category and area, and navigation checks the target again when you start.
 
 **Map Markers** appears when the game shows supported minimap icons, such as the Vision shop.
+
+Choose **Tablet Shards** with Home or End, or RB and D-pad Left or Right. Page Up and Page Down, or RB and D-pad Up and Down, cycle through active shards in the loaded area. F8 reads the route or explains the obstruction and gives the direction, distance and height difference. Use Delete or RB and left-stick click for the beacon. If you hear “Direction only,” the beacon points straight at the shard and can point across a wall or another floor. It switches back to the walking route when one becomes available. Auto-walk needs a verified walking route. Pick up the shard with the game’s interaction button.
+
+In **Dragon’s Maw**, check **People** for the monster at the entrance ramp and the one at the upper passage. If a monster blocks the passage, approach it and start the encounter yourself. Check Tablet Shards again after the fight. In the Wind Shrine, call the first elevator down when prompted.
 
 **Side Quests** keeps the objective marked **Tracked** in the game's Journal available when you leave the area or lose sight of its marker. Use the category and target controls to review the objective. Press F8 for directions, Delete for the beacon, or Right Shift+Delete for auto-walk. When the game identifies a reachable destination, guidance leads you to the next exit. Use the game's interaction button if prompted. Guidance checks the objective again after you cross and picks up the local marker when available.
 
@@ -101,7 +107,9 @@ For **Iron Splitter**, keep the quest tracked and follow **Side Quests** down to
 
 While walking aboard the Chapter 6 airship, select **Weapon shop** in **Map Markers** or **Weapon shop attendant** in **People** to follow the stairs to the counter.
 
-During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Use Page Up or Page Down to choose a moogle. Each keeps its number as it moves. If it flies beyond the walkway, F8 describes a path near it. Use the game's interaction button when the prompt appears. Caught moogles leave the list. The game's timer keeps running.
+During **Mog Tag**, open **People**, or track Mog Tag in the Journal and open **Side Quests**. Choose a numbered moogle with Page Up or Page Down. Press Delete for the manual beacon or Right Shift+Delete for auto-walk. Both follow that same moogle as it moves, using your audio and vibration settings. F8 describes the current route to the nearest reachable approach.
+
+When you hear **Tag now**, press the game's interaction button. Auto-walk pauses while the prompt is available. If the moogle slips away, guidance resumes on its own. If it flies off a walkway, auto-walk waits for a safe approach. A catch ends the chase. Choose another moogle to start again, or press the same navigation shortcut to cancel an active chase. The game's timer keeps running.
 
 In the **Forbidden Text Wing** of the Arcane Library, select **Save points**. From the upper ledge, follow the directions to the ladder and climb down. Ask for directions again at the bottom to reach the save point. Use the game's teleport option to return to the entrance.
 
@@ -123,11 +131,13 @@ Use Page Up/Down or RB and D-pad Up/Down to choose a Story target. Start auto-wa
 
 In the Village of Kol, Story guides you to the inn door, the innkeeper, and the Chocobo Stablehand as the objective advances. While riding a chocobo on the world map, use the field controls for target browsing, F8 directions, the beacon, and auto-walk. The beacon recalculates from where you steer the chocobo, and manual movement cancels auto-walk.
 
-While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, Side Quests and Landing Spots. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. You can review a tracked objective even when it has no visible flight target.
+While flying the Enterprise, use Home and End or RB with D-pad Left and Right to browse Story, Destinations, Map Markers, Side Quests, Landing Spots and Regions. Choose a target with Page Up or Page Down, or RB with D-pad Up and Down. You can review a tracked objective even when it has no visible flight target.
 
 **Destinations** stays next to Story in flight. If you hide the minimap, the list can still guide you to active entrances for places the world map marks as known or visited. If no destination can be verified, the reader says so. This does not change where you can land or use Fast Travel.
 
 Press F8 for the steering direction, horizontal distance and current landing status. Up means push the stick up. F9 also reports whether the game currently allows landing under the ship. Delete or RB with a left-stick click starts the beacon. Listen for updates as your heading changes, as you get closer and when landing becomes possible near the target. Steer and land with the game's controls.
+
+On the world map, **Regions** groups the places already revealed by the game. Choose a region and listen for the landmark used as its destination. On foot or in the air, use F8 to check the route or heading. The reader names the region when you enter it. F9 repeats the current region when the game identifies one. You still steer and land the airship yourself.
 
 **Landing Spots** is an optional guide to two clearings. Choose Dirnado for Cactuars and MRP, or the snowy island in Mysidia for EXP. Encounters vary. Check the landing cue before trying to land.
 

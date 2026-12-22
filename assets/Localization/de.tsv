@@ -634,7 +634,6 @@ Mailbox by the inn	Briefkasten beim Gasthaus
 Man	Mann
 Man in blue	Mann in Blau
 Masamune	Masamune-Haltung
-Medal pickup	Medaille am Boden
 Merchant	Händler
 Merchant and sahagin	Händler und Sahagin
 Meteoroid	Meteoroid
@@ -1526,3 +1525,23 @@ Passage deeper into the ruins	Durchgang tiefer in die Ruinen
 Passage past the guardians	Durchgang an den Wächtern vorbei
 Passage to the inner chamber	Durchgang zur inneren Kammer
 Continue along the path.	Folge dem Weg weiter.
+Tag now.	Jetzt fangen!
+Tablet Shard	Tafelfragment
+Tablet Shards	Tafelfragmente
+Battle speed {0} of 3.	Kampfgeschwindigkeit {0} von 3.
+Regions	Regionen
+Region. {0}.	Region. {0}.
+Monster at the entrance ramp	Monster an der Eingangsrampe
+Monster at the upper passage	Monster am oberen Durchgang
+A monster blocks the passage. Choose People to approach it.	Ein Monster blockiert den Weg. Wähle Personen, um dich ihm zu nähern.
+Direction only. No walking route.	Nur Richtung. Kein Fußweg verfügbar.
+Walking route available.	Fußweg verfügbar.
+Airship	Luftschiff
+Can't land right here. Looking for a landing spot near {0}.	Hier kann nicht gelandet werden. Suche einen Landeplatz bei {0}.
+Confirmed: {0}, right where you fought one.	Bestätigt: {0}, genau dort, wo du gegen einen gekämpft hast.
+Landing spot near {0}. Landing is available here.	Landeplatz bei {0}. Hier kann gelandet werden.
+Merchant Ship {0}. Sells the Ancient Cloak, 40,000 gil, and the Ancient Tome, 45,000 gil, from chapter 7; not every ship carries both. Fly up beside it and use the airship's Interact.	Händlerschiff {0}. Verkauft ab Kapitel 7 den Antiken Umhang für 40.000 Gil und den Antiken Foliant für 45.000 Gil; nicht jedes Schiff hat beides. Flieg daneben und nutze die Interaktion des Luftschiffs.
+Quest giver	Questgeber
+Skipping to the island exit.	Springe zum Ausgang zur Insel.
+The island skip didn't work here.	Der Sprung zur Insel hat hier nicht funktioniert.
+{0}. Left or right to choose. Confirm to feel it.	{0}. Mit Links oder Rechts auswählen. Zum Spüren bestätigen.

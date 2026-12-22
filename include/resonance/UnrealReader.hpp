@@ -5,6 +5,7 @@
 #include "resonance/Narration.hpp"
 #include "resonance/Navigation.hpp"
 #include "resonance/FlightGuidance.hpp"
+#include "resonance/WorldRegions.hpp"
 #include "resonance/DestinationTravel.hpp"
 #include "resonance/RouteBeaconOutput.hpp"
 #include "resonance/Story.hpp"
@@ -108,7 +109,7 @@ private:
     std::string proximity_world_,proximity_player_;
     StoryTracker story_;
     std::atomic<bool> story_dirty_{true};
-    struct TargetSelection {std::array<std::string,16> targets;}; // one per target category (oni29: was 14)
+    struct TargetSelection {std::array<std::string,18> targets;}; // one per target category (oni33: with Buu's Tablet Shards and Regions)
     std::unordered_map<std::string,TargetSelection> navigation_selections_;
     std::string navigation_selection_context_;
     std::size_t navigation_category_{};
@@ -211,7 +212,9 @@ private:
     std::string handoff_target_;
     std::size_t handoff_category_{};
     unsigned long long handoff_deadline_{};
-    std::array<std::string,11> flight_targets_;
+    std::array<std::string,12> flight_targets_;
+    RegionAnnouncements regions_;
+    std::uint64_t next_region_sample_{};
     // TheBlindOni: flying to a destination looks for ground the airship can land on near it.
     struct FlightLanding { std::string target; Vec3 anchor; std::vector<Vec3> points; std::size_t index{}; bool searching{};
         std::optional<Vec3> found; }; // oni10: the last ground the game said you could land on

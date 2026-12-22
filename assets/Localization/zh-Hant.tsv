@@ -634,7 +634,6 @@ Mailbox by the inn	旅店旁的郵箱
 Man	男性
 Man in blue	藍衣男子
 Masamune	正宗架勢
-Medal pickup	地上的獎章
 Merchant	商人
 Merchant and sahagin	商人與薩哈金
 Meteoroid	命運宣告
@@ -1526,3 +1525,23 @@ Passage deeper into the ruins	通往遺跡深處的通道
 Passage past the guardians	經過守護者的通道
 Passage to the inner chamber	通往內室的通道
 Continue along the path.	沿路繼續前進。
+Tag now.	現在抓住牠！
+Tablet Shard	石板碎片
+Tablet Shards	石板碎片清單
+Battle speed {0} of 3.	戰鬥速度，第{0}檔，共3檔。
+Regions	地區
+Region. {0}.	地區。{0}。
+Monster at the entrance ramp	入口斜坡的怪物
+Monster at the upper passage	上層通道的怪物
+A monster blocks the passage. Choose People to approach it.	怪物擋住了去路。選擇人物以靠近牠。
+Direction only. No walking route.	僅提示方向。沒有步行路線。
+Walking route available.	已有步行路線。
+Airship	飛空艇
+Can't land right here. Looking for a landing spot near {0}.	這裡無法降落。正在{0}附近尋找降落點。
+Confirmed: {0}, right where you fought one.	已確認：{0}，正是你與之戰鬥的地方。
+Landing spot near {0}. Landing is available here.	{0}附近的降落點。這裡可以降落。
+Merchant Ship {0}. Sells the Ancient Cloak, 40,000 gil, and the Ancient Tome, 45,000 gil, from chapter 7; not every ship carries both. Fly up beside it and use the airship's Interact.	商船{0}。從第7章起販售古代披風（40,000基爾）和古代之書（45,000基爾）；並非每艘船都兩樣都有。飛到它旁邊並使用飛空艇的互動。
+Quest giver	任務委託人
+Skipping to the island exit.	正在跳到通往島嶼的出口。
+The island skip didn't work here.	這裡無法跳到島嶼。
+{0}. Left or right to choose. Confirm to feel it.	{0}。按左右鍵選擇，按確認鍵感受。

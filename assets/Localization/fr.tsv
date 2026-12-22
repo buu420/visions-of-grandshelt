@@ -634,7 +634,6 @@ Mailbox by the inn	Boîte aux lettres près de l’auberge
 Man	Homme
 Man in blue	Homme en bleu
 Masamune	Posture Masamune
-Medal pickup	Médaille au sol
 Merchant	Marchand
 Merchant and sahagin	Marchand et Sahuagin
 Meteoroid	Météoroïde
@@ -1526,3 +1525,23 @@ Passage deeper into the ruins	Passage vers les profondeurs des ruines
 Passage past the guardians	Passage au-delà des gardiens
 Passage to the inner chamber	Passage vers la chambre intérieure
 Continue along the path.	Continuez le long du chemin.
+Tag now.	Attrapez-le !
+Tablet Shard	Fragment de tablette
+Tablet Shards	Fragments de tablette
+Battle speed {0} of 3.	Vitesse de combat {0} sur 3.
+Regions	Régions
+Region. {0}.	Région. {0}.
+Monster at the entrance ramp	Monstre sur la rampe d’entrée
+Monster at the upper passage	Monstre dans le passage supérieur
+A monster blocks the passage. Choose People to approach it.	Un monstre bloque le passage. Sélectionnez Personnes pour vous en approcher.
+Direction only. No walking route.	Direction uniquement. Aucun itinéraire à pied.
+Walking route available.	Itinéraire à pied disponible.
+Airship	Aéronef
+Can't land right here. Looking for a landing spot near {0}.	Impossible d'atterrir ici. Recherche d'un lieu d'atterrissage près de {0}.
+Confirmed: {0}, right where you fought one.	Confirmé : {0}, à l'endroit même où vous en avez combattu un.
+Landing spot near {0}. Landing is available here.	Lieu d'atterrissage près de {0}. L'atterrissage est possible ici.
+Merchant Ship {0}. Sells the Ancient Cloak, 40,000 gil, and the Ancient Tome, 45,000 gil, from chapter 7; not every ship carries both. Fly up beside it and use the airship's Interact.	Navire marchand {0}. Vend la Cape antique à 40 000 gils et le Tome antique à 45 000 gils à partir du chapitre 7 ; chaque navire ne propose pas forcément les deux. Volez à côté et utilisez l'interaction de l'aéronef.
+Quest giver	Donneur de quête
+Skipping to the island exit.	Saut vers la sortie de l'île.
+The island skip didn't work here.	Le saut vers l'île n'a pas fonctionné ici.
+{0}. Left or right to choose. Confirm to feel it.	{0}. Choisissez avec gauche ou droite. Validez pour la ressentir.

@@ -17,8 +17,7 @@
 #include <vector>
 namespace resonance {
 // actor is valid only during the calling game-thread frame; never retain it.
-// quest_giver: a person whose own displayed overhead icon offers a side quest (TheBlindOni, Quest givers category).
-struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}; double distance{}; std::size_t category{}; std::wstring type; Vec3 position; bool quest_giver{}; };
+struct AreaTarget { TargetSnapshot snapshot; resonance::unreal::UObject* actor{}; double distance{}; std::size_t category{}; std::wstring type; Vec3 position; bool quest_giver{}; bool tablet_shard{}; };
 // Latest capture only, indexed like the reader's categories: All (0), People, Objects,
 // Exits/doors/ladders, Save points, Story (5, never counted by area captures).
 // unavailable_reason: the pawn, its position or the registries could not be read, so

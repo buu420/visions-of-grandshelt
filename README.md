@@ -38,6 +38,10 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.116 adds Tablet Shards and world map Regions to the navigation list. It improves Dragon’s Maw, announces battle speed changes, shortens Vision narration and adds descriptions for Limit Bursts and story scenes in Chapters 3 through 8. [0.2.116 beta notes](docs/release-notes-0.2.116.md)
+
+Version 0.2.115 adds a chase to Mog Tag. The beacon and auto-walk follow your chosen moogle. Press the interaction button when you hear "Tag now". If you miss, guidance resumes. A catch ends the chase. [0.2.115 beta notes](docs/release-notes-0.2.115.md)
+
 Version 0.2.114 adds Linux speech under Steam Proton. See the [Linux setup instructions](docs/linux.md) or the [0.2.114 beta notes](docs/release-notes-0.2.114.md).
 
 Version 0.2.113 improves the route to the broken sword and the return through the Nameless Ruins in Iron Splitter. Story guides you from the Veritas camp through Fina’s Psyche to the Battlefield. You can also follow the stairs to the weapon shop aboard the airship. [0.2.113 beta notes](docs/release-notes-0.2.113.md)

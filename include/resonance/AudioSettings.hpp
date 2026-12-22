@@ -13,6 +13,8 @@ struct AudioSettings {
     bool npc_enabled=true;
     bool object_enabled=true;
     bool repeat_battle_skill_descriptions=false;
+    BeaconOutput beacon_output=BeaconOutput::Audio;
+    int vibration_strength=60;
     // TheBlindOni (oni17): controller vibration.
     bool haptics_enabled=true;
     int haptic_strength=70;
@@ -22,8 +24,6 @@ struct AudioSettings {
     bool haptic_walls=true;
     bool haptic_landing=true;
     bool haptic_battle=true;
-    BeaconOutput beacon_output=BeaconOutput::Audio;
-    int vibration_strength=60;
     bool operator==(const AudioSettings&) const=default;
 };
 

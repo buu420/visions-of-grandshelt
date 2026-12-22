@@ -634,7 +634,6 @@ Mailbox by the inn	숙소 옆 우편함
 Man	남성
 Man in blue	파란 옷의 남자
 Masamune	마사무네 자세
-Medal pickup	바닥의 메달
 Merchant	상인
 Merchant and sahagin	상인과 사하긴
 Meteoroid	운명의 선고
@@ -1526,3 +1525,23 @@ Passage deeper into the ruins	유적 안쪽으로 가는 통로
 Passage past the guardians	수호자를 지나가는 통로
 Passage to the inner chamber	안쪽 방으로 가는 통로
 Continue along the path.	길을 따라 계속 가세요.
+Tag now.	지금 잡으세요!
+Tablet Shard	석판 조각
+Tablet Shards	석판 조각 목록
+Battle speed {0} of 3.	전투 속도 3단계 중 {0}단계.
+Regions	지역
+Region. {0}.	지역. {0}.
+Monster at the entrance ramp	입구 경사로의 몬스터
+Monster at the upper passage	위쪽 통로의 몬스터
+A monster blocks the passage. Choose People to approach it.	몬스터가 길을 막고 있습니다. 사람을 선택해 접근하세요.
+Direction only. No walking route.	방향만 안내합니다. 도보 경로가 없습니다.
+Walking route available.	도보 경로가 있습니다.
+Airship	비공정
+Can't land right here. Looking for a landing spot near {0}.	여기에는 착륙할 수 없습니다. {0} 근처의 착륙 지점을 찾는 중입니다.
+Confirmed: {0}, right where you fought one.	확인됨: {0}, 바로 싸웠던 곳입니다.
+Landing spot near {0}. Landing is available here.	{0} 근처 착륙 지점. 여기서 착륙할 수 있습니다.
+Merchant Ship {0}. Sells the Ancient Cloak, 40,000 gil, and the Ancient Tome, 45,000 gil, from chapter 7; not every ship carries both. Fly up beside it and use the airship's Interact.	상선 {0}. 7장부터 고대의 망토를 40,000길, 고대의 서를 45,000길에 판매합니다. 모든 배가 둘 다 파는 것은 아닙니다. 옆으로 날아가 비공정의 상호작용을 사용하세요.
+Quest giver	퀘스트 의뢰인
+Skipping to the island exit.	섬 출구로 건너뜁니다.
+The island skip didn't work here.	여기서는 섬으로 건너뛰지 못했습니다.
+{0}. Left or right to choose. Confirm to feel it.	{0}. 좌우로 선택하고 확인을 눌러 느껴 보세요.

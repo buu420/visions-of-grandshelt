@@ -700,8 +700,8 @@ struct RouteBeaconOutput::Impl {
             const double azimuth=std::remainder(sample.cue.azimuth_degrees,360.);
             const auto output=channels(settings,true);
             if(!output.any()){stop_pulse();wake.wait_for(lock,20ms);continue;}
-            const int spacing=static_cast<int>(output.vibration?haptic_interval_ms(sample.cue.remaining_metres):
-                route_beacon_interval_ms(sample.cue.remaining_metres));
+            const int spacing=static_cast<int>(output.vibration?haptic_interval_ms(sample.cue.remaining_metres,sample.cue.mog_tag):
+                route_beacon_interval_ms(sample.cue.remaining_metres,sample.cue.mog_tag));
             direction=beacon_direction(azimuth,direction);
             if(last_pulse) {
                 if(player&&now-*last_pulse>=buffer_timeout&&player->busy())

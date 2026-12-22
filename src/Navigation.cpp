@@ -564,16 +564,17 @@ std::string concise_guidance(const PathSnapshot& p) {
     return describe_route(p,2).value_or("");
 }
 }
-unsigned route_beacon_interval_ms(double remaining_metres) {
+unsigned route_beacon_interval_ms(double remaining_metres,bool mog_tag) {
     if(!std::isfinite(remaining_metres))return 1200;
     const auto metres=std::max(0.,remaining_metres);
-    return 220+static_cast<unsigned>(std::lround(980*(metres/(metres+6))));
+    return 220+static_cast<unsigned>(std::lround((mog_tag?260:980)*(metres/(metres+6))));
 }
 NavigationUpdate NavigationFollower::start(NavigationMode requested,const NavigationFrame& f) {
     if(requested==NavigationMode::Off) return stop();
     const bool previous_auto=mode_==NavigationMode::Automatic;
     stop("");
     mode_=requested;world_=f.world;player_=f.player;target_=f.target;
+    if(f.mog_tag)chase_=Chase::Following;
     reset_progress(f);stall_credited_=f.sample_seconds;
     auto out=observe(f);
     // No automatic input runs yet, so slowing down cannot clear a hold that
@@ -582,19 +583,20 @@ NavigationUpdate NavigationFollower::start(NavigationMode requested,const Naviga
     // The newly requested mode has not supplied input yet if activation failed.
     out.stopped_auto=previous_auto;
     if(out.mode!=NavigationMode::Off) {
-        const bool guiding=f.use_beacon&&out.beacon.has_value();
+        const bool guiding=f.use_beacon&&(out.beacon||chase_!=Chase::Off);
         auto message=f.target_label.empty()?
             tr(requested==NavigationMode::Automatic?"Automatic walking on.":
                 guiding?"Navigation beacon on.":"Spoken guidance on."):
             trf(requested==NavigationMode::Automatic?"Automatic walking on. {0}.":
                 guiding?"Navigation beacon on. {0}.":"Spoken guidance on. {0}.",{f.target_label});
-        if(requested==NavigationMode::Manual&&guiding) {
+        if(requested==NavigationMode::Manual&&guiding&&out.beacon&&f.path.valid&&!f.path.points.empty()) {
             const auto direct=distance(f.position,f.path.points.back())/f.path.world_to_metres;
             const auto metres=out.beacon->remaining_metres;
             if(metres>std::max(30.,3.*direct)&&metres<1000000.)
                 message+=" "+trf("Walking route is {0} metres.",{std::to_string(std::lround(metres))});
         }
-        if(!out.speech.empty())out.speech.front().text=message+" "+out.speech.front().text;
+        if(chase_==Chase::InReach&&!out.speech.empty())out.speech.front().text+=" "+message;
+        else if(!out.speech.empty())out.speech.front().text=message+" "+out.speech.front().text;
         else if(guiding||out.floor_turn_waypoint)out.speech.push_back({message,true});
     }
     return out;
@@ -613,8 +615,9 @@ NavigationUpdate NavigationFollower::stop(std::string reason) {
     NavigationUpdate out;out.stopped_auto=mode_==NavigationMode::Automatic;
     if(mode_!=NavigationMode::Off&&!reason.empty()) out.speech.push_back({std::move(reason),true});
     mode_=NavigationMode::Off;world_.clear();player_.clear();target_.clear();
+    chase_=Chase::Off;chase_hint_given_=false;
     announced_=false;announced_points_.clear();announced_angle_.reset();announced_sample_=0;
-    beacon_active_=false;
+    beacon_active_=shard_direction_=false;
     waiting_for_route_=false;retried_blockage_=false;
     points_.clear();waypoint_=1;path_sample_=-1;last_sample_=-1;progress_sample_=progress_wall_sample_=0;progress_position_={};path_id_=0;
     ground_hold_sample_=ground_rest_sample_=-1;ground_hold_position_=ground_hold_end_={};ground_hold_remaining_=0;stall_credited_=-1;
@@ -628,6 +631,24 @@ NavigationUpdate NavigationFollower::wait_for_route(const std::string& reason) {
     NavigationUpdate out;out.mode=mode_;
     if(!waiting_for_route_)out.speech.push_back({trf("Waiting for a walking route. {0}",{reason}),false});
     waiting_for_route_=true;
+    return out;
+}
+// The prompt can leave reach between two ticks. Release the walking input
+// and the old bearing, but keep the selected actor and the requested mode.
+NavigationUpdate NavigationFollower::hold_chase(const NavigationFrame& f) {
+    NavigationUpdate out;out.mode=mode_;
+    const auto next=f.interaction_available?Chase::InReach:Chase::Nearby;
+    if(next!=chase_) {
+        if(next==Chase::InReach)
+            out.speech.push_back({tr("Tag now."),true});
+        else if(chase_==Chase::Following&&!chase_hint_given_) {
+            chase_hint_given_=true;
+            out.speech.push_back({tr("Near the moogle. Tag it when the prompt appears."),false});
+        }
+    }
+    chase_=next;
+    pause();
+    ground_hold_sample_=ground_rest_sample_=-1;
     return out;
 }
 NavigationUpdate NavigationFollower::arrive(std::string reason) {
@@ -695,9 +716,16 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(!f.field_eligible) return stop(tr("Navigation stopped. Field controls unavailable."));
     if(!std::isfinite(f.arrival_metres)||f.arrival_metres<.02||f.arrival_metres>arrival_radius)
         return stop(tr("Navigation stopped. The destination arrival distance could not be verified."));
+    if(chase_!=Chase::Off&&(!f.target_available||!f.mog_tag))
+        return stop(tr("Navigation stopped. Target is no longer available."));
     if(!f.target_available)return stop(f.target_unavailable_reason.empty()?tr("Navigation stopped. Target is no longer available."):
         trf("Navigation stopped. {0}",{tr(f.target_unavailable_reason)}));
     if(mode_==NavigationMode::Automatic&&f.manual_input) return stop(tr("Automatic walking cancelled by movement."));
+    if(chase_!=Chase::Off) {
+        if(f.interaction_available||f.activation_reached)return hold_chase(f);
+        // A new tag prompt can appear even before the next valid route.
+        if(chase_==Chase::InReach)chase_=Chase::Nearby;
+    }
     if(f.activation_reached) {
         if(f.wait_for_door)return wait_for_route(f.arrival_message);
         return arrive(f.arrival_message.empty()?tr("At the target's activation area."):f.arrival_message);
@@ -705,11 +733,35 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(f.interaction_available)
         return arrive(f.target_label.empty()?tr("At target. Interaction available."):
             trf("At {0}. Interaction available.",{f.target_label}));
+    if(!f.path.valid&&mode_==NavigationMode::Manual&&f.use_beacon&&f.shard_bearing&&chase_==Chase::Off&&
+       std::isfinite(f.sample_seconds)&&f.sample_seconds>=0&&f.sample_seconds>=last_sample_) {
+        const auto& b=*f.shard_bearing;
+        const auto metres=std::hypot(b.offset.x,b.offset.y,b.offset.z)/b.scale;
+        if(std::isfinite(metres)&&metres>0&&std::isfinite(b.scale)&&b.scale>0) {
+            const auto angle=bearing(b.offset,PathSnapshot{{},b.right,b.up,b.scale});
+            if(angle&&std::isfinite(*angle)) {
+                NavigationUpdate out;out.mode=mode_;
+                out.beacon=RouteBeaconCue{std::remainder(90.-*angle,360.),metres};
+                if(!shard_direction_||explicit_status) {
+                    auto hint=tr("Direction only. No walking route.");
+                    if(!f.route_unavailable_reason.empty())hint+=" "+tr(f.route_unavailable_reason);
+                    out.speech.push_back({hint,true});
+                }
+                last_sample_=f.sample_seconds;
+                shard_direction_=waiting_for_route_=true;
+                return out;
+            }
+        }
+    }
+    if(!f.path.valid&&chase_!=Chase::Off&&f.route_unavailable_reason.empty())
+        return wait_for_route(tr("A complete native walking route is unavailable."));
     if(!f.path.valid&&!f.route_unavailable_reason.empty()) {
         const auto reason=tr(f.route_unavailable_reason);
-        return points_.empty()?stop(trf("Navigation unavailable. {0}",{reason})):wait_for_route(reason);
+        return points_.empty()&&chase_==Chase::Off?stop(trf("Navigation unavailable. {0}",{reason})):wait_for_route(reason);
     }
     const bool automatic=mode_==NavigationMode::Automatic;
+    if(automatic&&chase_!=Chase::Off&&(!f.walking_path||!f.ground||f.ground->requires_surface))
+        return wait_for_route(tr(f.ground_unavailable_reason.empty()?"A complete native walking route is unavailable.":f.ground_unavailable_reason));
     if(automatic&&(!f.walking_path||!f.ground))return stop(f.ground_unavailable_reason.empty()?
         tr("Navigation stopped. Verified ground ahead is unavailable."):trf("Navigation stopped. {0}",{tr(f.ground_unavailable_reason)}));
     if(automatic&&f.ground->requires_surface)return stop(tr("Automatic walking stopped. The slope needs further surface verification."));
@@ -778,8 +830,12 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     double remaining_metres=0;
     for(std::size_t i=1;i<remaining.points.size();++i) remaining_metres+=distance(remaining.points[i],remaining.points[i-1])/scale;
     if(!std::isfinite(remaining_metres)) return stop(tr("Navigation stopped. Walking route unavailable."));
-    if(remaining_metres<=f.arrival_metres)
+    if(remaining_metres<=f.arrival_metres) {
+        if(chase_!=Chase::Off)return hold_chase(f);
         return arrive(f.arrival_message.empty()?tr("Walking route endpoint reached."):f.arrival_message);
+    }
+    if(chase_!=Chase::Off)chase_=Chase::Following;
+    bool hold_for_ground=false;
     std::optional<double> movement_ground_metres;
     if(automatic&&!f.ground->reaches_end) {
         const auto location=route_progress(f.path,f.position,waypoint_,f.ground->follow_surface);
@@ -791,27 +847,35 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
             // feet before using any ground beyond that prefix.
             if(progress&&end&&*progress<=*end&&f.ground->limit==GroundLimit::Horizon&&!f.ground_replanned)
                 return {.mode=mode_,.replan=NavigationReplan::GroundHorizon};
-            // A grazing capsule contact often clears after the walker slows
-            // and the route is planned again. Release input and keep the
-            // regular route refreshes running; announce after a second at
-            // rest, or three seconds in all.
-            if(progress&&end&&f.ground->limit==GroundLimit::Obstruction&&!f.ground->penetrating_contact) {
-                if(ground_hold_sample_<0) {ground_hold_sample_=f.sample_seconds;ground_hold_end_=f.ground->end_point;}
-                if(ground_rest_sample_<0||distance(f.position,ground_hold_position_)/scale>=progress_distance) {
-                    ground_hold_position_=f.position;ground_hold_remaining_=remaining_metres;ground_rest_sample_=f.sample_seconds;
+            // The flying target can move off the bridge and back. Keep the
+            // route cue but issue no walking input until braking is safe.
+            if(chase_!=Chase::Off) {
+                hold_for_ground=true;
+                reset_progress(f);
+            } else {
+                // A grazing capsule contact often clears after the walker slows
+                // and the route is planned again. Release input and keep the
+                // regular route refreshes running; announce after a second at
+                // rest, or three seconds in all.
+                if(progress&&end&&f.ground->limit==GroundLimit::Obstruction&&!f.ground->penetrating_contact) {
+                    if(ground_hold_sample_<0) {ground_hold_sample_=f.sample_seconds;ground_hold_end_=f.ground->end_point;}
+                    if(ground_rest_sample_<0||distance(f.position,ground_hold_position_)/scale>=progress_distance) {
+                        ground_hold_position_=f.position;ground_hold_remaining_=remaining_metres;ground_rest_sample_=f.sample_seconds;
+                    }
+                    if(f.sample_seconds-ground_rest_sample_<ground_hold_seconds&&
+                       f.sample_seconds-ground_hold_sample_<ground_hold_cap_seconds)
+                        return {.mode=mode_};
                 }
-                if(f.sample_seconds-ground_rest_sample_<ground_hold_seconds&&
-                   f.sample_seconds-ground_hold_sample_<ground_hold_cap_seconds)
-                    return {.mode=mode_};
+                auto out=stop(ground_stop_reason(f.ground->limit));
+                out.stopped_for_projection=f.ground->limit==GroundLimit::Projection;
+                if(progress&&end)out.movement_ground_metres=*end-*progress;
+                return out;
             }
-            auto out=stop(ground_stop_reason(f.ground->limit));
-            out.stopped_for_projection=f.ground->limit==GroundLimit::Projection;
-            if(progress&&end)out.movement_ground_metres=*end-*progress;
-            return out;
+        } else {
+            // Brake for the reserve and reaction parts of the stop margin as
+            // well, so rising speed cannot grow the margin past the verified ground.
+            movement_ground_metres=*end-*progress-std::min(f.ground_brake_reserve_metres,f.ground_stop_margin_metres);
         }
-        // Brake for the reserve and reaction parts of the stop margin as
-        // well, so rising speed cannot grow the margin past the verified ground.
-        movement_ground_metres=*end-*progress-std::min(f.ground_brake_reserve_metres,f.ground_stop_margin_metres);
     }
     // Only progress toward the target, or ground that no longer ends at the
     // same obstruction, ends a hold. A frame just outside the margin, or
@@ -824,7 +888,7 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
         else if(f.sample_seconds-ground_hold_sample_>=ground_hold_cap_seconds)
             return stop(ground_stop_reason(GroundLimit::Obstruction));
     }
-    if(mode_==NavigationMode::Automatic) {
+    if(automatic&&!hold_for_ground) {
         auto moved=distance(f.position,progress_position_)/scale;
         auto minimum_progress=std::min(progress_distance,f.arrival_metres);
         const auto waypoint=points_[waypoint_];
@@ -857,6 +921,10 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
         }
     }
     NavigationUpdate out;out.mode=mode_;
+    if(shard_direction_) {
+        shard_direction_=false;
+        out.speech.push_back({tr("Walking route available."),false});
+    }
     const auto to_waypoint=delta(points_[waypoint_],f.position);
     const auto angle=bearing(to_waypoint,f.path);
     if(f.use_beacon||f.retry_vibration) {
@@ -879,7 +947,7 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
             }
         }
         if(const auto cue_angle=bearing(direction,f.path);cue_angle&&std::isfinite(*cue_angle))
-            out.beacon=RouteBeaconCue{std::remainder(90.-*cue_angle,360.),remaining_metres};
+            out.beacon=RouteBeaconCue{std::remainder(90.-*cue_angle,360.),remaining_metres,chase_!=Chase::Off};
     }
     if(beacon_active_&&!f.use_beacon)announced_=false;
     beacon_active_=f.use_beacon;
@@ -920,7 +988,7 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
             announced_=true;announced_origin_=f.position;announced_points_=std::move(ahead);announced_angle_=angle;announced_sample_=f.sample_seconds;
         }
     }
-    if(mode_==NavigationMode::Automatic) {
+    if(automatic&&!hold_for_ground) {
         const auto d=delta(points_[waypoint_],f.position);const auto horizontal=std::hypot(d.x,d.y);
         const bool held_floor_turn=waypoint_+1<points_.size()&&
             at_swept_floor_anchor(f.position,points_[waypoint_],waypoint_,scale,ground);

@@ -1,5 +1,6 @@
 #include "../src/AreaInputValidation.hpp"
 #include "../src/FieldLabels.hpp"
+#include "resonance/WorldRegions.hpp"
 #include "../src/MapTitles.hpp"
 #include "../src/TownInteractions.hpp"
 #include <array>
@@ -12,6 +13,20 @@ using namespace resonance;
 using namespace resonance::area_input_detail;
 namespace {
 void require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+void world_region_guidance() {
+    require(destination_region(0)==0&&destination_region(1000)==0&&destination_region(99999)==0,
+        "no implicit region from the world itself or an unknown location");
+    require(destination_region(2010)==1&&destination_region(2020)==2&&destination_region(2130)==7&&
+        destination_region(3220)==8&&destination_region(3010)==9&&destination_region(3280)==10,
+        "known destinations keep their island membership");
+    RegionAnnouncements entry;
+    require(!entry.observe(0,0)&&!entry.observe(1,10)&&!entry.observe(1,409)&&entry.observe(1,410),
+        "only announce a stable native island");
+    require(!entry.observe(1,911)&&!entry.observe(0,1000)&&!entry.observe(1,1500)&&!entry.observe(1,2000),
+        "brief offshore readings must not repeat the last region");
+    require(!entry.observe(4,2020)&&!entry.observe(64,2390)&&!entry.observe(4,2510)&&entry.observe(4,2910),
+        "an unknown island interrupts the pending announcement");
+}
 void town_interactions_match_placements() {
     int boards=0,streetcars=0,warps=0,house_prompts=0;
     for(const auto& item:town_interactions::placements) {
@@ -451,7 +466,7 @@ void named_world_exits() {
         std::string_view(area_label(AreaKind::Switch,true))=="Pressed switch"&&
         std::string_view(area_label(AreaKind::Switch))=="Switch",
         "field items and verified switch state have distinct labels");
-    require(std::string_view(object_appearance_label(AreaKind::FieldItem,L"BP_MapGimmick_FieldItem_Medal_C"))=="Medal pickup"&&
+    require(std::string_view(object_appearance_label(AreaKind::FieldItem,L"BP_MapGimmick_FieldItem_Medal_C"))=="Tablet Shard"&&
         std::string_view(object_appearance_label(AreaKind::Door,L"BP_MapGimmick_Object_Door_Single_Slid_004_C"))=="Sliding door",
         "object labels describe the visible variant");
     require(std::string_view(facility_passage(2030,4,121))=="Door to the weapon and armor shop"&&
@@ -600,7 +615,8 @@ void vision_crystals_require_the_sanctum_trigger() {
 }
 }
 int main() {
-    const std::array<std::pair<const char*,void(*)()>,29> tests{{
+    const std::array<std::pair<const char*,void(*)()>,30> tests{{
+        {"world_region_guidance",world_region_guidance},
         {"town_interactions_match_placements",town_interactions_match_placements},
         {"native_transition_resolution",native_transition_resolution},
         {"offscreen_and_prior_sight_independent",offscreen_and_prior_sight_independent},{"live_position_movement",live_position_movement},

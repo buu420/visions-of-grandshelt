@@ -3988,6 +3988,15 @@ std::optional<std::pair<UObject*,Vec3>> gaberada_marker_entrance(UObject* pawn,U
 }
 }
 
+unsigned current_world_region(UObject* pawn) {
+    auto* world=actor_world(pawn);
+    if(!world||current_map(world)!=1000)return 0;
+    const auto manager=world_scoped(L"CPP_MapManager",world);
+    if(manager.ambiguous||!manager.object)return 0;
+    const auto island=getter<unsigned char>(manager.object,L"GetCurrentIslandType");
+    return island&&*island>=1&&*island<=10?*island:0;
+}
+
 std::optional<TrackedQuest> capture_tracked_quest(UObject* pawn) {
     try {
         auto* world=actor_world(pawn);
@@ -4203,6 +4212,7 @@ std::vector<NativeMapMarker> capture_minimap_markers(UObject* pawn,UObject* game
             std::string label;
             bool destination=false;
             bool flight_interaction=false;
+            int destination_map=0;
             if(!offer_title.empty())label=std::move(offer_title);
             else if(tracked_pin) {
                 label=tracked_title;
@@ -4267,6 +4277,7 @@ std::vector<NativeMapMarker> capture_minimap_markers(UObject* pawn,UObject* game
                     target_position=passage->position;
                 }
                 destination=true;
+                destination_map=passage->destination_map;
                 label=passage->label;
             } else if(kind&&*kind)label=tr(kind);
             else if(kind) {
@@ -4297,6 +4308,7 @@ std::vector<NativeMapMarker> capture_minimap_markers(UObject* pawn,UObject* game
             marker.offer=side_quest&&!tracked_pin;
             marker.destination=destination;
             marker.flight_interaction=flight_interaction;
+            marker.destination_map=destination_map;
             marker.interactable=(units&&std::find(units->begin(),units->end(),marker.actor)!=units->end())||
                 (gimmicks&&std::find(gimmicks->begin(),gimmicks->end(),marker.actor)!=gimmicks->end());
             result.push_back(std::move(marker));

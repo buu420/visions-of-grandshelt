@@ -634,7 +634,6 @@ Mailbox by the inn	Buzón junto a la posada
 Man	Hombre
 Man in blue	Hombre de azul
 Masamune	Postura Masamune
-Medal pickup	Medalla en el suelo
 Merchant	Mercader
 Merchant and sahagin	Mercader y sahaguín
 Meteoroid	Meteoroide
@@ -1526,3 +1525,23 @@ Passage deeper into the ruins	Pasaje al interior de las ruinas
 Passage past the guardians	Pasaje más allá de los guardianes
 Passage to the inner chamber	Pasaje a la cámara interior
 Continue along the path.	Sigue el camino.
+Tag now.	¡Atrápalo ya!
+Tablet Shard	Fragmento de tablilla
+Tablet Shards	Fragmentos de tablilla
+Battle speed {0} of 3.	Velocidad de combate {0} de 3.
+Regions	Regiones
+Region. {0}.	Región. {0}.
+Monster at the entrance ramp	Monstruo en la rampa de entrada
+Monster at the upper passage	Monstruo en el paso superior
+A monster blocks the passage. Choose People to approach it.	Un monstruo bloquea el paso. Elige Personas para acercarte.
+Direction only. No walking route.	Solo dirección. No hay ruta a pie.
+Walking route available.	Ruta a pie disponible.
+Airship	Aeronave
+Can't land right here. Looking for a landing spot near {0}.	No se puede aterrizar aquí. Buscando un lugar de aterrizaje cerca de {0}.
+Confirmed: {0}, right where you fought one.	Confirmado: {0}, justo donde luchaste contra uno.
+Landing spot near {0}. Landing is available here.	Lugar de aterrizaje cerca de {0}. Aquí se puede aterrizar.
+Merchant Ship {0}. Sells the Ancient Cloak, 40,000 gil, and the Ancient Tome, 45,000 gil, from chapter 7; not every ship carries both. Fly up beside it and use the airship's Interact.	Barco mercante {0}. Vende la Capa antigua por 40.000 guiles y el Tomo antiguo por 45.000 guiles a partir del capítulo 7; no todos los barcos llevan ambos. Vuela a su lado y usa la interacción de la aeronave.
+Quest giver	Persona con misión
+Skipping to the island exit.	Saltando a la salida de la isla.
+The island skip didn't work here.	El salto a la isla no ha funcionado aquí.
+{0}. Left or right to choose. Confirm to feel it.	{0}. Elige con izquierda o derecha. Pulsa Confirmar para sentirla.

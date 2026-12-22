@@ -13,6 +13,20 @@ BattleFrame frame(){
 BattleEvent hit(std::uint64_t sequence,std::string text="12 damage"){
     return {"battle:1",sequence,2,BattleSide::Enemy,"Magitek Armor","A",std::move(text),true};
 }
+void displayed_battle_speed(){
+    BattleCore c;auto f=frame();f.speed_step=0;
+    require(!contains(c.observe(f),"Battle speed"),"first sight establishes the current speed");
+    for(int step:{1,2,0}){
+        f.speed_step=step;auto e=c.observe(f);
+        require(e.size()==1&&contains(e,"Battle speed "+std::to_string(step+1)+" of 3."),"announce changed speed once");
+        require(c.observe(f).empty(),"holding or reviewing status causes no speed echo");
+    }
+    f.speed_step.reset();c.observe(f);f.speed_step=2;
+    require(c.observe(f).empty(),"do not infer a change through a hidden HUD");
+    f.speed_step=3;require(c.observe(f).empty(),"ignore unknown step values");
+    f.speed_step=1;c.observe(f);f.context="battle:2";f.speed_step=2;
+    require(!contains(c.observe(f),"Battle speed"),"previous encounter must not leak");
+}
 void roles_and_mystery_names(){BattleCore c;auto f=frame();auto e=c.observe(f);
     require(contains(e,"??? acting"),"turn changes keep the displayed mystery name");
     require(!contains(e,"HP 5151")&&!contains(e,"MP 433"),"turn changes speak the actor's name by itself");
@@ -415,6 +429,7 @@ int main(){int failed=0;for(const auto& [name,test]:{std::pair{"roles_and_myster
     {"result_unreadable_staging_waits_for_still_text",result_unreadable_staging_waits_for_still_text},
     {"result_late_count_does_not_repeat_a_page",result_late_count_does_not_repeat_a_page},
     {"result_native_page_identity_survives_text_changes",result_native_page_identity_survives_text_changes},
+    {"displayed_battle_speed",displayed_battle_speed},
     {"result_screen_closed_forgets_pages",result_screen_closed_forgets_pages},
     {"result_counters_and_review",result_counters_and_review},
     {"interrupt_same_skill_and_resume",interrupt_same_skill_and_resume},

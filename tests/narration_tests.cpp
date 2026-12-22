@@ -1,4 +1,5 @@
 #include "resonance/Narration.hpp"
+#include "resonance/ProjectedMovie.hpp"
 #include <cmath>
 #include <iostream>
 #include <limits>
@@ -13,6 +14,24 @@ NarrationClock clock_at(double time,double sample=-1) {
 }
 NarrationCue cue(std::string id,double start,double end) {
     return {"/Game/Opening.Opening",std::move(id),"Visible action","opening/001.wav",start,end};
+}
+void projected_movie_clock() {
+    for(auto source:{"original","vp9"}) {
+        ProjectedMovie credits{"roll","original","vp9"};
+        auto event=clock_at(2.5),movie=clock_at(38.),other=clock_at(38.);
+        event.scene="roll";event.session="event";event.paused=true;
+        movie.scene=source;other.scene="unrelated";
+        std::vector<NarrationClock> clocks;
+        require(!credits.observe(other)&&credits.observe(event),"bind the correct scene only");
+        credits.append_to(clocks);require(clocks.empty(),"no projection");
+        require(credits.observe(movie),"visible matching film");
+        auto duplicate=credits;
+        auto second=clock_at(37.);second.scene=source;duplicate.observe(second);
+        duplicate.append_to(clocks);require(clocks.empty(),"ambiguous film");
+        credits.append_to(clocks);
+        require(clocks.size()==1&&clocks[0].scene=="roll"&&clocks[0].session=="event"&&
+                clocks[0].seconds==38.&&!clocks[0].paused,"use the advancing movie with the event identity");
+    }
 }
 void expect(const std::vector<NarrationAction>& actions,Kind kind,const char* why) {
     require(actions.size()==1&&actions.front().kind==kind,why);
@@ -247,7 +266,7 @@ void tables_and_reset() {
 }
 int main() {
     try {
-        natural_playback();pauses_and_focus();custom_clock_holds();seek_and_rewind();identities_and_invalid_clocks();tables_and_reset();
+        projected_movie_clock();natural_playback();pauses_and_focus();custom_clock_holds();seek_and_rewind();identities_and_invalid_clocks();tables_and_reset();
         std::cout<<"Narration scheduler checks passed\n";return 0;
     } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
 }

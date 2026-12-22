@@ -124,6 +124,7 @@ UObject* object(UObject* o,const Spec& f,const wchar_t* type=nullptr){const auto
 constexpr Spec during_battle{L"/Script/mucha.CPP_UI_BattleSubsystem",L"bDuringBattle",128,1,L"BoolProperty"};
 constexpr Spec battle_widget{L"/Script/mucha.CPP_UI_BattleSubsystem",L"BtlWidget",64,8,L"WeakObjectProperty"};
 constexpr Spec unit_manager{L"/Script/mucha.CPP_UI_BattleSubsystem",L"BtlUnitManager",120,8,L"ObjectProperty"};
+constexpr Spec battle_speed{L"/Script/mucha.CPP_VM_Battle",L"BtlSpeedVM",104,8,L"ObjectProperty"};
 constexpr Spec battle_display{L"/Script/mucha.CPP_VM_Battle",L"bIsDisplayBattleWidget",128,1,L"BoolProperty"};
 constexpr Spec battle_event{L"/Script/mucha.CPP_VM_Battle",L"bIsEvent",129,1,L"BoolProperty"};
 constexpr Spec battle_actor{L"/Script/mucha.CPP_VM_Battle",L"CurrentActionUnitUniqueId",120,4,L"IntProperty"};
@@ -434,6 +435,16 @@ UObject* world_of(UObject* o) {
 std::vector<UObject*> instances(const wchar_t* type) {
     std::vector<UObject*> result;UObjectGlobals::FindAllOf(type,result);
     std::erase_if(result,[](auto* o){return !live(o);});return result;
+}
+std::optional<int> displayed_speed(UObject* model) {
+    // The active layout owns this view model. Hidden, old layouts retain
+    // separate speed models. The key-guide wrapper also changes with input.
+    constexpr auto type=L"/Script/mucha.CPP_VM_BtlSpeed";
+    constexpr Spec changeable{type,L"bCanChange",108,1,L"BoolProperty"};
+    auto* speed=object(model,battle_speed,type);
+    if(!speed||!flag(speed,changeable).value_or(false))return {};
+    const auto step=getter<int>(speed,L"GetStepIndex",L"/Script/mucha.CPP_VM_BtlSpeed:GetStepIndex",L"IntProperty");
+    return step&&*step>=0&&*step<3?step:std::nullopt;
 }
 BattleSide side_of(int relation){return relation==1?BattleSide::Ally:relation==2?BattleSide::Enemy:BattleSide::Unknown;}
 UObject* unit_vm(UObject* manager,int id) {
@@ -1454,6 +1465,7 @@ BattleFrame BattleInput::capture(UObject* top,bool include_party_status,bool inc
             auto* manager=object(battle.subsystem,unit_manager,L"/Script/mucha.CPP_UI_BtlUnitManager");
             if(!displayed||!event||!manager)issue="Battle status could not be read.";
             else if(*displayed&&!*event) {
+                if(!frame.prompt)frame.speed_step=displayed_speed(model);
                 // Units the battle's own manager maps to these view models.
                 struct Unit {UObject* vm;int id;bool visible;};
                 std::vector<Unit> units;

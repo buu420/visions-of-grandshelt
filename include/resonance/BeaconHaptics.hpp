@@ -36,8 +36,10 @@ inline BeaconPattern beacon_pattern(int direction,int strength) {
     return {{direction>0&&direction<4?std::uint16_t{}:speed,direction>4?std::uint16_t{}:speed},
             horizontal?220u:90u,direction>=3&&direction<=5};
 }
-inline unsigned haptic_interval_ms(double remaining_metres) {
+inline unsigned haptic_interval_ms(double remaining_metres,bool mog_tag=false) {
     const auto metres=std::max(0.,remaining_metres);
-    return 500+static_cast<unsigned>(std::lround(700*(metres/(metres+6))));
+    // Leave a gap after even the 270 ms double tap during a chase.
+    const auto fraction=metres/(metres+6);
+    return (mog_tag?400u:500u)+static_cast<unsigned>(std::lround((mog_tag?220:700)*fraction));
 }
 }

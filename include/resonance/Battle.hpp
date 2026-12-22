@@ -54,6 +54,7 @@ struct BattleFrame {
     std::optional<BattlePrompt> prompt;
     bool command_visible{};
     BattleTurnOrder turns;
+    std::optional<int> speed_step; // Zero-based index bound to the visible three-arrow HUD.
 };
 struct BattleEvent {
     std::string context;
@@ -80,6 +81,7 @@ public:
 private:
     std::string context_,actor_,targets_,banner_,unavailable_,prompt_,prompt_selection_;
     std::vector<BattleUnit> known_units_;
+    std::optional<int> speed_step_;
     std::uint64_t last_event_{};
     int reviewed_ally_{-1};
     struct MutedAction {
