@@ -18,6 +18,9 @@
 #include "TownInteractions.hpp"
 #include <array>
 #include <set>
+#include <map>
+#include <filesystem>
+#include <fstream>
 #include <cmath>
 #include <cstring>
 #include <span>
@@ -2177,6 +2180,67 @@ std::vector<WorldExit> capture_world_exits(UObject* pawn,bool include_event_only
 
 // TheBlindOni (oni11): one-time layout dump of a place the mod hasn't been taught yet, so a
 // test log shows every exit and gimmick with its class, position and where it leads.
+// oni32 (TheBlindOni): "i feel i have missed alot of chests and tablet shards". Every Tablet
+// Shard pickup the mod has seen, by map, and whether it has been picked up (IsOpen). Saved next
+// to the mod so the airship list can say where shards are still on the ground.
+namespace {
+std::map<int,std::map<std::wstring,bool>>& shard_states() {static std::map<int,std::map<std::wstring,bool>> states;return states;}
+std::filesystem::path& shard_file() {static std::filesystem::path file;return file;}
+void save_shards() {
+    if(shard_file().empty())return;
+    std::wofstream out(shard_file(),std::ios::trunc);
+    for(const auto& [map,actors]:shard_states())
+        for(const auto& [actor,collected]:actors)out<<map<<L'\t'<<actor<<L'\t'<<(collected?1:0)<<L'\n';
+}
+}
+void load_tablet_shards(const std::filesystem::path& file) {
+    shard_file()=file;
+    std::wifstream in(file);
+    for(std::wstring line;std::getline(in,line);) {
+        const auto a=line.find(L'\t'),b=line.rfind(L'\t');
+        if(a==std::wstring::npos||b==a)continue;
+        shard_states()[_wtoi(line.substr(0,a).c_str())][line.substr(a+1,b-a-1)]=line.substr(b+1).starts_with(L"1");
+    }
+}
+std::pair<int,int> tablet_shards_seen(int map) {
+    const auto found=shard_states().find(map);
+    if(found==shard_states().end())return {0,0};
+    int collected=0;
+    for(const auto& [actor,done]:found->second)collected+=done;
+    return {static_cast<int>(found->second.size()),collected};
+}
+void track_tablet_shards(UObject* pawn) {
+    static ULONGLONG next=0;
+    static UObject* last_world=nullptr;
+    auto* world=actor_world(pawn);
+    const auto now=GetTickCount64();
+    if(!world||(world==last_world&&now<next))return;
+    last_world=world;next=now+2000;
+    const auto native=registry(world);
+    if(native.problem)return;
+    MapContext map(world,native.manager);
+    const auto id=map.current_map();
+    if(!id||*id<=0)return;
+    bool changed=false;
+    for(auto* actor:native.gimmicks) {
+        if(!live(actor))continue;
+        const auto name=path(actor);
+        const auto dot=name.rfind(L'.');
+        const std::wstring_view leaf=dot==std::wstring::npos?std::wstring_view(name):std::wstring_view(name).substr(dot+1);
+        if(!leaf.starts_with(L"BP_MapGimmick_FieldItem_Medal_C_"))continue;
+        const auto opened=bool_call(actor,L"IsOpen");
+        if(!opened)continue;
+        auto& slot=shard_states()[*id];
+        const auto key=std::wstring(leaf);
+        const auto old=slot.find(key);
+        if(old==slot.end()||old->second!=*opened) {
+            slot[key]=*opened;changed=true;
+            log("SHARD map="+std::to_string(*id)+" "+utf8(key)+" collected="+std::to_string(*opened));
+        }
+    }
+    if(changed)save_shards();
+}
+
 std::vector<WorldExit> log_area_layout(UObject* pawn) {
     std::vector<WorldExit> exits;
     auto* world=actor_world(pawn);

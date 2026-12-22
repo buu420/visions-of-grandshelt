@@ -9111,14 +9111,27 @@ constexpr std::array airship_places{
     // oni28 (TheBlindOni): where each Ancient piece comes from (primagames.com and allthings.how guides).
     AirshipPlace{3290,ancient_kind,"Chamber of Arms. Take an Ancient piece to its altar and win its trial; level 50 is recommended. In the chamber, Objects lists the altars."},
     AirshipPlace{2017,ancient_kind,"Ancient Greatsword and Ancient Cuirass. Colosseum in Grandshelt, the Royal Capital: the first win of Fledgling League battle 3, recommended level 29, gives the Greatsword; the first win of Brawler League battle 5, level 48, gives the Cuirass."},
-    AirshipPlace{2190,ancient_kind,"Ancient Rod. Chest in the Abandoned Cabin, northeast Pharm. The door is locked: examine it first, then get the key from the man outside the northwest inn in the Town of Sian, and come back to open the chest."},
-    AirshipPlace{2170,ancient_kind,"Ancient Rod, the cabin key. Town of Sian: after examining the Abandoned Cabin's locked door, talk to the man outside the northwest inn."},
+    AirshipPlace{2190,ancient_kind,"Ancient Rod. Chest in the Abandoned Cabin, north Pharm. The door is locked: examine it first, then get the Cabin Key from the man in black in front of the inn in the Town of Sian, and come back to open the chest."},
+    AirshipPlace{2170,ancient_kind,"Ancient Rod, the cabin key. Town of Sian: after examining the Abandoned Cabin's locked door, talk to the man in black on the raised ground in front of the inn. People lists everyone in Sian now, even when the walking path isn't proven."},
     AirshipPlace{10031,ancient_kind,"Ancient Accessory. Chest inside Quarry Cave, on the small island off Zoldaad's west coast. Land near the cave and go in."},
     AirshipPlace{2040,ancient_kind,"Ancient Bow. Town of Felicitas: after the side quest Secrets Unearthed, talk to Chloe in the northern item shop. Then speak to her again by the bow altar in the Chamber of Arms to receive it."},
     AirshipPlace{2031,ancient_kind,"Ancient Firearm and Ancient Whip. Oblivion Palace: give the Enigmatic Princess 76 Tablet Shards for the Firearm, chest 4 in Treasure Room 3, and 84 for the Whip, chest 6."},
-    AirshipPlace{2150,ancient_kind,"Magi-tenna for the airship's treasure radar. From the person behind the inn in Gaberada, the Undertown, chapter 6. With it and the Resonance Stone upgrade, the radar finds the Ancient Hammer and the Ancient Garment."},
-    AirshipPlace{3290,ancient_kind,"Ancient Hammer. Hidden treasure on Dirnado's west coast, found with the airship's treasure radar; it needs the Magi-tenna and the Resonance Stone upgrade. The Chamber of Arms is in northwest Dirnado, so start the radar from here and follow the west coast."},
-    AirshipPlace{10060,ancient_kind,"Ancient Garment. Hidden treasure on Gronoa's east coast, found with the airship's treasure radar and the Magi-tenna. Bladerain Stele is in east Gronoa, so start the radar from here and follow the coast."},
+    AirshipPlace{2150,ancient_kind,"Treasure radar, step 1: the Magi-tenna. From the hooded person in the east of Gaberada, the Undertown, chapter 6. Give it to Lid on the airship's bridge. Then fly and press RT to scan; Lid calls the direction, and a scan right over the spot pulls the treasure up."},
+    AirshipPlace{2050,ancient_kind,"Ancient Hammer. Radar treasure in the western bay of Dirnado, just west of the Dwarven Forge. It's a second-round treasure: Lid only installs the Resonance Stone, from a chest on Mt. Reizan's main path after the bridges, once all five first-round treasures are found. Fly west from the Dwarven Forge and scan with RT."},
+    AirshipPlace{2160,ancient_kind,"Ancient Garment. First-round radar treasure on the cliffs east of the Town of Duggle, in Gronoa's Rift. Fly east from Duggle and scan with RT."},
+    // oni32 (TheBlindOni): the rest of the radar treasures (playnews.gg). Lid installs each upgrade only
+    // after every treasure of the round before is found.
+    AirshipPlace{2070,ancient_kind,"Radar treasure, first round: Adamantite, north of Olderion. Fly north from Olderion and scan with RT."},
+    AirshipPlace{2110,ancient_kind,"Radar treasure, first round: Magicite, in the north of Zoldaad's lands. Scan with RT north of the Imperial Capital."},
+    AirshipPlace{2190,ancient_kind,"Radar treasure, first round: Berserker Ring, at the northern tip of Pharm, beyond the Abandoned Cabin. Scan with RT."},
+    AirshipPlace{2130,ancient_kind,"Radar treasure, first round: Spell Jacket, south of Mysidia. Fly south from the city and scan with RT."},
+    AirshipPlace{2017,ancient_kind,"Radar treasure, second round: Magicite Cryst, northeast of Grandshelt, the Royal Capital. Scan with RT."},
+    AirshipPlace{2170,ancient_kind,"Radar treasure, second round: High Caster, southwest of the Town of Sian. Scan with RT."},
+    AirshipPlace{2110,ancient_kind,"Radar treasure, second round: Philosopher's Stone, in the bay south of Zoldaad. Scan with RT."},
+    AirshipPlace{2140,ancient_kind,"Radar treasure, third round, at sea: Magicite Cryst, southeast of Mysidia, out from the Village of Sunioo. Needs the High-Power Generator, 60,000 gil from a Merchant Ship in chapter 8."},
+    AirshipPlace{2170,ancient_kind,"Radar treasure, third round, at sea: Dark Rosary, east of Pharm, between two continents."},
+    AirshipPlace{2180,ancient_kind,"Radar treasure, third round, at sea: Evil Eye, west of Mysidia, out from Lake Ryusei."},
+    AirshipPlace{2020,ancient_kind,"Radar treasure, third round, at sea: Mastery Pendant, northeast of the Village of Kol."},
     // oni28 (TheBlindOni): side quests that give Visions, and Gilgamesh (games.gg, videogameschronicle.com, allthings.how).
     AirshipPlace{2060,vision_kind,"Aileen, from Forger of Wills. After first boarding the airship, talk to the Gossiping Girl in Dilmagia. Then talk to Aileen at the Dilmagia Shipyard; ask the Military Engineer at Dilmagia's weapon shop, the Affable Woman in the Village of Kol and the Former Rebel in the Rebel Hideout; then answer Aileen's three questions."},
     AirshipPlace{2110,vision_kind,"Amelia, part 1, Token Legacy. After the Nameless Ruins story event, sleep at any inn to start it. Talk to the Info Dealer in the Zoldaad Slums, take the train from Capital Station to Kellis Station and examine both objective points, then talk to Shera at Zoldaad Castle."},
@@ -9127,6 +9140,57 @@ constexpr std::array airship_places{
     AirshipPlace{2170,vision_kind,"Ayaka, from The Admirable Apprentice, chapter 7, once the story sends you to Mt. Reizan. Talk to Ayaka in Sian. Visit the first room of Waterfall Way, fly into the fire vortex by the Zoldaad volcano to Infernal Hollow and beat the Ashasaur, visit Mt. Thunderclap, then go back to Ayaka."},
     AirshipPlace{3100,vision_kind,"Gilgamesh, the talk he needs first. He appears on the airship only after you've talked to him in Waterfall Way, in the area 1 corridor on the third floor. Guides place him there during the chapter 3 story; if he's gone, you may already have talked to him."},
     AirshipPlace{2040,vision_kind,"Gilgamesh, Battle at the Big Bridge. After the Sunioo story, when battle music plays on the airship deck, talk to him there and win, level 40. Then take him to four bridges: northeast Zoldaad, northeast Dilmagia, south of Waterfall Way and near Mozul Station. Last, the Kolobos Bridge north of Felicitas: choose to cross with him and win, level 45, for the Genji Armor."}};
+// oni32 (TheBlindOni): Tablet Shards by place (thegameswiki.com counts, 99 in all). maps: the place's
+// map ids; the first with a world-map entrance is where the airship goes.
+struct ShardPlace { const char* name; int count; std::array<int,6> maps; const char* note=""; };
+constexpr std::array shard_places{
+    ShardPlace{"Grandshelt, the Royal Capital",2,{2010,2011,2013,2015,2016,2017}," One is in the Colosseum district once it reopens."},
+    ShardPlace{"Village of Kol",1,{2020}},
+    ShardPlace{"Town of Felicitas",2,{2040}},
+    ShardPlace{"Kolobos Ruins",2,{3040}},
+    ShardPlace{"Grandport Harbor",2,{2030,10045}},
+    ShardPlace{"Siren's Tower",3,{3030}},
+    ShardPlace{"Cavern of Swords",1,{3031}},
+    ShardPlace{"Dilmagia",2,{2060}},
+    ShardPlace{"Dilmagia Shipyard",2,{2061}},
+    ShardPlace{"Mt. Thunderclap",3,{3050}," One is reached through the separate entrance near the Sanctum of Light."},
+    ShardPlace{"Dwarven Forge",2,{2050}," One is in the mine to the west, once its stairs open."},
+    ShardPlace{"Mobliz Shipyard",3,{3060,3061,3062}},
+    ShardPlace{"Wind Shrine",3,{3070}},
+    ShardPlace{"Olderion",4,{2070}},
+    ShardPlace{"Cave of Waters",3,{3080}," One appears on the return trip, after the water falls."},
+    ShardPlace{"Waterfall Way",3,{3100}},
+    ShardPlace{"Town of Amore",2,{2090}},
+    ShardPlace{"Water Shrine",3,{3110,3111}},
+    ShardPlace{"Mozul Station",1,{2100}},
+    ShardPlace{"Capital Station",1,{2102}},
+    ShardPlace{"Kellis Station",0,{2101}},
+    ShardPlace{"Zoldaad, the Imperial Capital",3,{2110,2111,2112,2113,2114}," One is in the Residential District on a later visit."},
+    ShardPlace{"Underground Tunnel",2,{3140}},
+    ShardPlace{"Rebel Hideout",2,{2120}},
+    ShardPlace{"Weapons Factory",2,{3130,3131}},
+    ShardPlace{"Zoldaad Dungeon",2,{3150}},
+    ShardPlace{"Zoldaad Castle",2,{3160,5100}},
+    ShardPlace{"Town of Sian",1,{2170}},
+    ShardPlace{"Mysidia",3,{2130,5197}},
+    ShardPlace{"Arcane Library",2,{3190}," One is in the forbidden wing."},
+    ShardPlace{"Village of Sunioo",2,{2140}},
+    ShardPlace{"Nameless Ruins",2,{3180}},
+    ShardPlace{"Fina's Psyche",4,{3210,3211,3212,5195}," One appears only on the return visit, after the new bridge."},
+    ShardPlace{"Tower of Mysidia",4,{3200}},
+    ShardPlace{"Gaberada, the Undertown",1,{2150}},
+    ShardPlace{"Research Center Ruins",3,{3220,5156}},
+    ShardPlace{"Rugged Mountain Path",2,{3230}},
+    ShardPlace{"Town of Duggle",1,{2160}},
+    ShardPlace{"Gronoa Shrine",3,{3240}},
+    ShardPlace{"Sanctissimus Shrine",2,{3250}},
+    ShardPlace{"Mt. Reizan",2,{3260}},
+    ShardPlace{"Lake Ryusei",1,{2180}},
+    ShardPlace{"Forest Path",2,{3271}," One appears after the story scenes there."},
+    ShardPlace{"Wandering Lands",2,{3270,3272,5180,5181}},
+    ShardPlace{"Crystal Tower",3,{3280,3281,5153,5154,5190,5191}},
+    ShardPlace{"Dragon's Maw",1,{3010}," After the Rogue Magitek Weapon battle."},
+};
 // Places where you actually fought grind enemies, saved next to the mod.
 // zones: the game's encounter zones (CPP_MapEncountCollision m_Id) the spot stands in (oni10).
 struct FoundSpot { int kind; std::string enemy; Vec3 position; std::vector<int> zones; bool zones_known{}; };
@@ -9239,6 +9303,25 @@ void append_hidden_places(UObject* pawn,std::vector<NativeMapMarker>& markers,st
             add("hidden:place:"+std::to_string(i),tr(place.label),exit.position,exit.actor,place.kind,place.exit!=nullptr);
             break;
         }
+    }
+    // oni32: Tablet Shards by place, with what the mod has seen there.
+    for(std::size_t i=0;i<shard_places.size();++i) {
+        const auto& place=shard_places[i];
+        if(!place.count)continue;
+        int seen=0,collected=0;
+        for(const int map:place.maps)if(map>0){const auto [s,c]=tablet_shards_seen(map);seen+=s;collected+=c;}
+        if(seen>=place.count&&collected>=seen)continue;
+        std::string status;
+        if(!seen)status=" Not checked with the mod yet; Objects lists any still on the ground when you're there.";
+        else if(seen<place.count)status=" "+std::to_string(seen-collected)+" still on the ground of the "+std::to_string(seen)+
+            " the mod has seen so far.";
+        else status=" "+std::to_string(seen-collected)+" still on the ground.";
+        for(const auto& exit:exits)
+            if(exit.map_id>0&&std::find(place.maps.begin(),place.maps.end(),exit.map_id)!=place.maps.end()) {
+                add("hidden:shards:"+std::to_string(i),"Tablet Shards, "+std::string(place.name)+": "+std::to_string(place.count)+
+                    (place.count==1?" here.":" here.")+status+place.note,exit.position,exit.actor,ancient_kind);
+                break;
+            }
     }
     // oni13: say once which places have no world-map entrance loaded (Whirlpool Hollow's
     // whirlpool may not be an ordinary exit).
@@ -11543,6 +11626,7 @@ UnrealReader::UnrealReader(Speech& speech,RouteBeaconOutput& beacon,std::filesys
     load_found_spots(audio_settings_file_.parent_path()/L"GrindSpotsFound.tsv");
     load_known_zones(audio_settings_file_.parent_path()/L"EncounterZones.tsv");
     load_obtained_espers(audio_settings_file_.parent_path()/L"EspersObtained.txt");
+    load_tablet_shards(audio_settings_file_.parent_path()/L"TabletShards.tsv");
 }
 UnrealReader::~UnrealReader()=default;
 
@@ -11680,6 +11764,7 @@ void UnrealReader::tick(unsigned commands) {
                 static UObject* exits_world=nullptr;
                 static ULONGLONG next_probe=0;
                 auto logged=log_area_layout(field);
+                track_tablet_shards(field);
                 if(!logged.empty()){exits=std::move(logged);exits_world=actor_world(field);next_probe=0;}
                 const auto now=GetTickCount64();
                 if(exits_world==actor_world(field)&&!exits.empty()&&now>=next_probe) {
@@ -12417,6 +12502,7 @@ void UnrealReader::tick(unsigned commands) {
             report=area_capture_report();
             const auto radius=getter<float>(object(guard.pawn,L"CapsuleComponent"),L"GetScaledCapsuleRadius").value_or(0.f);
             std::vector<std::string> unchecked;
+            std::vector<Target> later;
             bool pickup_in_reach=false;
             for(auto& entry:entries) {
                 if(navigation_category_==quest_givers_category) {
@@ -12432,17 +12518,25 @@ void UnrealReader::tick(unsigned commands) {
                     const bool origin_matches=check!=browse.routes.end()&&
                         (same_area_origin(check->second.origin,*origin)||
                          nearby_area_origin(check->second.origin,*origin,radius));
+                    // oni32 (TheBlindOni): "that area doesnt seem to load everything". Unproven and
+                    // unreachable entries are still listed, after the proven ones; routing to them walks the
+                    // game's path as far as it goes.
                     if(!origin_matches) {
                         unchecked.push_back(entry.snapshot.id);
+                        later.push_back({std::move(entry.snapshot),entry.actor,entry.distance,entry.category,
+                            std::move(entry.type),entry.position});
                         continue;
                     }
                     if(!same_area_position(check->second.position,entry.position)&&
                        !(person&&check->second.reachable&&nearby_area_origin(check->second.position,entry.position,radius))) {
                         unchecked.push_back(entry.snapshot.id);
+                        later.push_back({std::move(entry.snapshot),entry.actor,entry.distance,entry.category,
+                            std::move(entry.type),entry.position});
                         continue;
                     }
                     if(!check->second.reachable) {
-                        selected_unreachable|=entry.snapshot.id==target_id_;
+                        later.push_back({std::move(entry.snapshot),entry.actor,entry.distance,entry.category,
+                            std::move(entry.type),entry.position});
                         continue;
                     }
                 } else if(entry.type==L"CPP_MapGimmick_FieldItem")pickup_in_reach=true;
@@ -12452,6 +12546,9 @@ void UnrealReader::tick(unsigned commands) {
             std::stable_partition(current.begin(),current.end(),[](const auto& target) {
                 return target.snapshot.interactable;
             });
+            std::stable_sort(later.begin(),later.end(),[](const auto& a,const auto& b){return a.distance<b.distance;});
+            const auto proven=current.size();
+            for(auto& target:later)current.push_back(std::move(target));
             unchecked_routes=!unchecked.empty();
             if(!area_selection_ready) {
                 const auto selection=commands&(Previous|Next);
@@ -12468,7 +12565,8 @@ void UnrealReader::tick(unsigned commands) {
             }
             const auto elapsed=std::chrono::duration_cast<std::chrono::microseconds>(
                 std::chrono::steady_clock::now()-started).count();
-            log("NAV area browse category="+std::to_string(navigation_category_)+" reachable="+std::to_string(current.size())+
+            log("NAV area browse category="+std::to_string(navigation_category_)+" reachable="+std::to_string(proven)+
+                " listed="+std::to_string(current.size())+
                 " pending="+std::to_string(browse.checks.size()-browse.next)+" capture_us="+std::to_string(elapsed));
         }
     }

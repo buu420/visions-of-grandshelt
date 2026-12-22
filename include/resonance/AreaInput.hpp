@@ -1,4 +1,6 @@
 #pragma once
+#include <filesystem>
+#include <utility>
 // Read-only, game-thread capture of active loaded-area entities from the current
 // world's native map registries (CPP_MapManager storages). Availability is the game's
 // own hidden/visible/tick/collision state; no camera, render, line-of-sight or prior
@@ -38,6 +40,10 @@ std::vector<WorldExit> capture_merchant_ships(resonance::unreal::UObject* pawn);
 // Logs every exit and gimmick of the current world once (LAYOUT lines).
 // Returns the exits it logged (empty after the first call for a world).
 std::vector<WorldExit> log_area_layout(resonance::unreal::UObject* pawn);
+// oni32: Tablet Shards seen per map, saved next to the mod. tablet_shards_seen gives {seen, picked up}.
+void load_tablet_shards(const std::filesystem::path& file);
+void track_tablet_shards(resonance::unreal::UObject* pawn);
+std::pair<int,int> tablet_shards_seen(int map);
 struct FieldLocation {int map,area;};
 std::optional<FieldLocation> capture_field_location(resonance::unreal::UObject* pawn);
 std::optional<TravelLocation> capture_travel_location(resonance::unreal::UObject* pawn);
