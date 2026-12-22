@@ -40,7 +40,11 @@ void shard_direction_only() {
     auto restored=frame(.2);restored.use_beacon=true;
     out=follower.observe(restored);
     require(out.beacon&&speech(out).find("Walking route available")!=std::string::npos,"recover the walking path");
-    require(follower.start(Mode::Automatic,f).mode==Mode::Off,"no automatic input on a bearing");
+    // oni34: automatic walking hands over to the manual direction-only beacon; it never walks on a bearing.
+    NavigationFollower handover;
+    const auto auto_out=handover.start(Mode::Automatic,f);
+    require(auto_out.mode==Mode::Manual&&!auto_out.movement&&auto_out.beacon&&
+        speech(auto_out).find("Automatic walking unavailable. Direction only.")!=std::string::npos,"no automatic input on a bearing");
     follower.start(Mode::Manual,f);f.target_available=false;
     require(follower.observe(f).mode==Mode::Off,"remove collected shard guidance");
     f.target_available=true;f.shard_bearing->scale=0;

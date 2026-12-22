@@ -733,6 +733,9 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(f.interaction_available)
         return arrive(f.target_label.empty()?tr("At target. Interaction available."):
             trf("At {0}. Interaction available.",{f.target_label}));
+    // oni34 (TheBlindOni): with no walking route, automatic walking hands over to the direction-only beacon.
+    const bool handover=mode_==NavigationMode::Automatic&&!f.path.valid&&f.use_beacon&&f.shard_bearing&&chase_==Chase::Off;
+    if(handover){mode_=NavigationMode::Manual;shard_direction_=false;}
     if(!f.path.valid&&mode_==NavigationMode::Manual&&f.use_beacon&&f.shard_bearing&&chase_==Chase::Off&&
        std::isfinite(f.sample_seconds)&&f.sample_seconds>=0&&f.sample_seconds>=last_sample_) {
         const auto& b=*f.shard_bearing;
@@ -743,7 +746,7 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
                 NavigationUpdate out;out.mode=mode_;
                 out.beacon=RouteBeaconCue{std::remainder(90.-*angle,360.),metres};
                 if(!shard_direction_||explicit_status) {
-                    auto hint=tr("Direction only. No walking route.");
+                    auto hint=tr(handover?"Automatic walking unavailable. Direction only.":"Direction only. No walking route.");
                     if(!f.route_unavailable_reason.empty())hint+=" "+tr(f.route_unavailable_reason);
                     out.speech.push_back({hint,true});
                 }

@@ -10922,7 +10922,11 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         } else {frame.walking_path=false;frame.ground_unavailable_reason="The character's walking and braking state could not be read.";}
     }
     frame.route_unavailable_reason=navigation_path_reason_;
-    if(!automatic&&!frame.path.valid&&frame.use_beacon&&tablet_shard_actor(live_target)) {
+    // oni34 (TheBlindOni): every area target, not only Tablet Shards, gets Buu's direction-only
+    // beacon when the game has no walking route to it ("that broke navi for that town").
+    const bool area_list=navigation_category_<story_category||navigation_category_==shards_category||
+        navigation_category_==quest_givers_category;
+    if(!frame.path.valid&&frame.use_beacon&&(tablet_shard_actor(live_target)||area_list)) {
         if(const auto ctx=story_spatial_context(pawn)) {
             const auto p=active_target_->position;
             frame.shard_bearing=NavigationFrame::ShardBearing{
@@ -12693,7 +12697,8 @@ void UnrealReader::tick(unsigned commands) {
                 log("NAV explicit route points="+std::to_string(path?path->snapshot.points.size():0)+" reason="+reason);
                 const bool doorway=path&&!path->room_door.empty();
                 auto unavailable=reason.empty()?tr("A complete native walking route is unavailable."):tr(reason);
-                if(!guidance&&tablet_shard_actor(live_target)) {
+                if(!guidance&&(tablet_shard_actor(live_target)||navigation_category_<story_category||
+                   navigation_category_==shards_category||navigation_category_==quest_givers_category)) {
                     if(const auto context=story_spatial_context(guard.pawn)) {
                         const auto bearing=describe_field_position(active_target_->position,*context);
                         if(!bearing.empty())unavailable+=" "+bearing;
@@ -12874,12 +12879,13 @@ void UnrealReader::tick(unsigned commands) {
                 current.push_back({std::move(entry.snapshot),entry.actor,entry.distance,entry.category,
                     std::move(entry.type),entry.position});
             }
+            // oni34: one list, nearest first, so the order doesn't jump as background checks finish.
+            const auto proven=current.size();
+            for(auto& target:later)current.push_back(std::move(target));
+            std::stable_sort(current.begin(),current.end(),[](const auto& a,const auto& b){return a.distance<b.distance;});
             std::stable_partition(current.begin(),current.end(),[](const auto& target) {
                 return target.snapshot.interactable;
             });
-            std::stable_sort(later.begin(),later.end(),[](const auto& a,const auto& b){return a.distance<b.distance;});
-            const auto proven=current.size();
-            for(auto& target:later)current.push_back(std::move(target));
             unchecked_routes=!unchecked.empty();
             if(!area_selection_ready) {
                 const auto selection=commands&(Previous|Next);
