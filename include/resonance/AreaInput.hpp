@@ -42,7 +42,8 @@ std::vector<WorldExit> capture_merchant_ships(resonance::unreal::UObject* pawn);
 std::vector<WorldExit> log_area_layout(resonance::unreal::UObject* pawn);
 // oni32: Tablet Shards seen per map, saved next to the mod. tablet_shards_seen gives {seen, picked up}.
 void load_tablet_shards(const std::filesystem::path& file);
-void track_tablet_shards(resonance::unreal::UObject* pawn);
+// Returns how many shards were picked up since the last check in this area.
+int track_tablet_shards(resonance::unreal::UObject* pawn);
 std::pair<int,int> tablet_shards_seen(int map);
 struct FieldLocation {int map,area;};
 std::optional<FieldLocation> capture_field_location(resonance::unreal::UObject* pawn);

@@ -470,7 +470,7 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::stri
                 open_ = true;
                 title_changed_ = true;
                 for (int index = 0; index < static_cast<int>(list.size()); ++index) {
-                    if (!show_setting(list[index], settings, index, direction_)) {
+                    if (!show_setting(list[index], settings, index, index == sampler_index ? sample_ : direction_)) {
                         open_ = false;
                         break;
                     }
@@ -522,6 +522,14 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::stri
             practicing_ = false; // Cancel the preceding example on a direction change.
         }
     }
+    if (index == sampler_index && request_index_ == index) {
+        const int count = static_cast<int>(samples.size());
+        if (request == Action::Confirm) sample_request_ = sample_;
+        if (request == Action::Increase || request == Action::Decrease) {
+            const int next = (sample_ + (request == Action::Increase ? 1 : count - 1)) % count;
+            if (show_setting(list[index], settings, index, next)) sample_ = next;
+        }
+    }
     const bool reset_selected = index == battle_reset_index;
     const auto reset_action = request_index_ == index ? request : Action::None;
     if (!reset_selected || reset_action == Action::Confirm) battle_reset_result_.reset();
@@ -542,7 +550,7 @@ void AccessibilityMenu::tick(UObject* active, AudioSettings& settings, std::stri
 
     if (index < 0 || index >= static_cast<int>(rows.size())) return;
     snapshot_ = MenuSnapshot{"accessibility-options", tr(rows[index].label),
-        reset_selected ? reset_value : value(settings, index, true, direction_),
+        reset_selected ? reset_value : value(settings, index, true, index == sampler_index ? sample_ : direction_),
         index, static_cast<int>(rows.size()), true, true, !reset_selected || !save.empty()};
 }
 }

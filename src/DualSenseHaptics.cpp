@@ -25,7 +25,11 @@ std::string narrow(const wchar_t* text) {
     if(size>1)WideCharToMultiByte(CP_UTF8,0,text,-1,out.data(),size,nullptr,nullptr);
     return out;
 }
-struct Voice { double start, end, frequency, phase{}, phase2{}; float left, right; double roughness; };
+struct Voice {
+    double start, end, frequency, phase{}, phase2{}; float left, right; double roughness;
+    HapticShape shape{HapticShape::Tap}; double glide_to{};
+    double x1{},x2{},y1{},y2{}; unsigned seed{0x9e3779b9u};   // Air: band-pass filter state and noise
+};
 }
 
 struct DualSenseHaptics::Impl {
@@ -74,7 +78,8 @@ struct DualSenseHaptics::Impl {
             std::lock_guard guard(lock);
             for(const auto& note:pending)
                 voices.push_back({clock+note.delay_seconds,clock+note.delay_seconds+note.seconds,note.frequency,0,0,
-                                  std::clamp(note.left,0.f,1.f),std::clamp(note.right,0.f,1.f),std::clamp(note.roughness,0.,1.)});
+                                  std::clamp(note.left,0.f,1.f),std::clamp(note.right,0.f,1.f),std::clamp(note.roughness,0.,1.),
+                                  note.shape,note.glide_to,0,0,0,0,0x9e3779b9u^static_cast<unsigned>(voices.size()*2654435761u+clock*1000)});
             pending.clear();
         }
         const float gain=strength.load();
@@ -85,12 +90,35 @@ struct DualSenseHaptics::Impl {
             for(auto& v:voices) {
                 if(t<v.start||t>=v.end)continue;
                 const double age=t-v.start,left=v.end-t,length=v.end-v.start;
-                // Firm start (touch needs a clear onset), then an even fall to silence; no clicks.
-                double env=std::min(1.,age/.003)*std::min(1.,left/.008);
-                env*=age<.015?1.25:1.-.35*(age/length);
-                v.phase+=two_pi*v.frequency*step;
-                double s=std::sin(v.phase);
-                if(v.roughness>0){v.phase2+=two_pi*(v.frequency+9.)*step;s=(1-v.roughness*.5)*s+v.roughness*.5*std::sin(v.phase2);}
+                const double frequency=v.glide_to>0?v.frequency+(v.glide_to-v.frequency)*(age/length):v.frequency;
+                const double release=std::min(1.,left/.008);
+                double env=1,s=0;
+                switch(v.shape) {
+                case HapticShape::Tap:
+                    // Firm start (touch needs a clear onset), then an even fall to silence; no clicks.
+                    env=std::min(1.,age/.003)*release*(age<.015?1.25:1.-.35*(age/length));
+                    break;
+                case HapticShape::Knock:env=std::min(1.,age/.003)*std::exp(-age/std::max(.004,length/3.))*release*1.3;break;
+                case HapticShape::Grain:env=std::min(1.,age/.001)*std::exp(-age/std::max(.002,length/2.5))*release*1.2;break;
+                case HapticShape::Ring:env=std::min(1.,age/.002)*std::exp(-age/std::max(.02,length/2.))*release;break;
+                case HapticShape::Swell:{const double x=std::sin(3.141592653589793*age/length);env=x*x;break;}
+                case HapticShape::Air:env=std::pow(std::sin(3.141592653589793*age/length),1.5);break;
+                }
+                if(v.shape==HapticShape::Air) {
+                    // White noise through a band-pass 25 Hz wide: Haptic Vision's "narrow noise feels like moving air".
+                    v.seed^=v.seed<<13;v.seed^=v.seed>>17;v.seed^=v.seed<<5;
+                    const double noise=(v.seed&0xffff)/32767.5-1.;
+                    const double w=two_pi*frequency*step,alpha=std::sin(w)*25./(2.*frequency);
+                    const double a0=1+alpha,b0=alpha/a0,b2=-alpha/a0,a1=-2*std::cos(w)/a0,a2=(1-alpha)/a0;
+                    const double y=b0*noise+b2*v.x2-a1*v.y1-a2*v.y2;
+                    v.x2=v.x1;v.x1=noise;v.y2=v.y1;v.y1=y;
+                    s=y*20.;
+                } else {
+                    v.phase+=two_pi*frequency*step;
+                    s=std::sin(v.phase);
+                    if(v.shape==HapticShape::Ring){v.phase2+=two_pi*(frequency+16.)*step;s=.5*s+.5*std::sin(v.phase2);}
+                    else if(v.roughness>0){v.phase2+=two_pi*(frequency+9.)*step;s=(1-v.roughness*.5)*s+v.roughness*.5*std::sin(v.phase2);}
+                }
                 l+=s*env*v.left;r+=s*env*v.right;
             }
             // Gentle limit so overlapping cues never clip the motors.

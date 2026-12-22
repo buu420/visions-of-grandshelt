@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace resonance::accessibility_menu_detail {
@@ -35,12 +36,22 @@ inline constexpr std::array rows{
     Row{"Vibrate for walls", nullptr, &AudioSettings::haptic_walls},
     Row{"Vibrate when the airship can land", nullptr, &AudioSettings::haptic_landing},
     Row{"Vibrate on your battle turns", nullptr, &AudioSettings::haptic_battle},
+    Row{"Feel each vibration"},
     Row{"Repeat Resonance and Limit Burst Descriptions", nullptr, &AudioSettings::repeat_battle_skill_descriptions},
     Row{"Reset Battle Descriptions"},
 };
 inline constexpr auto battle_reset_index = static_cast<int>(rows.size()) - 1;
 inline constexpr int output_index = 1, strength_index = 2, practice_index = 3;
 inline constexpr std::array directions{"up","up-right","right","down-right","down","down-left","left","up-left"};
+// oni32 (TheBlindOni): the vibration glossary, felt one at a time (PS5 fine haptics, or rumble).
+inline constexpr int sampler_index = 18;
+static_assert(std::string_view(rows[sampler_index].label) == "Feel each vibration");
+inline constexpr std::array samples{
+    "Guide, target close ahead","Guide, target far to the left","Guide, target behind you","Arrived",
+    "Guidance stopped early","Drifting off the guide's line","A person nearby","A Tablet Shard nearby",
+    "A chest nearby","An item on the ground nearby","A save point nearby","A ladder nearby","A door nearby",
+    "A Magic Pot nearby","Something else to use nearby","Bumping a wall","The airship can land",
+    "Your battle turn","Entering a grind spot","Leaving a grind spot","Tablet Shard picked up","You obtained something"};
 
 inline bool confirm_battle_reset(std::string& armed_save, bool selected,
                                  std::string_view current_save, Action action) {
@@ -73,6 +84,10 @@ inline std::string value(const AudioSettings& settings, int index, bool spoken =
     if (index == practice_index) {
         const auto name = tr(directions.at(direction));
         return spoken ? trf("{0}. Left or right to choose. Confirm to vibrate.", {name}) : name;
+    }
+    if (index == sampler_index) {
+        const auto name = tr(samples.at(std::clamp(direction, 0, static_cast<int>(samples.size()) - 1)));
+        return spoken ? trf("{0}. Left or right to choose. Confirm to feel it.", {name}) : name;
     }
     const auto& row = rows[index];
     if (row.volume)

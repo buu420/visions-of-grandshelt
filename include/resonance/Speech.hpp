@@ -9,6 +9,8 @@
 namespace resonance {
 void log(const std::string&);
 void set_log_path(const std::filesystem::path&);
+// oni32 (TheBlindOni): called with each spoken text, on the speech thread, after it is sent.
+extern std::atomic<void(*)(const std::string&)> speech_observer;
 class Speech {
 public:
     explicit Speech(std::filesystem::path);

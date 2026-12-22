@@ -2209,19 +2209,20 @@ std::pair<int,int> tablet_shards_seen(int map) {
     for(const auto& [actor,done]:found->second)collected+=done;
     return {static_cast<int>(found->second.size()),collected};
 }
-void track_tablet_shards(UObject* pawn) {
+int track_tablet_shards(UObject* pawn) {
     static ULONGLONG next=0;
     static UObject* last_world=nullptr;
     auto* world=actor_world(pawn);
     const auto now=GetTickCount64();
-    if(!world||(world==last_world&&now<next))return;
+    if(!world||(world==last_world&&now<next))return 0;
+    const bool same_world=world==last_world;
     last_world=world;next=now+2000;
     const auto native=registry(world);
-    if(native.problem)return;
+    if(native.problem)return 0;
     MapContext map(world,native.manager);
     const auto id=map.current_map();
-    if(!id||*id<=0)return;
-    bool changed=false;
+    if(!id||*id<=0)return 0;
+    bool changed=false;int picked=0;
     for(auto* actor:native.gimmicks) {
         if(!live(actor))continue;
         const auto name=path(actor);
@@ -2234,11 +2235,13 @@ void track_tablet_shards(UObject* pawn) {
         const auto key=std::wstring(leaf);
         const auto old=slot.find(key);
         if(old==slot.end()||old->second!=*opened) {
+            if(same_world&&old!=slot.end()&&!old->second&&*opened)++picked;
             slot[key]=*opened;changed=true;
             log("SHARD map="+std::to_string(*id)+" "+utf8(key)+" collected="+std::to_string(*opened));
         }
     }
     if(changed)save_shards();
+    return picked;
 }
 
 std::vector<WorldExit> log_area_layout(UObject* pawn) {

@@ -1,4 +1,5 @@
 #pragma once
+#include <utility>
 
 #include "resonance/AudioSettings.hpp"
 #include "resonance/Core.hpp"
@@ -16,6 +17,8 @@ public:
     bool practicing() const { return practicing_; }
     const std::optional<int>& preview() const { return preview_; }
     std::string direction_name() const;
+    // oni32: the glossary entry to feel, once, after Confirm on "Feel each vibration".
+    std::optional<int> take_sample() { return std::exchange(sample_request_, std::nullopt); }
     const std::optional<MenuSnapshot>& snapshot() const { return snapshot_; }
 
 private:
@@ -31,6 +34,8 @@ private:
     accessibility_menu_detail::Action request_{};
     int request_index_{-1};
     int direction_{};
+    int sample_{};
+    std::optional<int> sample_request_;
     std::optional<int> preview_;
     bool practicing_{};
     bool open_{};

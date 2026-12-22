@@ -30,6 +30,7 @@ The details and what has been tested are in [Linux support](docs/linux.md).
 - In the field, **Home/End** change category and **Page Up/Page Down** choose a target. **Delete** starts the directional beacon. **Right Shift+Delete** starts auto-walk.
 - On a controller, hold **RB/R1** and use the **D-pad** to browse categories and targets. Click the **left stick** for guidance or the **right stick** for auto-walk. In battle, click the left stick for the party status panel.
 - Open **System → Accessibility Options** to choose Audio, Vibration or Both for the route beacon. Use **Try directions** to learn the patterns on an Xbox controller. Wall, NPC and object sounds keep their own settings.
+- On a PS5 controller over USB, switch on **PS5 fine haptics over USB** for detailed vibration. [The PS5 vibration glossary](docs/vibration-glossary.md) lists every feel, and **Feel each vibration** plays them one at a time.
 
 Use the game's interaction button when Story guides you to a door, switch or person. See the [full control guide](docs/controls.md) for combat review, automatic route continuation and how to steer on the supported airship and boat legs.
 

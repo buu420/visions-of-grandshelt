@@ -1,4 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
+#include <atomic>
 #include <windows.h>
 #include <objbase.h>
 #pragma warning(push)
@@ -11,6 +12,8 @@
 #include <chrono>
 #include <cstdio>
 namespace resonance {
+std::atomic<void(*)(const std::string&)> speech_observer{nullptr};
+
 namespace {
 std::mutex log_mutex; bool log_dated=false; std::filesystem::path log_path;
 // Never destroyed, so a line logged during process exit cannot reach a dead stream.
@@ -274,6 +277,7 @@ void Speech::run() {
                     lock.unlock();
                     const auto result=prism_backend_speak_fn(backend,event->text.c_str(),interrupt);
                     log("SPEECH result="+std::to_string(result)+" "+event->text);
+                    if(auto* observer=speech_observer.load())observer(event->text);
                     lock.lock();
                     if(interrupt)ordered=OrderedPlayback::None;
                     if(event->delivery==SpeechDelivery::OrderedBattle&&result==PRISM_OK) {

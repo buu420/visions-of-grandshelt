@@ -44,6 +44,7 @@
 #include <iterator>
 #include <map>
 #include <set>
+#include <mutex>
 #include <cctype>
 #include <fstream>
 #include <sstream>
@@ -377,15 +378,30 @@ void cue(Kind kind,const std::vector<HapticNote>& notes,float intensity,float se
         st.second_left=left;st.second_right=right;st.second_strength=second_strength>0?second_strength:intensity;
     }
 }
-// Left and right motor levels for a direction (0 ahead, positive right): a smooth pan, both full ahead.
+// Left and right motor levels for a direction (0 ahead, positive right). oni32: equal-power balance
+// (Haptic Vision: cosine left, sine right, so nothing dips in the middle), lifted so ahead is near full.
 void pan(double az,float& left,float& right) {
-    const double s=std::sin(az*3.141592653589793/180.);
-    left=static_cast<float>(std::clamp(1.-s,0.,1.));right=static_cast<float>(std::clamp(1.+s,0.,1.));
+    const double s=std::clamp(std::sin(az*3.141592653589793/180.),-1.,1.);
+    const double theta=(s+1.)*3.141592653589793/4.;
+    left=static_cast<float>(std::min(1.,std::cos(theta)*1.35));right=static_cast<float>(std::min(1.,std::sin(theta)*1.35));
 }
 void side(double az,bool& left,bool& right) {
     left=az<=-20.||std::abs(az)>=135.;
     right=az>=20.||std::abs(az)>=135.;
     if(!left&&!right)left=right=true;
+}
+using Shape=HapticShape;
+HapticNote note(double at,double hz,double seconds,float l,float r,Shape shape,double glide=0,double rough=0) {
+    return {at,hz,seconds,l,r,rough,shape,glide};
+}
+// A few gravel grains (Haptic Vision ground recipe: 80-300 Hz, 8-25 ms), in one or both hands.
+void add_grains(std::vector<HapticNote>& notes,int count,double at,double spread,float l,float r,unsigned seed) {
+    for(int i=0;i<count;++i) {
+        seed=seed*1103515245u+12345u;const double u=(seed>>8&0xffff)/65535.;
+        seed=seed*1103515245u+12345u;const double v=(seed>>8&0xffff)/65535.;
+        const float g=static_cast<float>(.45+.55*v);
+        notes.push_back(note(at+spread*i/std::max(1,count),80.+220.*u,.008+.017*v,l*g,r*g,Shape::Grain));
+    }
 }
 void beacon(const NavigationUpdate& update,bool muted) {
     auto& st=state();
@@ -393,10 +409,29 @@ void beacon(const NavigationUpdate& update,bool muted) {
     st.mode=muted?NavigationMode::Off:update.mode;
     st.cue=muted?std::nullopt:update.beacon;
     if(muted)return;
-    if(update.reached_target)                                                   // arrived: a rising pair
-        cue(Kind::Beacon,{{0,200,.12},{.13,300,.18}},.8f,.25f,true,true);
-    else if(was_on&&update.mode==NavigationMode::Off)                          // stopped early: two low taps
-        cue(Kind::Beacon,{{0,100,.05,.6f,.6f},{.12,100,.05,.6f,.6f}},.25f,.05f,true,true,140,.25f);
+    if(update.reached_target)                         // arrived: a low double beat in both hands, then a bright tick
+        cue(Kind::Beacon,{note(0,80,.09,1,1,Shape::Knock),note(.16,80,.09,1,1,Shape::Knock),note(.34,300,.05,.8f,.8f,Shape::Grain)},
+            .8f,.25f,true,true);
+    else if(was_on&&update.mode==NavigationMode::Off) // stopped early: one tap that sags, like letting go
+        cue(Kind::Beacon,{note(0,160,.22,.7f,.7f,Shape::Knock,70)},.25f,.05f,true,true,140,.25f);
+}
+// What a nearby thing feels like, from its class (the proximity id is the actor's path).
+std::vector<HapticNote> thing_feel(const std::string& id,float l,float r) {
+    if(id.find("FieldItem_Medal")!=std::string::npos)      // a Tablet Shard: a little metal coin that shimmers
+        return {note(0,310,.32,l,r,Shape::Ring)};
+    if(id.find("TreasureBox")!=std::string::npos)          // a chest: two wooden knocks, heel then toe
+        return {note(0,125,.09,l,r,Shape::Knock),note(0,230,.03,l*.6f,r*.6f,Shape::Knock),note(.1,125,.06,l*.5f,r*.5f,Shape::Knock)};
+    if(id.find("SavePoint")!=std::string::npos)            // a save point: a soft glow that swells and fades
+        return {note(0,82,.45,l*.8f,r*.8f,Shape::Swell)};
+    if(id.find("Ladder")!=std::string::npos)               // a ladder: four rungs stepping upward
+        return {note(0,150,.03,l,r,Shape::Knock),note(.07,190,.03,l,r,Shape::Knock),note(.14,240,.03,l,r,Shape::Knock),note(.21,300,.03,l,r,Shape::Knock)};
+    if(id.find("Door")!=std::string::npos)                 // a door: knock knock
+        return {note(0,110,.07,l,r,Shape::Knock),note(.15,110,.07,l,r,Shape::Knock)};
+    if(id.find("MagicPot")!=std::string::npos)             // a Magic Pot: a jelly wobble
+        return {note(0,90,.3,l*.8f,r*.8f,Shape::Swell,60,.6)};
+    if(id.find("FieldItem")!=std::string::npos)            // an item on the ground: a rising sparkle
+        return {note(0,280,.03,l,r,Shape::Grain),note(.06,330,.03,l,r,Shape::Grain),note(.12,390,.03,l,r,Shape::Grain)};
+    return {note(0,300,.04,l*.8f,r*.8f,Shape::Grain),note(.09,300,.04,l*.8f,r*.8f,Shape::Grain)}; // anything else to use: two bright ticks
 }
 void proximity(const FieldAudioFrame& frame) {
     auto& st=state();
@@ -410,8 +445,8 @@ void proximity(const FieldAudioFrame& frame) {
             if(st.close_by.contains(key))continue;
             bool left,right;side(item.azimuth_degrees,left,right);
             float l,r;pan(item.azimuth_degrees,l,r);
-            if(npc)cue(Kind::Nearby,{{0,150,.05,l*.6f,r*.6f}},.2f,.04f,left,right);                       // a person: one soft mid tap
-            else cue(Kind::Nearby,{{0,300,.04,l*.8f,r*.8f},{.09,300,.04,l*.8f,r*.8f}},.35f,.05f,left,right,110); // something to use: two bright taps
+            if(npc)cue(Kind::Nearby,{note(0,90,.06,l*.7f,r*.7f,Shape::Knock),note(.17,70,.06,l*.5f,r*.5f,Shape::Knock)},.2f,.04f,left,right); // a person: a calm heartbeat
+            else cue(Kind::Nearby,thing_feel(item.id,l,r),.35f,.05f,left,right,110);
         }
     st.close_by=std::move(close);
     for(std::size_t i=0;i<frame.walls.size();++i) {
@@ -422,14 +457,17 @@ void proximity(const FieldAudioFrame& frame) {
             st.wall[i]=true;
             bool left,right;side(wall->azimuth_degrees,left,right);
             float l,r;pan(wall->azimuth_degrees,l,r);
-            cue(Kind::Wall,{{0,80,.09,l,r,.9}},.45f,.09f,left,right);                  // a wall: a low rough bump
+            std::vector<HapticNote> bump{note(0,65,.12,l,r,Shape::Knock)};   // a wall: a hard low thud with grit
+            add_grains(bump,5,.01,.06,l*.7f,r*.7f,static_cast<unsigned>(i*7919+GetTickCount64()));
+            cue(Kind::Wall,bump,.45f,.09f,left,right);
         } else if(clear)st.wall[i]=false;
     }
 }
 void landing(std::optional<bool> can) {
     auto& st=state();
     const bool now=can==true;
-    if(now&&!st.can_land)cue(Kind::Landing,{{0,120,.15},{.22,120,.15}},.7f,.12f,true,true,200,.7f); // long low double
+    // the airship can land: a swoosh of air sinking from high to low, then the settle
+    if(now&&!st.can_land)cue(Kind::Landing,{note(0,320,.45,1,1,Shape::Air,90),note(.45,70,.14,1,1,Shape::Knock)},.7f,.12f,true,true,200,.7f);
     st.can_land=now;
 }
 void battle_turn(const BattleFrame& battle) {
@@ -439,11 +477,50 @@ void battle_turn(const BattleFrame& battle) {
     st.actor=battle.actor;
     for(const auto& unit:battle.units)
         if(unit.id==battle.actor&&unit.side==BattleSide::Ally)
-            cue(Kind::Battle,{{0,250,.05},{.1,300,.06}},.4f,.06f,true,true,120);       // your turn: up-step pair
+            cue(Kind::Battle,{note(0,220,.06,1,1,Shape::Knock),note(.1,300,.07,1,1,Shape::Knock)},.4f,.06f,true,true,120); // your turn: a step up
 }
 void grind(bool entering) {
-    if(entering)cue(Kind::General,{{0,150,.07},{.09,200,.07},{.18,250,.1}},.6f,.2f,true,true); // three rising
-    else cue(Kind::General,{{0,200,.05,.5f,.5f}},.2f,.05f,true,true);
+    if(entering)cue(Kind::General,{note(0,150,.07,1,1,Shape::Knock),note(.09,200,.07,1,1,Shape::Knock),note(.18,260,.1,1,1,Shape::Knock)},.6f,.2f,true,true);
+    else cue(Kind::General,{note(0,200,.05,.5f,.5f,Shape::Knock)},.2f,.05f,true,true);
+}
+// oni32: a Tablet Shard picked up: the coin's shimmer with a rising sparkle over it.
+void shard_collected() {
+    cue(Kind::General,{note(0,310,.4,1,1,Shape::Ring),note(.05,300,.03,.6f,.6f,Shape::Grain),note(.12,350,.03,.6f,.6f,Shape::Grain),
+        note(.19,400,.03,.6f,.6f,Shape::Grain)},.6f,.15f,true,true,150,.4f);
+}
+// oni32: "You obtained" (a chest, a reward): a quick sparkle from the left hand to the right.
+void obtained() {
+    cue(Kind::General,{note(0,250,.035,1,.2f,Shape::Grain),note(.06,300,.035,.6f,.6f,Shape::Grain),note(.12,360,.04,.2f,1,Shape::Grain)},
+        .45f,.08f,true,true,90,.35f);
+}
+// oni32: the "Feel each vibration" row plays one glossary entry (samples in AccessibilityMenuModel.hpp).
+void sample(int which) {
+    float l=0,r=0;
+    switch(which) {
+    case 0:cue(Kind::General,{note(0,290,.07,1,1,Shape::Knock)},.6f,.06f,true,true);break;
+    case 1:pan(-90,l,r);cue(Kind::General,{note(0,120,.07,l*.6f,r*.6f,Shape::Knock)},.35f,.07f,true,false);break;
+    case 2:cue(Kind::General,{note(0,90,.16,.7f,.7f,Shape::Knock)},.45f,.14f,true,true);break;
+    case 3:cue(Kind::General,{note(0,80,.09,1,1,Shape::Knock),note(.16,80,.09,1,1,Shape::Knock),note(.34,300,.05,.8f,.8f,Shape::Grain)},.8f,.25f,true,true);break;
+    case 4:cue(Kind::General,{note(0,160,.22,.7f,.7f,Shape::Knock,70)},.25f,.05f,true,true,140,.25f);break;
+    case 5:{std::vector<HapticNote> g;add_grains(g,7,0,.15,0,1,4242u);cue(Kind::General,g,.25f,.07f,false,true);break;}
+    case 6:cue(Kind::General,{note(0,90,.06,.7f,.7f,Shape::Knock),note(.17,70,.06,.5f,.5f,Shape::Knock)},.2f,.04f,true,true);break;
+    case 7:cue(Kind::General,thing_feel("BP_MapGimmick_FieldItem_Medal_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 8:cue(Kind::General,thing_feel("BP_MapGimmick_TreasureBox_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 9:cue(Kind::General,thing_feel("BP_MapGimmick_FieldItem_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 10:cue(Kind::General,thing_feel("BP_MapGimmick_SavePoint_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 11:cue(Kind::General,thing_feel("BP_MapGimmick_Object_Ladderwood_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 12:cue(Kind::General,thing_feel("BP_MapGimmick_Object_Door_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 13:cue(Kind::General,thing_feel("BP_MapGimmick_BlockingBase_Child_MagicPot_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 14:cue(Kind::General,thing_feel("BP_MapGimmick_InteractEventTrigger_C_1",1,1),.35f,.05f,true,true,110);break;
+    case 15:{pan(90,l,r);std::vector<HapticNote> b{note(0,65,.12,l,r,Shape::Knock)};add_grains(b,5,.01,.06,l*.7f,r*.7f,99u);
+             cue(Kind::General,b,.45f,.09f,false,true);break;}
+    case 16:cue(Kind::General,{note(0,320,.45,1,1,Shape::Air,90),note(.45,70,.14,1,1,Shape::Knock)},.7f,.12f,true,true,200,.7f);break;
+    case 17:cue(Kind::General,{note(0,220,.06,1,1,Shape::Knock),note(.1,300,.07,1,1,Shape::Knock)},.4f,.06f,true,true,120);break;
+    case 18:grind(true);break;
+    case 19:grind(false);break;
+    case 20:shard_collected();break;
+    default:obtained();break;
+    }
 }
 // Haptic Vision "rail" (idea 11): nothing while you walk toward the guide's next point; drift off it and
 // the hand on the side you are drifting to gets gravel, once a step. Only while walking.
@@ -467,7 +544,7 @@ void rail(std::optional<Vec3> feet,double scale,ULONGLONG now) {
         r.seed=r.seed*1103515245u+12345u;const double u=(r.seed>>8&0xffff)/65535.;
         r.seed=r.seed*1103515245u+12345u;const double v=(r.seed>>8&0xffff)/65535.;
         const float g=level*static_cast<float>(.4+.6*v);
-        grains.push_back({i*.022,80.+220.*u,.008+.017*v,drift_left?g:0.f,drift_left?0.f:g,.5});
+        grains.push_back(note(i*.022,80.+220.*u,.008+.017*v,drift_left?g:0.f,drift_left?0.f:g,Shape::Grain));
     }
     cue(Kind::Beacon,grains,.25f*level,.07f,drift_left,!drift_left);
 }
@@ -490,8 +567,10 @@ void tick(std::optional<Vec3> feet={},double scale=100.) {
     bool left,right;side(az,left,right);
     float l,r;pan(az,l,r);
     const float level=.55f+.45f*close;
-    if(std::abs(az)>=135.)cue(Kind::Beacon,{{0,150,.12,level*.8f,level*.8f}},strength*.8f,.14f,true,true); // behind: longer and lower
-    else cue(Kind::Beacon,{{0,250,.06,l*level,r*level}},strength,std::abs(az)<20.?.06f:.07f,left,right);  // otherwise: panned to the target
+    // oni32 (Haptic Vision "circle"): far is low and soft, near is high and strong, 110 to 300 Hz.
+    const double hz=110.+190.*close;
+    if(std::abs(az)>=135.)cue(Kind::Beacon,{note(0,90,.16,level*.8f,level*.8f,Shape::Knock)},strength*.8f,.14f,true,true); // behind: a longer, lower thud in both hands
+    else cue(Kind::Beacon,{note(0,hz,.07,l*level,r*level,Shape::Knock)},strength,std::abs(az)<20.?.06f:.07f,left,right);  // otherwise: toward the target
 }
 }
 std::optional<int> saved_description_slot(UObject* manager,std::int64_t stamp) {
@@ -9275,6 +9354,39 @@ void record_obtained_esper(const std::string& name) {
     if(obtained_espers_file().empty())return;
     std::ofstream(obtained_espers_file(),std::ios::app)<<name<<'\n';
 }
+// oni32 (TheBlindOni): "we want the visions we get to drop off". Visions you have, saved next to the
+// mod (VisionsObtained.txt). The game's Vision list reads "Amelia. MR. 9..." for one you own.
+constexpr std::array vision_names{"Aileen","Amelia","Charlotte","Ayaka","Wilhelm","Victoria","Gilgamesh"};
+std::mutex& visions_lock() {static std::mutex value;return value;}
+std::set<std::string>& obtained_visions() {static std::set<std::string> names;return names;}
+std::filesystem::path& obtained_visions_file() {static std::filesystem::path file;return file;}
+bool vision_obtained(std::string_view label) {
+    std::lock_guard guard(visions_lock());
+    for(const auto& name:obtained_visions())if(label.starts_with(name)&&label.size()>name.size()&&label[name.size()]==',')return true;
+    return false;
+}
+void load_obtained_visions(const std::filesystem::path& file) {
+    std::lock_guard guard(visions_lock());
+    obtained_visions_file()=file;
+    std::ifstream in(file);
+    for(std::string line;std::getline(in,line);) {
+        while(!line.empty()&&(line.back()=='\r'||line.back()==' '))line.pop_back();
+        if(!line.empty())obtained_visions().insert(line);
+    }
+}
+std::atomic<bool>& obtained_pending() {static std::atomic<bool> value{false};return value;}
+void notice_speech(const std::string& text) {
+    if(text.starts_with("You obtained"))obtained_pending()=true;
+    for(const char* name:vision_names) {
+        const std::string n=name;
+        if(!text.starts_with(n+". MR. ")&&text.find(n+" is currently equipped by")==std::string::npos)continue;
+        std::lock_guard guard(visions_lock());
+        if(!obtained_visions().insert(n).second)return;
+        log("VISION obtained "+n);
+        if(!obtained_visions_file().empty())std::ofstream(obtained_visions_file(),std::ios::app)<<n<<'\n';
+        return;
+    }
+}
 // The Esper in the current battle, if any; a shown result page means it was won.
 std::string& esper_in_battle() {static std::string name;return name;}
 void append_hidden_places(UObject* pawn,std::vector<NativeMapMarker>& markers,std::string_view only_id) {
@@ -9299,6 +9411,7 @@ void append_hidden_places(UObject* pawn,std::vector<NativeMapMarker>& markers,st
     for(std::size_t i=0;i<airship_places.size();++i) {
         const auto& place=airship_places[i];
         if(place.kind==esper_kind&&esper_obtained(place.label))continue;
+        if(place.kind==vision_kind&&vision_obtained(place.label))continue;
         for(const auto& exit:exits)if(place.exit?path(exit.actor)==place.exit:(exit.map_id>0&&exit.map_id==place.map)) {
             add("hidden:place:"+std::to_string(i),tr(place.label),exit.position,exit.actor,place.kind,place.exit!=nullptr);
             break;
@@ -11627,6 +11740,8 @@ UnrealReader::UnrealReader(Speech& speech,RouteBeaconOutput& beacon,std::filesys
     load_known_zones(audio_settings_file_.parent_path()/L"EncounterZones.tsv");
     load_obtained_espers(audio_settings_file_.parent_path()/L"EspersObtained.txt");
     load_tablet_shards(audio_settings_file_.parent_path()/L"TabletShards.tsv");
+    load_obtained_visions(audio_settings_file_.parent_path()/L"VisionsObtained.txt");
+    speech_observer=&notice_speech;
 }
 UnrealReader::~UnrealReader()=default;
 
@@ -11753,6 +11868,7 @@ void UnrealReader::tick(unsigned commands) {
         auto* walker=player();
         const auto feet=walker&&!native_airship(walker)?tracked_actor_position(walker):std::optional<Vec3>{};
         haptics::tick(feet,navigation_path_.world_to_metres>0?navigation_path_.world_to_metres:100.);
+        if(obtained_pending().exchange(false))haptics::obtained();
     }
     if(!battle.active)
         if(auto* field=player();field&&!native_airship(field)&&ground_travel(field)) {
@@ -11764,7 +11880,7 @@ void UnrealReader::tick(unsigned commands) {
                 static UObject* exits_world=nullptr;
                 static ULONGLONG next_probe=0;
                 auto logged=log_area_layout(field);
-                track_tablet_shards(field);
+                if(track_tablet_shards(field)>0)haptics::shard_collected();
                 if(!logged.empty()){exits=std::move(logged);exits_world=actor_world(field);next_probe=0;}
                 const auto now=GetTickCount64();
                 if(exits_world==actor_world(field)&&!exits.empty()&&now>=next_probe) {
@@ -11922,6 +12038,7 @@ void UnrealReader::tick(unsigned commands) {
     }
     description_busy_=description_observer_&&description_observer_(frame);
     if(description_busy_)beacon_.publish(NavigationMode::Off,{});
+    if(const auto which=accessibility_menu_.take_sample())haptics::sample(*which);
     if(description_busy_||!accessibility_menu_.practicing())beacon_.cancel_preview();
     else if(const auto direction=accessibility_menu_.preview()) {
         if(audio_settings_.vibration_strength==0)speech_.say(tr("Vibration strength is zero."));
