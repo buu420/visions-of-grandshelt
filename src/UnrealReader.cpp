@@ -43,6 +43,8 @@
 #include <functional>
 #include <initializer_list>
 #include <iterator>
+#include <deque>
+#include <queue>
 #include <map>
 #include <set>
 #include <mutex>
@@ -8570,9 +8572,219 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
     return NativeRoute{std::move(snapshot),ground,std::move(ground_reason),arrival_metres,false,room_door_id,
         {},ground&&ground->swept_ground?path(mesh):std::wstring{},bypass_rejoin,{},false,chase_approach};
 }
+// oni35 (TheBlindOni): "please make the whole town navigatable". A walking map of each place, made by
+// the mod itself: from where you stand it steps outward about every 75 cm, testing each step with your own
+// capsule (room_lane, so stairs count), a few milliseconds a frame. Saved next to the mod (WalkMap_<map>.tsv)
+// so a place is only mapped once. When the game's own path fails, routes go across this map and are then
+// proven with Buu's verified_* helpers, like his hand-made Sian and Gaberada lanes.
+namespace walkmap {
+constexpr double cell=75.,max_rise=60.,same_floor=45.;
+constexpr std::size_t max_nodes=30000;
+constexpr ActivationBox everywhere{{0.,0.,0.},{90000.,90000.,20000.},0.};
+struct Node { Vec3 p; std::vector<int> links; int next_dir{}; };
+struct Map {
+    int map_id{-1};
+    std::vector<Node> nodes;
+    std::map<std::pair<int,int>,std::vector<int>> grid;
+    std::deque<int> open;
+    bool dirty{};
+    ULONGLONG saved{};
+    bool logged_done{};
+};
+Map& state() {static Map value;return value;}
+std::filesystem::path& folder() {static std::filesystem::path value;return value;}
+std::pair<int,int> key(Vec3 p) {return {static_cast<int>(std::floor(p.x/cell+.5)),static_cast<int>(std::floor(p.y/cell+.5))};}
+int find(const Map& m,Vec3 p,double dz=same_floor) {
+    const auto it=m.grid.find(key(p));
+    if(it==m.grid.end())return -1;
+    for(const int i:it->second)if(std::abs(m.nodes[i].p.z-p.z)<=dz)return i;
+    return -1;
+}
+int add(Map& m,Vec3 p,bool expand=true) {
+    const int i=static_cast<int>(m.nodes.size());
+    m.nodes.push_back({p,{},expand?0:8});
+    m.grid[key(p)].push_back(i);
+    if(expand)m.open.push_back(i);
+    m.dirty=true;
+    return i;
+}
+void link(Map& m,int a,int b) {
+    if(a==b)return;
+    auto& la=m.nodes[a].links;
+    if(std::find(la.begin(),la.end(),b)!=la.end())return;
+    la.push_back(b);m.nodes[b].links.push_back(a);m.dirty=true;
+}
+std::filesystem::path file(int map_id) {return folder()/(L"WalkMap_"+std::to_wstring(map_id)+L".tsv");}
+void save(Map& m) {
+    if(m.map_id<0||folder().empty()||!m.dirty)return;
+    std::ofstream out(file(m.map_id),std::ios::trunc);
+    for(const auto& n:m.nodes) {
+        out<<n.p.x<<' '<<n.p.y<<' '<<n.p.z<<' '<<(n.next_dir>=8?1:0)<<' ';
+        for(std::size_t i=0;i<n.links.size();++i)out<<(i?",":"")<<n.links[i];
+        out<<'\n';
+    }
+    m.dirty=false;m.saved=GetTickCount64();
+}
+void load(Map& m,int map_id) {
+    m=Map{};m.map_id=map_id;m.saved=GetTickCount64();
+    std::ifstream in(file(map_id));
+    std::vector<std::vector<int>> links;
+    for(std::string line;std::getline(in,line);) {
+        std::istringstream row(line);
+        Vec3 p;int done=0;std::string list;
+        if(!(row>>p.x>>p.y>>p.z>>done))continue;
+        row>>list;
+        add(m,p,!done);
+        std::vector<int> l;std::istringstream items(list);
+        for(std::string item;std::getline(items,item,',');)if(!item.empty())l.push_back(std::atoi(item.c_str()));
+        links.push_back(std::move(l));
+    }
+    for(std::size_t i=0;i<links.size();++i)for(const int j:links[i])
+        if(j>=0&&static_cast<std::size_t>(j)<m.nodes.size())link(m,static_cast<int>(i),j);
+    m.dirty=false;
+    log("WALKMAP loaded map="+std::to_string(map_id)+" nodes="+std::to_string(m.nodes.size())+" open="+std::to_string(m.open.size()));
+}
+// Called each frame on foot outside the world map: a few milliseconds of mapping.
+void grow(UObject* pawn) {
+    const auto location=capture_field_location(pawn);
+    if(!location||location->map<=0)return;
+    auto& m=state();
+    if(m.map_id!=location->map){save(m);load(m,location->map);}
+    const auto feet=controlled_agent_position(pawn);
+    if(!feet||!finite(*feet))return;
+    // Seed wherever you stand that isn't mapped yet (a new area, or past a passage).
+    if(find(m,*feet,same_floor)<0&&m.nodes.size()<max_nodes) {
+        bool mapped=false;
+        for(int dx=-1;dx<=1&&!mapped;++dx)for(int dy=-1;dy<=1&&!mapped;++dy)
+            mapped=find(m,{feet->x+dx*cell,feet->y+dy*cell,feet->z},same_floor)>=0;
+        if(!mapped){add(m,*feet);m.logged_done=false;log("WALKMAP seed "+coordinates(*feet));}
+    }
+    if(m.open.empty()) {
+        if(!m.logged_done&&!m.nodes.empty()){m.logged_done=true;log("WALKMAP complete map="+std::to_string(m.map_id)+" nodes="+std::to_string(m.nodes.size()));}
+        if(m.dirty)save(m);
+        return;
+    }
+    const auto sweep=capture_capsule_sweep(pawn);
+    if(!sweep)return;
+    const auto spatial=story_spatial_context(pawn);
+    const double scale=spatial&&spatial->world_to_metres>0?spatial->world_to_metres:100.;
+    constexpr std::array<std::pair<int,int>,8> dirs{{{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}}};
+    const auto started=std::chrono::steady_clock::now();
+    while(!m.open.empty()&&std::chrono::steady_clock::now()-started<std::chrono::microseconds(4000)) {
+        const int n=m.open.front();
+        auto& node=m.nodes[n];
+        if(node.next_dir>=8){m.open.pop_front();continue;}
+        const auto [dx,dy]=dirs[node.next_dir++];
+        const auto [kx,ky]=key(node.p);
+        const Vec3 to{(kx+dx)*cell,(ky+dy)*cell,node.p.z};
+        const int known=find(m,to,same_floor);
+        if(known>=0&&std::find(node.links.begin(),node.links.end(),known)!=node.links.end())continue;
+        std::size_t probes=40;
+        const auto floor=room_lane(*sweep,everywhere,node.p,to,scale,&probes);
+        if(!floor||std::abs(floor->z-node.p.z)>max_rise)continue;
+        int j=find(m,*floor,same_floor);
+        if(j<0) {
+            if(m.nodes.size()>=max_nodes)continue;
+            j=add(m,*floor);
+        }
+        link(m,n,j);
+    }
+    if(m.dirty&&GetTickCount64()-m.saved>15000)save(m);
+}
+// A route across the walking map to the target, proven with the live capsule.
+std::optional<NativeRoute> route(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,std::uint64_t path_id,
+        std::string* reason) {
+    auto& m=state();
+    const auto location=capture_field_location(pawn);
+    if(m.nodes.empty()||!location||location->map!=m.map_id)return {};
+    const auto start=controlled_agent_position(pawn);
+    const auto axes=walking_input_axes(pawn);
+    const auto sweep=capture_capsule_sweep(pawn);
+    if(!start||!axes||!sweep)return {};
+    const auto spatial=story_spatial_context(pawn);
+    const double scale=spatial&&spatial->world_to_metres>0?spatial->world_to_metres:100.;
+    // Start: the nearest mapped point within two steps on your floor.
+    int s=-1;double best=1e18;
+    for(int dx=-2;dx<=2;++dx)for(int dy=-2;dy<=2;++dy) {
+        const auto it=m.grid.find({key(*start).first+dx,key(*start).second+dy});
+        if(it==m.grid.end())continue;
+        for(const int i:it->second) {
+            const auto& p=m.nodes[i].p;
+            if(std::abs(p.z-start->z)>100.)continue;
+            const double d=std::hypot(p.x-start->x,p.y-start->y);
+            if(d<best){best=d;s=i;}
+        }
+    }
+    if(s<0)return {};
+    const bool exit=is(target,L"/Script/mucha.CPP_MapTransitionTrigger");
+    const auto box=exit?capture_activation_box(target):capture_interaction_box(target,pawn);
+    const Vec3 goal=box?box->center:destination;
+    const auto is_goal=[&](const Vec3& p) {
+        if(box&&exit)return std::abs(p.x-box->center.x)<=box->half_extent.x+100.&&std::abs(p.y-box->center.y)<=box->half_extent.y+100.&&
+            std::abs(p.z-box->center.z)<=box->half_extent.z+150.;
+        return std::hypot(p.x-goal.x,p.y-goal.y)<=260.&&std::abs(p.z-goal.z)<=220.;
+    };
+    // Dijkstra over the map.
+    std::vector<double> cost(m.nodes.size(),1e18);std::vector<int> from(m.nodes.size(),-1);
+    using Item=std::pair<double,int>;
+    std::priority_queue<Item,std::vector<Item>,std::greater<Item>> queue;
+    cost[s]=0;queue.push({0,s});
+    int reached=-1;
+    while(!queue.empty()) {
+        const auto [c,n]=queue.top();queue.pop();
+        if(c>cost[n])continue;
+        if(is_goal(m.nodes[n].p)){reached=n;break;}
+        for(const int k:m.nodes[n].links) {
+            const auto& a=m.nodes[n].p;const auto& b=m.nodes[k].p;
+            const double next=c+std::hypot(b.x-a.x,b.y-a.y,b.z-a.z);
+            if(next<cost[k]){cost[k]=next;from[k]=n;queue.push({next,k});}
+        }
+    }
+    if(reached<0) {
+        log("WALKMAP no mapped way to "+utf8(path(target))+" nodes="+std::to_string(m.nodes.size())+" open="+std::to_string(m.open.size()));
+        return {};
+    }
+    std::vector<Vec3> lane;
+    for(int n=reached;n>=0;n=from[n])lane.push_back(m.nodes[n].p);
+    std::reverse(lane.begin(),lane.end());
+    // Straighten: from each point, the farthest point up to 12 steps on that can be walked to directly.
+    std::vector<Vec3> turns;
+    std::size_t i=0,checks=60;
+    while(i+1<lane.size()) {
+        std::size_t j=std::min(lane.size()-1,i+12);
+        while(j>i+1&&checks) {
+            --checks;
+            std::size_t probes=200;
+            const auto floor=room_lane(*sweep,everywhere,lane[i],lane[j],scale,&probes);
+            if(floor&&std::abs(floor->z-lane[j].z)<scale*.3)break;
+            --j;
+        }
+        turns.push_back(lane[j]);
+        i=j;
+    }
+    if(turns.empty())turns.push_back(lane.back());
+    std::optional<NativeRoute> route;
+    if(exit)route=verified_trigger_turns(pawn,target,*start,everywhere,turns,*axes,scale,ground_check,path_id,4000,"walk map",true,12.);
+    else route=verified_talk_walk(pawn,target,*start,everywhere,turns,*axes,scale,ground_check,path_id,"walk map");
+    log("WALKMAP route to "+utf8(path(target))+" lane="+std::to_string(lane.size())+" turns="+std::to_string(turns.size())+
+        " verified="+std::to_string(route.has_value()));
+    if(route&&reason)reason->clear();
+    return route;
+}
+}
+std::optional<NativeRoute> route_snapshot_base(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
+        std::string* reason,std::uint64_t path_id,bool log_query,AreaRouteProbes* browse_probes,bool quest_marker);
 std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
         std::string* reason=nullptr,std::uint64_t path_id=0,bool log_query=true,AreaRouteProbes* browse_probes=nullptr,
         bool quest_marker=false) {
+    auto route=route_snapshot_base(pawn,target,destination,ground_check,reason,path_id,log_query,browse_probes,quest_marker);
+    // oni35: when the game's own path fails off the world map, try the mod's walking map.
+    if(!route&&!browse_probes&&target&&!world_map(actor_world(pawn))&&ground_travel(pawn)==NativeGroundTravel::Walking)
+        route=walkmap::route(pawn,target,destination,ground_check,path_id,reason);
+    return route;
+}
+std::optional<NativeRoute> route_snapshot_base(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,
+        std::string* reason,std::uint64_t path_id,bool log_query,AreaRouteProbes* browse_probes,bool quest_marker) {
     const auto world=actor_world(pawn);
     if(ground_travel(pawn)==NativeGroundTravel::Chocobo) {
         auto* system=nav_library(pawn);
@@ -11929,6 +12141,7 @@ UnrealReader::UnrealReader(Speech& speech,RouteBeaconOutput& beacon,std::filesys
     load_obtained_espers(audio_settings_file_.parent_path()/L"EspersObtained.txt");
     load_tablet_shards(audio_settings_file_.parent_path()/L"TabletShards.tsv");
     load_obtained_visions(audio_settings_file_.parent_path()/L"VisionsObtained.txt");
+    walkmap::folder()=audio_settings_file_.parent_path();
     speech_observer=&notice_speech;
 }
 UnrealReader::~UnrealReader()=default;
@@ -12069,6 +12282,7 @@ void UnrealReader::tick(unsigned commands) {
                 static ULONGLONG next_probe=0;
                 auto logged=log_area_layout(field);
                 if(track_tablet_shards(field)>0)haptics::shard_collected();
+                walkmap::grow(field);
                 if(!logged.empty()){exits=std::move(logged);exits_world=actor_world(field);next_probe=0;}
                 const auto now=GetTickCount64();
                 if(exits_world==actor_world(field)&&!exits.empty()&&now>=next_probe) {
