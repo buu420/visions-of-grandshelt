@@ -592,6 +592,22 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
+    // Both ends of a shrine lift aisle can be off the navigation mesh.
+    // Cross the opening in the railing, then give one checked straight
+    // leg to the pickup instead of a string of one-metre instructions.
+    if(map(3250)&&(shard(84)||chest(86))) {
+        const bool medal=shard(84);
+        const double z=medal?1652.15:2152.15;
+        const double far_y=medal?102590.:103650.;
+        const double near_y=medal?101350.:101850.;
+        const double end_y=medal?100746.:100184.;
+        const ActivationBox landing{{-175.,(far_y+end_y)*.5,z},{520.,(far_y-end_y)*.5+275.,95.},0.};
+        const auto opening=std::abs(feet.y-near_y)<std::abs(feet.y-far_y)?near_y:far_y;
+        const std::array aisle{Vec3{45.,opening,z},Vec3{45.,end_y,z}};
+        const auto turns=std::span<const Vec3>(aisle).subspan(feet.x<-120.?0:1);
+        if(auto route=verified_interaction_turns(pawn,target,feet,landing,turns,axes,scale,check,path_id,
+                diagnostic?"Sanctissimus pickup aisle":""))return route;
+    }
     if(map(3250)&&prompt(87)) {
         constexpr std::array lane{
             Vec3{-360.,16060.,2.},Vec3{355.,16060.,2.},Vec3{1070.,16060.,2.},Vec3{1460.,16450.,2.},

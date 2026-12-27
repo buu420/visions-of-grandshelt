@@ -1,4 +1,5 @@
 #include "../src/ChapterSixShrines.hpp"
+#include "../src/SanctissimusSections.hpp"
 #include "../src/ChapterSixRoads.hpp"
 
 #include <iostream>
@@ -14,6 +15,83 @@ void require(bool condition, const char* description) {
 void expect_leg(Location location, TrialState state, Kind kind, int id) {
     const auto leg = next_leg(location, state);
     require(leg && leg->kind == kind && leg->id == id, "unexpected shrine continuation");
+}
+
+void exploration_keeps_only_the_current_shrine_walk() {
+    using namespace resonance::sanctissimus;
+    using resonance::Vec3;
+    require(check_corner_height({911.73,58998.35,2502},{912,58998,2510},100)&&
+        !check_corner_height({911.73,58998.35,2502},{912,58998,2002},100)&&
+        !check_corner_height({911.73,58998.35,2502},{996,58794,2510},100),
+        "a coincident corner above the landing is distinct from a real vertical transition");
+    require(gallery_floor({1119.37,57805.53,2002.15})&&gallery_floor({1116,58420,1502})&&
+        gallery_floor({1365,58175,2322})&&!gallery_floor({1365,58175,2002})&&
+        !gallery_floor({1116,58420,1752}),"keep the narrow walks continuous at the return turn");
+    require(gallery_floor({1121.61,57701.65,2508.63})&&gallery_floor({1824,57786,2002})&&
+        !gallery_floor({1121.61,57701.65,2300}),"both rail turns and ramps require live floor checks");
+    require(gallery_turn({1243,57638,2506})&&gallery_turn({1221,58862,1515})&&
+        !gallery_turn({1243,57638,102})&&!gallery_turn({1243,58300,2506}),
+        "anchor the switchback to live feet only around its surveyed turns");
+    require(gallery_ramp({1824,57786,2002})&&gallery_ramp({1816,58414,1702})&&
+        !gallery_ramp({1816,58414,2002})&&!gallery_ramp({1360,58414,1702}),
+        "use verified foot support only on the measured gallery ramp");
+    std::vector<Vec3> ramp{{1816,57606,2002},{1824,58920,1510}};
+    split_gallery_ramp(ramp);
+    require(ramp.size()==4&&ramp[1].y==57810&&ramp[1].z==2002&&ramp[2].y==58810&&ramp[2].z==1502&&
+        ramp[1].x>1816&&ramp[2].x<1824,"the second slope starts after the level approach");
+    ramp={{1824,58920,1510},{1816,57606,2002}};
+    split_gallery_ramp(ramp);
+    require(ramp.size()==4&&ramp[1].y==58810&&ramp[2].y==57810,"reverse gallery walk");
+    ramp={{1816,58414,1702},{1824,58920,1510}};
+    split_gallery_ramp(ramp);
+    require(ramp.size()==3&&ramp[1].y==58810,"resume partway down the slope");
+    ramp={{1350,57606,2502},{1368,58820,2002}};
+    split_gallery_ramp(ramp);
+    require(ramp.size()==2,"do not reshape another passage");
+    constexpr std::array saves{Vec3{695,26485,1},Vec3{680,47345,1},Vec3{-715,91500,150},
+        Vec3{240,101525,3250},Vec3{7545,-285,0}};
+    constexpr std::array from{Vec3{474,27472,102},Vec3{2350,47850,302},Vec3{-668,90435,252},
+        Vec3{-190,101895,3257},Vec3{7210,0,102}};
+    const auto start=section({-360,16060,102});
+    require(passage_behind(87)==11&&passage_behind(92)==16&&passage_behind(89)==19&&
+            passage_behind(91)==21&&passage_behind(90)==7&&passage_behind(88)==3&&passage_behind(99)<0,
+        "the automatic crossing behind each closed door is not a second destination");
+    for(std::size_t i=0;i<saves.size();++i) {
+        require(!local(start,saves[i]),"no remote save point at the entrance");
+        for(std::size_t j=0;j<saves.size();++j)
+            require(local(section(from[i]),saves[j])==(i==j),"only the local save point is presented");
+    }
+    require(!local(section({-4202,0,102}),saves[4]),"the courtyard is separate from the last save");
+    const Vec3 chest{1450,57500,1570},shard{1289,59030,2517};
+    const auto below=section({350,58250,102}),above=section({890,59050,2602});
+    require(!local(start,chest)&&!local(below,chest)&&!local(below,shard)&&local(above,chest)&&local(above,shard),
+        "discover gallery pickups on the upper walk");
+    require(at_ladder(below,79)&&!descending(below)&&at_ladder(above,79)&&descending(above)&&
+        !at_ladder(start,79),"both ends of the gallery ladder");
+    const auto trial=section(from[2]),top=section({1540,90750,2052});
+    require(at_ladder(trial,80)&&at_ladder(top,80)&&!local(top,saves[2])&&!local(trial,{1500,90750,1250})&&
+        local(top,{1500,90750,1250}),"the sixth trial has an upper passage");
+    // Eight distinct crossings in the eleven retained-passage reports.
+    struct Crossing {Vec3 before,after,gate;};
+    for(const auto& test:std::array{
+            Crossing{{3978,16060,602},{474,27472,2},{4200,16050,700}},
+            Crossing{{2350,37350,202},{50,47850,2},{2950,37350,300}},
+            Crossing{{-89,47760,2},{2350,37350,202},{-300,47850,100}},
+            Crossing{{-26,37350,2},{2500,27000,202},{-300,37350,100}},
+            Crossing{{582,69739,152},{350,58250,2},{650,69875,250}},
+            Crossing{{75,58340,2},{650,69390,152},{-150,58250,100}},
+            Crossing{{-156,67920,152},{2350,47850,202},{-200,67750,250}},
+            Crossing{{-89,26760,2},{3350,16050,602},{-300,27000,100}}})
+        require(local(section(test.before),test.gate)&&!local(section(test.after),test.gate),
+            "a crossed passage expires in both directions");
+    const Vec3 lift_chest{100,99990,2220},lift_shard{92,100654,1672};
+    for(int i=0;i<7;++i) {
+        const auto level=section({-450,101850,257.+500.*i});
+        require(local(level,lift_chest)==(i==4)&&local(level,lift_shard)==(i==3)&&
+                local(level,saves[3])==(i==6),"lift landings must not share pickups or saves");
+    }
+    require(!local(section({-450,101850,900}),lift_shard)&&!local(Section::Unknown,chest),
+        "an unverified position cannot reveal another landing");
 }
 
 void roads_distinguish_bridge_levels_and_mountain_exit() {
@@ -117,6 +195,7 @@ void lifts_and_courtyard_follow_the_authored_sequence() {
 
 int main() {
     try {
+        exploration_keeps_only_the_current_shrine_walk();
         roads_distinguish_bridge_levels_and_mountain_exit();
         gronoa_routes_each_floor_and_reopens_the_return();
         shrine_trials_require_the_current_check();

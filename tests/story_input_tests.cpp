@@ -187,12 +187,15 @@ void pickup_routes_use_the_current_floor_and_live_next_stop() {
         Sample{3080,40,{-410,0,2},K::Passage,16},Sample{3100,11,{15,5480,2},K::Passage,12},
         Sample{3110,59,{0,22700,2},K::Passage,9},Sample{3140,11,{-10600,14392,-1382},K::Door,18},
         Sample{3180,14,{439,185,102},K::Passage,8},Sample{3240,10,{-1600,14150,102},K::Passage,3},
-        Sample{3250,82,{-360,16060,2},K::Passage,11},Sample{3250,84,{-360,16060,2},K::Passage,11},
         Sample{3271,1,{-2898,-37529,2},K::Passage,0},Sample{3280,124,{-3199,-171172,2902},K::Passage,5}}) {
         const auto step=toward(s.map,s.id,true,s.start);
         require(step.kind==s.kind&&step.id==s.next&&toward(s.map,s.id,false,s.start).kind==K::Direct,
             "a missed shard selects the correct local link without redirecting another object");
     }
+    require(toward(3250,82,true,{-360,16060,2}).kind==K::Direct&&
+            toward(3250,84,true,{-360,16060,2}).kind==K::Direct&&
+            toward(3250,82,true,{1240,57640,1502}).kind==K::Direct,
+        "a shrine shard must not redirect exploration to a remote trial or back down the ladder");
 }
 void library_story_routes_from_the_current_floor_to_an_unfinished_tome() {
     using namespace chapter_five::library;

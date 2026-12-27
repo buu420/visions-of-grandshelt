@@ -151,24 +151,6 @@ inline PickupStep toward(int map,int id,bool shard,Vec3 p) {
         if(y>10000.)return gate(3,3);
         if(id==10&&y>-5000.&&y<5000.&&z<-2550.&&z>-4500.)return ladder(1);
     }
-    if(map==3250&&(id==82||id==84)) {
-        if(y>14000.&&y<20000.)return gate(11,1,87);
-        if(y>24000.&&y<31000.)return gate(16,3,92);
-        if(y>35000.&&y<40800.)return gate(19,5,89);
-        if(y>45000.&&y<51500.)return gate(21,9,91);
-        if(id==82) {
-            if(y>66500.&&y<72500.)return gate(0,7);
-            if(y>56000.&&y<62000.&&z<1850.)return ladder(79);
-        } else {
-            if(y>56000.&&y<62000.&&z<450.)return gate(22,10);
-            if(y>66500.&&y<72500.)return gate(4,11);
-            if(y>77300.&&y<83000.)return gate(13,13);
-            if(y>87400.&&y<94000.)return z<970.?ladder(80):gate(2,15);
-            if(y>98500.&&z<370.)return lift(116,150);
-            if(y>98500.&&z<890.)return lift(117,650);
-            if(y>98500.&&z<1380.)return lift(96,1145);
-        }
-    }
     if(map==3271) {
         if(y<-27000.&&id==1)return gate(0,2);
         if(y>35000.&&id==2)return gate(3,1);

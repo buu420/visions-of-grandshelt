@@ -126,6 +126,8 @@ To use the portal just once, try these orders from the starting point.
 
 When you hear **Tag now**, press the game's interaction button. Auto-walk pauses while the prompt is available. If you miss it, guidance stays with that moogle and announces the next opportunity. A catch ends the chase. Choose another moogle to start again, or press the same navigation shortcut to cancel. The game's timer keeps running.
 
+In **Sanctissimus Shrine**, **Objects**, **Tablet Shards**, **Exits, doors and ladders** and **Save points** follow your current room and landing. After a door, ladder or elevator, browse again to hear what is available on this side. Use **Story** to find the next trial.
+
 In **Duggle**, **Objects** distinguishes the chest by the shops from the one behind the rock. The Tablet Shard is also available under **Tablet Shards**.
 
 In the **Arcane Library**, **Objects** names the section for each closed chest and **Tablet Shards** separates the entrance desks from the Forbidden Text Wing balcony. For a different floor, follow the named ramp or platform. After each landing, press F8, Delete or Right Shift + Delete again for the next section. Inside the Forbidden Text Wing, climb the ladder to the balcony to reach the chest and shard.

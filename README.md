@@ -37,6 +37,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.122 narrows chest, shard, save point and exit lists to the part of **Sanctissimus Shrine** you are exploring. See the [shrine navigation changes](docs/release-notes-0.2.122.md).
+
 Version 0.2.121 adds **Merchant Ships** in flight and checks for reachable ladders and passages on the way to field objects and back to exits. See the [navigation changes](docs/release-notes-0.2.121.md).
 
 Version 0.2.120 routes the Zoldaad Inn marker to the entrance, identifies the castle clues in **The Shield of the Weak**, and adds intermediate stops for missed Tablet Shards and Arcane Library chests. See the [navigation changes](docs/release-notes-0.2.120.md).

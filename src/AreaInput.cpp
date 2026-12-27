@@ -7,6 +7,7 @@
 #include "ChapterFiveLibrary.hpp"
 #include "QuestApproaches.hpp"
 #include "ChapterSixLab.hpp"
+#include "SanctissimusSections.hpp"
 #include "resonance/Localization.hpp"
 #include "resonance/NativeBoundary.hpp"
 #include "resonance/NativeMetadata.hpp"
@@ -974,6 +975,9 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         }
     }
     const auto nearby=interactions(pawn);
+    const bool shrine=map.current_map()==3250;
+    int behind_door=-1;
+    const auto section=shrine?sanctissimus::section(*origin):sanctissimus::Section::Unknown;
     const bool oblivion=map.current_map()==2031;
     const int reward_room=oblivion?oblivion_reward_room(*origin):-1;
     std::size_t considered=0;
@@ -1015,6 +1019,19 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         if(ladder&&!end)return;
         const auto position=end?std::optional{end->center}:navigation_position(actor);
         if(!position) {tally.admit(unknown("position could not be read"),kind);return;}
+        // Apply the same rule to a list, a retained selection and proximity
+        // cues. An actual interaction prompt always wins over a boundary.
+        if(shrine&&!nearby.actors.contains(actor)&&category>=2&&category<=4) {
+            if(kind==AreaKind::Ladder) {
+                if(!sanctissimus::at_ladder(section,read<int>(actor,L"m_UniqueId",808).value_or(-1)))return;
+            } else if(!sanctissimus::local(section,*position))return;
+        }
+        if(shrine&&kind==AreaKind::Door) {
+            const auto box=object_value(actor,L"m_pRootBoxComponent",760);
+            if(!nearby.actors.contains(actor)&&(origin->x>position->x+45.||
+                    interaction_box_enabled(actor,box)!=true))return;
+            behind_door=sanctissimus::passage_behind(read<int>(actor,L"m_UniqueId",808).value_or(-1));
+        }
         if(oblivion&&kind==AreaKind::TreasureChest&&(reward_room<0||oblivion_reward_room(*position)!=reward_room))return;
         tally.listed();
         const bool interactable=nearby.actors.contains(actor);
@@ -1219,6 +1236,7 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
         const auto id=identity(actor,AreaKind::Exit);if(!id)continue;
         if(!native_kind(actor,AreaKind::Exit)) {tally.admit(layout,AreaKind::Exit);continue;}
         const auto facts=exit_facts(actor,map,pawn);
+        if(behind_door>=0&&read<int>(actor,L"m_UniqueId",1040)==behind_door)continue;
         const bool mountain_passage=thunderclap_far_passage(map.current_map().value_or(-1),actor)&&
             facts.transition.transition.map_id==-1&&facts.transition.transition.point_id==-1;
         const bool water_passage=facts.transition.transition.event_only&&

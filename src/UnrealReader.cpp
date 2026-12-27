@@ -7,6 +7,7 @@
 #include "TravelCatalog.hpp"
 #include "QuestApproaches.hpp"
 #include "PickupRoutes.hpp"
+#include "SanctissimusSections.hpp"
 #include "FieldLinks.hpp"
 #include "LocalWalk.hpp"
 #include "resonance/ActivationGoal.hpp"
@@ -3189,6 +3190,10 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
     const bool mitra=resonance::path(world)==L"/Game/Map/Town/01Gra/01Gra_20/Town_01Gra_20_PL.Town_01Gra_20_PL";
     const bool gaberada=capsule_only&&
         resonance::path(world)==L"/Game/Map/Town/08Gro/08Gro_01/Town_08Gro_01_PL.Town_08Gro_01_PL";
+    // The edge of the bake cuts through the gallery landings at both
+    // ends of the ramps. Require live support and a clear capsule sweep.
+    const bool shrine=travel_catalog::matches_world(3250,resonance::path(world));
+    const auto gallery_floor=[&](Vec3 point){return shrine&&sanctissimus::gallery_floor(point);};
     const bool crystal_tower=resonance::path(world)==
         L"/Game/Map/Dng/10Cry/10Cry_40/Dng_10Cry_40_PL.Dng_10Cry_40_PL";
     // Use the native capsule and floor traces where the Crystal Tower bake
@@ -3251,6 +3256,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
         auto origin=path.points.front();
         std::optional<CapsuleSweep::Contact> contact;
         const bool local_ramp=feet&&((mitra&&inside_box(mitra_weapon_stair,*feet))||tower_ramp_floor(*feet)||
+            gallery_floor(*feet)||
             (kolobos&&kolobos_narrow_ramp_floor(*feet))||
             (grandport&&grandport_stair_step(*feet,*feet))||
             (siren&&siren_stair_step(*feet,*feet)));
@@ -3262,6 +3268,13 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
             if(floor&&std::abs(floor->z-feet->z)<=sweep->step_height) {
                 origin=*floor;
                 path.points.front()=*floor;
+                // Reproject a coincident corner too. Otherwise the offset
+                // from the baked floor looks like a vertical transition.
+                if(shrine&&path.points.size()>2&&sanctissimus::check_corner_height(origin,path.points[1],scale)) {
+                    const auto actual=sweep->ground_probe(&contact).project(path.points[1]);
+                    if(actual&&std::abs(actual->z-origin.z)<.01*scale)
+                        path.points[1].z=actual->z;
+                }
             }
         }
         if(sweep&&feet&&std::hypot(feet->x-origin.x,feet->y-origin.y)<=scale*2&&std::abs(feet->z-origin.z)<=sweep->step_height) {
@@ -3280,7 +3293,7 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                     // Sweep the actual surface when the bake differs from
                     // the road or stairs. The route and rejoin are native.
                     if(corridor_capsule||on_swept_prefix(point)||gaberada_floor(*support)||
-                       olderion_plaza_floor(world,*support)||tower_ramp_floor(*support)||
+                       olderion_plaza_floor(world,*support)||tower_ramp_floor(*support)||gallery_floor(*support)||
                        (siren&&(siren_stair_step(last_supported,*support)||siren_dock_step(last_supported,*support)))||
                        (grandport&&grandport_stair_step(last_supported,*support))||
                        (mitra&&inside_box(mitra_weapon_stair,*support))||
@@ -3323,7 +3336,10 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                 physical=verify(path);
                 capsule_us=since(capsule_started);
                 const bool plaza_corner=contact&&!contact->penetrating&&olderion_plaza_floor(world,contact->from);
-                const bool extend=(proof==GroundProof::CapsuleSweep&&world_capsule)||library_capsule||plaza_corner;
+                // On both stacked switchbacks the next inside rail can
+                // block the path immediately after the first detour rejoins.
+                const bool extend=(proof==GroundProof::CapsuleSweep&&world_capsule)||library_capsule||plaza_corner||
+                    gallery_floor(*feet);
                 const unsigned repairs=extend?3:rechecking_bypass||proof==GroundProof::SweptTurn||proof==GroundProof::CapsulePrefix?0:1;
                 // Bound speculative collision checks on the game thread.
                 // The accepted path still gets the full ground verification.
@@ -8315,6 +8331,9 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
                 " from="+coordinates(*start)+" rejoin="+coordinates(native.points[bypass_rejoin]));
         }
     }
+    const bool gallery=ground_check&&sanctissimus::section(*start)==sanctissimus::Section::Balcony&&
+        travel_catalog::matches_world(3250,path(world));
+    if(gallery)sanctissimus::split_gallery_ramp(native.points);
     PathSnapshot snapshot{std::move(native.points),axes->right,axes->up,*scale,true,false};
     if(!describe_route(snapshot))return fail("The native path points could not be converted to walking instructions.");
     std::optional<GroundCoverage> ground;std::string ground_reason;
@@ -8326,7 +8345,8 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             const bool kolobos_ramp=kolobos_ruins_world(world)&&kolobos_narrow_ramp_floor(*start);
             const auto proof=elder_door?GroundProof::CapsuleSweep:swept_prefix?GroundProof::CapsulePrefix:
                 (swept_default||capital_detour||centered_spiral||tunnel_exit||castle_stairs||burning_castle_world(world)||
-                 siren_tower_passage(target)||tower_lift||harbor_stair||kolobos_ramp)?
+                 siren_tower_passage(target)||tower_lift||harbor_stair||kolobos_ramp||
+                 (gallery&&sanctissimus::gallery_floor(*start)))?
                     GroundProof::CapsuleSweep:GroundProof::MeshFirst;
             ground=ordinary_ground_path(p,library,mesh,snapshot,path_id,policy->budget,ground_reason,bypass_rejoin,
                 proof,swept_prefix);
@@ -9185,6 +9205,18 @@ PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard,Vec3 goal) {
     const auto id=read<int>(actor,L"m_UniqueId");
     if(!feet||!here||here->map==1000)return {};
     const bool chest=is(actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox");
+    if(here->map==3250) {
+        // The shrine list already selects a walkable section. Projecting a
+        // floor onto a neighbouring landing can send the player back through
+        // a door or down the very ladder they just climbed.
+        const auto section=sanctissimus::section(*feet);
+        if(id&&is(actor,L"/Script/mucha.CPP_MapGimmickLadder")&&sanctissimus::at_ladder(section,*id)) {
+            auto link=pickups::ladder(*id,sanctissimus::descending(section));
+            link.map=here->map;
+            return link;
+        }
+        return {};
+    }
     auto step=id&&(shard||chest)?pickups::toward(here->map,*id,shard,*feet):PickupStep{};
     if(here->map==3190&&!shard&&!chest&&!is(actor,L"/Script/mucha.CPP_MapGimmickLadder")) {
         using namespace chapter_five::library;
