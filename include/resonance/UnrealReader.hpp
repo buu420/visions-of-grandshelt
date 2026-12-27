@@ -174,6 +174,7 @@ private:
         std::string id,world,player,label;
         std::wstring type;
         Vec3 position;
+        bool require_route{}; // Objects, including their intermediate stops, even under All.
     };
     std::optional<KnownTarget> active_target_;
     // Keep the user's pickup ID while walking to one live intermediate stop.

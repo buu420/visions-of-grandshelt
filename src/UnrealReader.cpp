@@ -2614,7 +2614,9 @@ bool mobliz_world(UObject* pawn) {
 bool sian_world(UObject* world) {
     return path(world)==L"/Game/Map/Town/09Pha/09Pha_01/Town_09Pha_01_PL.Town_09Pha_01_PL";
 }
-constexpr ActivationBox sian_streets{{-150.,0.,220.},{2620.,2840.,330.},0.};
+// The two far chests are behind the houses, past the ends of the shopping streets.
+// The inn interior is a separate section (Y 29500) on the same loaded map.
+constexpr ActivationBox sian_streets{{0.,0.,220.},{3120.,3160.,330.},0.};
 AreaRouteProbes::LiftPoses mobliz_lift_poses(UObject* pawn) {
     AreaRouteProbes::LiftPoses poses;
     if(!mobliz_world(pawn))return poses;
@@ -3260,8 +3262,12 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
             (kolobos&&kolobos_narrow_ramp_floor(*feet))||
             (grandport&&grandport_stair_step(*feet,*feet))||
             (siren&&siren_stair_step(*feet,*feet)));
+        // The default world mesh can snap the start onto a nearby crest.
+        // Recheck from the live floor instead of treating that height as
+        // the player's. The complete new first segment is still swept.
+        const double anchor=local_ramp?.25:world_capsule&&world_map(world)?.5:.05;
         if((corridor_capsule||local_ramp)&&sweep&&feet&&
-           std::hypot(feet->x-origin.x,feet->y-origin.y)<=scale*(local_ramp?.25:.05)) {
+           std::hypot(feet->x-origin.x,feet->y-origin.y)<=scale*anchor) {
             // The baked path can differ from the road or ramp at the same
             // XY. Anchor each replan to the live floor under the character.
             const auto floor=sweep->ground_probe(&contact).project(*feet);
@@ -3426,7 +3432,9 @@ std::optional<GroundCoverage> ordinary_ground_path(UObject* pawn,UObject* librar
                 detour_us=since(detour_started);
                 if(physical)physical->native_calls+=mesh_projections;
             } else capsule_failure="initial capsule clearance or height";
-        } else capsule_failure="initial capsule or start height";
+        } else capsule_failure="initial capsule or start height feet="+
+            (feet?coordinates(*feet):"unavailable")+" origin="+coordinates(origin)+
+            " step="+(sweep?std::to_string(sweep->step_height):"unavailable");
         if(physical&&!physical->reaches_end&&physical->limit!=GroundLimit::Horizon)
             capsule_failure=std::to_string(static_cast<int>(physical->limit))+" at "+std::to_string(physical->metres)+"m "+capsule_failure;
         if(rechecking_bypass) {
@@ -3735,7 +3743,20 @@ std::optional<NativeRoute> capsule_route(UObject* pawn,UObject* target,UObject* 
             {-613,-1660,8.2},{-211,-1667,143.46},{53,-1641,54.53},{228,-1670,2.15},
             {417,-1424,2.15},{325,-1160,2.15},{325,-890,2.15},{325,320,2.15},
             {325,1220,2.15},{835,1700,2.15},{1780,2360,2.15},{-1610,1410,2.15},
+            // The other arched bridge and its approaches.
+            {-1910,890,2.15},{-1140,1510,2.15},{-735,1625,2.15},{-255,1625,144.15},
+            {190,1625,2.15},{-1170,2000,2.15},{-1620,2020,2.15},
+            // Use the two alleys around the backs of the houses. A direct
+            // line from the river ends against the building on either side.
+            {1330,1580,2.15},{1870,1290,2.15},{2300,1230,2.15},{2710,1230,2.15},
+            {2750,2110,2.15},{2750,2630,2.15},{2070,2850,2.15},{2370,2930,2.15},
             {1290,-1170,2.15},{880,-1170,2.15},{590,-1170,2.15},
+            {1600,-1050,2.15},{2110,-1050,2.15},{2740,-1050,2.15},{2790,-1750,2.15},
+            // Leave the tightly spaced vendor and wall tangentially.
+            {1105,-1764,2.15},{1055,-1760,2.15},{990,-1700,2.15},{1040,-2270,2.15},{1195,-2920,2.15},{1930,-2940,2.15},
+            {2710,-2940,2.15},{2770,-2460,2.15},
+            // The inn stairs have only a narrow strip of level footing.
+            {1515,-1200,2.15},{1515,-1820,202.15},{1525,-2000,202.15},
             {1125,-1540,2.15},{370,-2100,2.15},{588,-990,2.15},{605,-535,202.15},
             {605,-210,202.15},{690,-55,202.15},{690,0,202.15},{1240,0,402.15},{1615,-30,402.15}};
         for(const auto point:streets)graph.push_back({.position=point});
@@ -8541,7 +8562,9 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
             return local;
         }
     }
-    if(log_query&&!browse_probes&&!quest_marker)
+    // Journal pins attached to a field NPC can use the same verified
+    // approach as People. Free-standing quest pins have no talk volume.
+    if(log_query&&!browse_probes&&(!quest_marker||is(target,L"/Script/mucha.CPP_MapUnit_NPC")))
         if(auto result=local_field_walk(pawn,target,*start,destination,ground_check,path_id)) {
             if(reason)reason->clear();
             return result;
@@ -9205,6 +9228,30 @@ PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard,Vec3 goal) {
     const auto id=read<int>(actor,L"m_UniqueId");
     if(!feet||!here||here->map==1000)return {};
     const bool chest=is(actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox");
+    if(here->map==3050&&id&&(shard||chest)) {
+        if((shard&&(*id==21||*id==22||*id==23))||(chest&&*id==26)) {
+            const auto trail=*id==22?pickups::Trail::Main:*id==23?pickups::Trail::High:pickups::Trail::Middle;
+            const auto enabled=[&](int ladder,bool down=false) {
+                auto leg=pickups::ladder(ladder,down);
+                leg.map=3050;
+                return resolve_pickup_step(pawn,actor,leg).has_value();
+            };
+            auto step=pickups::thunderclap(here->area,*feet,trail,
+                enabled(1,here->area==1),here->area==0&&enabled(3),enabled(2,here->area==3));
+            step.map=3050;
+            if(step.kind!=PickupStep::Kind::Direct||here->area==1||here->area==3)return step;
+        }
+    }
+    if(here->map==2170&&here->area==0) {
+        // The closed sliding door is in front of transition 6. Its prompt
+        // must be reached before planning through to the inn interior.
+        const bool entrance=is(actor,L"/Script/mucha.CPP_MapTransitionTrigger")&&id==6;
+        if(entrance||(goal.y>28000.&&goal.y<33000.&&goal.z>1800.)) {
+            auto step=pickups::gate(6,5,11);
+            step.map=2170;
+            return step;
+        }
+    }
     if(here->map==3250) {
         // The shrine list already selects a walkable section. Projecting a
         // floor onto a neighbouring landing can send the player back through
@@ -9289,7 +9336,8 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
                 return gate;
             }
             const auto type=path(marker.actor->GetClassPrivate());
-            active_target_=KnownTarget{marker.id,world,owner,marker.label,type,marker.position};
+            active_target_=KnownTarget{marker.id,world,owner,marker.label,type,marker.position,
+                navigation_category_==side_quests_category&&is(marker.actor,L"/Script/mucha.CPP_MapUnit_NPC")};
             return marker.actor;
         }
         if(navigation_category_==side_quests_category) {
@@ -9388,14 +9436,15 @@ resonance::unreal::UObject* UnrealReader::refresh_navigation_target(resonance::u
                 // Keep the user's selection, but announce arrival at the
                 // actual stop. The chest can still be on another level.
                 active_target_=KnownTarget{target_id_,world,owner,leg->label,
-                    path(leg->actor->GetClassPrivate()),leg->position};
+                    path(leg->actor->GetClassPrivate()),leg->position,true};
                 return leg->actor;
             }
             navigation_target_reason_="The next passage or landing is unavailable.";
             return nullptr;
         }
     }
-    active_target_=KnownTarget{quest_exit?target_id_:current->snapshot.id,world,owner,current->snapshot.label,current->type,current->position};
+    active_target_=KnownTarget{quest_exit?target_id_:current->snapshot.id,world,owner,current->snapshot.label,current->type,
+        current->position,current->category==2||current->tablet_shard};
     return current->actor;
 }
 bool nearby_navigation_target(UObject* pawn,UObject* target) {
@@ -9935,7 +9984,9 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         auto* world=actor_world(pawn);
         return !frame.mog_tag&&foreground&&live_target&&actor_world(live_target)==world&&
             (navigation_category_<story_category||navigation_category_==shards_category||
-             navigation_category_==quest_givers_category)&&!dragons_maw(world)&&!world_map(world)&&
+             navigation_category_==quest_givers_category||
+             (navigation_category_==side_quests_category&&active_target_&&active_target_->require_route))&&
+            !dragons_maw(world)&&!world_map(world)&&
             ground_travel(pawn)==NativeGroundTravel::Walking;
     };
     if(!navigation_path_.valid&&navigation_path_sample_!=0&&local_walk())
@@ -10182,9 +10233,13 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         } else {frame.walking_path=false;frame.ground_unavailable_reason="The character's walking and braking state could not be read.";}
     }
     frame.route_unavailable_reason=navigation_path_reason_;
-    // A live, selected area object can still give a bearing across a
-    // broken path. Never substitute this for Story, a quest leg or a chase.
-    if(!frame.path.valid&&frame.use_beacon&&!frame.mog_tag&&
+    // A pickup on a disconnected floor must never emit an apparently
+    // walkable bearing. Keep manual and automatic requests silent until
+    // the checked approach is ready, or announce why it could not be found.
+    frame.require_route=active_target_->require_route;
+    if(!frame.path.valid&&frame.require_route) {
+        frame.checking_route=local_walk()&&walkmap::pending(pawn,live_target);
+    } else if(!frame.path.valid&&frame.use_beacon&&!frame.mog_tag&&
        (navigation_category_<story_category||navigation_category_==shards_category||
         navigation_category_==quest_givers_category||tablet_shard_actor(live_target))) {
         if(const auto ctx=story_spatial_context(pawn)) {
@@ -10453,7 +10508,8 @@ void UnrealReader::movement_tick() {
                 navigation_field_exit_->passage,*current)) {
             log("NAV crossed selected exit map="+std::to_string(current->point.map)+
                 " entry="+std::to_string(current->point.entry));
-            stop_navigation("",true);
+            const bool intermediate=pickup_selection_==target_id_&&active_target_;
+            stop_navigation(intermediate?trf("Arrived at {0}.",{active_target_->label}):std::string{},true);
             return;
         }
     }
@@ -11976,7 +12032,7 @@ void UnrealReader::tick(unsigned commands) {
                 log("NAV explicit route points="+std::to_string(path?path->snapshot.points.size():0)+" reason="+reason);
                 const bool doorway=path&&!path->room_door.empty();
                 auto unavailable=reason.empty()?tr("A complete native walking route is unavailable."):tr(reason);
-                if(!guidance&&(navigation_category_<story_category||navigation_category_==shards_category||
+                if(!guidance&&!active_target_->require_route&&(navigation_category_<story_category||navigation_category_==shards_category||
                    navigation_category_==quest_givers_category||tablet_shard_actor(live_target))) {
                     const auto bearing=describe_navigation_point(guard.pawn,live_target,active_target_->position,false);
                     if(!bearing.empty())unavailable+=" "+bearing;
@@ -12028,7 +12084,10 @@ void UnrealReader::tick(unsigned commands) {
                     const auto exit=capture_story_exit_route(guard.pawn,live_target);
                     const auto trigger=read<int>(live_target,L"m_UniqueId",L"IntProperty");
                     if(here&&exit&&trigger&&*trigger>=0&&!exit->event_only&&exit->destination_point&&
-                       target_id_==utf8(path(exit->actor))+exit->route_key)
+                       (target_id_==utf8(path(exit->actor))+exit->route_key||
+                        (pickup_selection_==target_id_&&pickup_step_.kind==PickupStep::Kind::Passage&&
+                         pickup_step_.map==here->point.map&&pickup_step_.id==*trigger&&
+                         exit->destination_map==here->point.map&&pickup_step_.point==*exit->destination_point)))
                         navigation_field_exit_=FieldExit{*here,{here->point.map,*trigger,
                             {exit->destination_map,*exit->destination_point}}};
                     else if(here&&here->point.map==1000&&exit&&trigger==7&&exit->destination_map==3050&&

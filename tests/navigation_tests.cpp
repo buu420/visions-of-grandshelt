@@ -27,6 +27,33 @@ std::string speech(const NavigationUpdate& out) {
     std::string text;for(const auto& s:out.speech) {if(!text.empty())text+=' ';text+=s.text;}return text;
 }
 bool near(double a,double b) {return std::abs(a-b)<1e-6;}
+void verified_pickup_guidance() {
+    for(const auto mode:{Mode::Automatic,Mode::Manual}) {
+        NavigationFollower follower;
+        auto f=frame();f.use_beacon=true;f.target_label="Tablet Shard";
+        f.path={};f.walking_path=false;f.ground.reset();f.checking_route=true;
+        f.require_route=true;
+        f.shard_bearing=NavigationFrame::ShardBearing{{300,0,400},{1,0,0},{0,1,0},100};
+        f.route_unavailable_reason="No walking route.";
+        const auto pending=follower.start(mode,f);
+        require(!pending.beacon&&!pending.movement&&pending.mode==mode&&
+            speech(pending).find("Waiting for a walking route")!=std::string::npos&&
+            speech(pending).find("walking on")==std::string::npos,"no cue or premature start while checking a pickup");
+        const auto again=follower.observe(f);
+        require(again.speech.empty()&&!again.beacon&&!again.movement,"no repeating speech or misleading direction");
+        auto restored=frame(.2);restored.use_beacon=true;
+        const auto valid=follower.observe(restored);
+        require(valid.mode==mode&&valid.beacon&&(!!valid.movement==(mode==Mode::Automatic))&&
+            speech(valid).find("Walking route available")!=std::string::npos,"only resume with verified ground");
+        f.checking_route=false;
+        const auto blocked=follower.observe(f);
+        require(blocked.mode==Mode::Off&&!blocked.beacon&&!blocked.movement&&
+            speech(blocked).find("No walking route")!=std::string::npos,"explain blocked pickups and disarm");
+        f.checking_route=true;
+        follower.start(mode,f);
+        require(follower.toggle(mode,f).mode==Mode::Off,"cancel pending search");
+    }
+}
 void shard_direction_only() {
     NavigationFollower follower;
     auto f=frame();f.use_beacon=true;f.target_label="Tablet Shard";
@@ -546,6 +573,31 @@ void real_block_under_repeated_checks() {
         const auto out=slow.observe(stalled(frame(2.15*k,{-5.*k,0,0}),1.9));
         require(out.mode==Mode::Automatic&&out.replan==NavigationReplan::None,"a moving walker under long checks is not blocked");
     }
+}
+void held_beacon_corner() {
+    auto f=frame();
+    f.check_route_turns=true;f.use_beacon=true;
+    NavigationFollower nav;
+    require(nav.start(Mode::Automatic,f).beacon.has_value(),"start cue to first corner");
+    f.sample_seconds=.1;f.position={-196.,0.,0.};
+    require(nav.observe(f).floor_turn_waypoint==2,"check turn before changing direction");
+    f.hold_floor_turn=true;
+    const auto held=nav.observe(f);
+    require(held.beacon&&near(held.beacon->azimuth_degrees,-90.)&&held.speech.empty(),
+        "keep the current cue instead of reading a zero-metre turn");
+    require(!held.movement||held.movement->y==0,"the cue cannot turn the walker early");
+
+    auto ladder=frame();
+    ladder.use_beacon=true;ladder.arrival_metres=.03;ladder.path.points={{0,0,0},{100,0,0}};
+    checked_ground(ladder);
+    require(nav.start(Mode::Automatic,ladder).beacon.has_value(),"ladder has a usable starting cue");
+    ladder.sample_seconds=.15;ladder.position={96.,0.,0.};
+    const auto approaching=nav.observe(ladder);
+    require(approaching.mode==Mode::Automatic&&approaching.speech.empty()&&!approaching.reached_target,
+        "do not say zero metres or declare arrival before the ladder");
+    ladder.position.x=98.;ladder.sample_seconds=.2;ladder.arrival_message="Hold Down to climb down.";
+    const auto reached=nav.observe(ladder);
+    require(reached.reached_target&&speech(reached)==ladder.arrival_message,"keep the real climb instruction");
 }
 void failed_floor_turn_renews_expired_proof() {
     NavigationFollower nav;
@@ -1298,7 +1350,7 @@ int main() {
     require(!flight.observe(40,0,std::numeric_limits<double>::infinity(),true),"reject invalid samples");
 
     try {
-        shard_direction_only();failed_floor_turn_renews_expired_proof();
+        verified_pickup_guidance();shard_direction_only();held_beacon_corner();failed_floor_turn_renews_expired_proof();
         native_walking_basis();activation_endpoint_arrival();native_agent_and_speed_policy();capsule_speed_bound();manual_and_auto();corners_and_replanning();cancellation_guards();freshness_blocking_and_geometry();arrival_and_explicit_mode_switch();
         chatter_and_turns();manual_without_ground_proof();active_target_following();mog_tag_chase();native_route_failure_feedback();target_read_failure_feedback();speech_output_priority();grazing_obstruction_holds_before_stopping();own_ground_check_is_not_lost_progress();stall_credit_edges();real_block_under_repeated_checks();surface_following_corridor_and_progress();
         verified_capsule_routes();walking_path_around_a_town_building();nearby_target_does_not_require_a_route();capsule_route_renewal_keeps_the_turn();

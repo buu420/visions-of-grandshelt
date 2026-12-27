@@ -10,6 +10,24 @@ using enum PickupStep::Kind;
 inline PickupStep gate(int id,int point,int door=-1) {return {Passage,id,point,door};}
 inline PickupStep ladder(int id,bool down=false) {return {Ladder,id,down?1:0};}
 inline PickupStep lift(int id,int height,int call=-1) {return {Lift,id,height,call};}
+// Mt. Thunderclap's middle ledge lies above the main trail. Its ladders
+// can only be lowered from the landing at the top. Area 3 is the high trail.
+enum class Trail { Main, Middle, High };
+inline PickupStep thunderclap(int area,Vec3 feet,Trail goal,bool trail_ladder,bool shortcut,bool upper_ladder) {
+    if(area==3&&goal!=Trail::High)return upper_ladder?ladder(2,true):PickupStep{Rope,19};
+    if(area==1&&goal!=Trail::Middle) {
+        if(goal==Trail::High&&upper_ladder)return ladder(2);
+        return trail_ladder?ladder(1,true):PickupStep{Rope,18};
+    }
+    if(area!=0||goal==Trail::Main)return {};
+    const bool entrance=feet.x<2300.&&feet.z<500.&&feet.y>-2600.;
+    if(goal==Trail::Middle||upper_ladder) {
+        if(shortcut&&entrance)return ladder(3);
+        if(trail_ladder)return ladder(1);
+    }
+    if(entrance)return {TrailExit,0};
+    return {ReturnSave,12};
+}
 inline PickupStep library_route(Vec3 p,std::optional<chapter_five::library::Floor> goal,bool upper=true) {
     using namespace chapter_five::library;
     const auto floor=floor_at(p);

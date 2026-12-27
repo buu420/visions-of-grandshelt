@@ -108,6 +108,32 @@ void field_links_follow_reachable_landings_in_both_directions() {
         field_links::local_walk({0,0,2},{4,0,0},1.,sweep,end).empty(),"walk around the obstruction on a supported floor only");
     using field_links::Link;
     using K=PickupStep::Kind;
+    // A shard above the trail may need a detour to the entrance. A
+    // tied rope isn't an upward route. Both descents require a real ladder.
+    const auto thunder=[](int area,bool middle,int mask,bool entry=false) {
+        return pickups::thunderclap(area,entry?Vec3{}:Vec3{8302.,523.,1202.},
+            middle?pickups::Trail::Middle:pickups::Trail::High,(mask&1)!=0,(mask&2)!=0,(mask&4)!=0);
+    };
+    for(int mask=0;mask<8;++mask) {
+        const auto to_main=[&](int area) {
+            return pickups::thunderclap(area,{},pickups::Trail::Main,(mask&1)!=0,(mask&2)!=0,(mask&4)!=0);
+        };
+        require(to_main(0).kind==K::Direct,"the main trail shard never points back up the ladder");
+        require((mask&4)?to_main(3).id==2&&to_main(3).point==1:to_main(3).id==19,"descend from high trail first");
+        require((mask&1)?to_main(1).id==1&&to_main(1).point==1:to_main(1).id==18,"descend to main trail second");
+        const auto bottom=thunder(0,true,mask),shortcut=thunder(0,true,mask,true);
+        require((mask&1)?bottom.kind==K::Ladder&&bottom.id==1:bottom.kind==K::ReturnSave&&bottom.id==12,
+            "return to the save point until the trail ladder is lowered");
+        require((mask&2)?shortcut.kind==K::Ladder&&shortcut.id==3:
+                (mask&1)?shortcut.id==1:shortcut.kind==K::TrailExit,"entrance shortcut or high trail");
+        const auto top=thunder(3,true,mask),middle=thunder(1,false,mask);
+        require((mask&4)?top.kind==K::Ladder&&top.id==2&&top.point==1:top.kind==K::Rope&&top.id==19,
+            "lower the upper rope before descending");
+        require((mask&4)?middle.kind==K::Ladder&&middle.id==2&&!middle.point:
+                (mask&1)?middle.id==1&&middle.point==1:middle.kind==K::Rope&&middle.id==18,"no climb from below a tied rope");
+        require(thunder(1,true,mask).kind==K::Direct&&thunder(3,false,mask).kind==K::Direct,
+            "target already on the player's trail");
+    }
     // The first door is a dead end, even though its entrance is close.
     const std::array links{
         Link{pickups::gate(90,5),0,4},Link{pickups::gate(12,14),0,1},

@@ -4019,7 +4019,8 @@ std::optional<NativeMapMarker> resolve_pickup_step(UObject* pawn,UObject* pickup
             auto* door=registered_gimmick(reg,world,step.other,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
             const auto where=tracked_actor_position(door);
             if(door&&where&&origin->x<=where->x+45.&&story_actor_available(pawn,door))
-                if(const auto prompt=capture_interaction_box(door,pawn))return mark(door,prompt->center,tr("Shrine door"));
+                if(const auto prompt=capture_interaction_box(door,pawn))
+                    return mark(door,prompt->center,tr(*map==2170?"Door to the inn":"Shrine door"));
         }
         const auto manager=world_scoped(L"CPP_MapManager",world);
         if(manager.ambiguous)return {};
@@ -4059,6 +4060,26 @@ std::optional<NativeMapMarker> resolve_pickup_step(UObject* pawn,UObject* pickup
         return mark(deck,box->center,tr(it->label));
     }
     const auto reg=registered_story_gimmicks(world);
+    if(*map==3050&&step.kind==Rope&&(step.id==18||step.id==19)) {
+        auto* rope=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_StringLadder");
+        if(const auto prompt=capture_interaction_box(rope,pawn))
+            return mark(rope,prompt->center,tr(step.id==19?"Rope ladder to the middle ledge":"Rope ladder to the main trail"));
+        return {};
+    }
+    if(*map==3050&&step.kind==ReturnSave&&step.id==12) {
+        auto* save=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+        if(save&&story_actor_available(pawn,save))
+            if(const auto prompt=capture_interaction_box(save,pawn))
+                return mark(save,prompt->center,tr("Save point. Teleport to the entrance and check the shortcut ladder"));
+        return {};
+    }
+    if(*map==3050&&step.kind==TrailExit) {
+        auto manager=world_scoped(L"CPP_MapManager",world);
+        if(manager.ambiguous)return {};
+        if(const auto gate=active_story_gate(pawn,world,manager.object,0,1000,42))
+            return mark(gate->actor,gate->position,tr("World map exit. Use the high trail entrance to the mountain"));
+        return {};
+    }
     if(step.kind==Boat) {
         auto* boat=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Object_Raft");
         if(boat&&story_actor_available(pawn,boat))

@@ -12,7 +12,7 @@ struct Map {
     std::map<std::pair<int,int>,std::vector<int>> grid;
     std::deque<int> open;
     UObject *world{}, *pawn{}, *target{};
-    ULONGLONG touched{};
+    ULONGLONG touched{},started{};
 };
 Map& state() {static Map value;return value;}
 std::pair<int,int> key(Vec3 p) {return {static_cast<int>(std::floor(p.x/cell+.5)),static_cast<int>(std::floor(p.y/cell+.5))};}
@@ -42,7 +42,7 @@ void grow(UObject* pawn,UObject* target) {
     const auto now=GetTickCount64();
     if(world!=m.world||m.pawn!=pawn||m.target!=target||now-m.touched>2000) {
         m=Map{};
-        m.world=world;m.pawn=pawn;m.target=target;
+        m.world=world;m.pawn=pawn;m.target=target;m.started=now;
     }
     m.touched=now;
     const auto feet=controlled_agent_position(pawn);
@@ -81,6 +81,13 @@ void grow(UObject* pawn,UObject* target) {
         link(m,n,j);
     }
 }
+// Allow a short, bounded search while the player can still cancel. Never
+// leave auto-walk armed indefinitely in front of an inaccessible object.
+bool pending(UObject* pawn,UObject* target) {
+    const auto& m=state();
+    return m.pawn==pawn&&m.target==target&&m.world==actor_world(pawn)&&!m.open.empty()&&
+           GetTickCount64()-m.started<3000;
+}
 // A route across the walking map to the target, proven with the live capsule.
 std::optional<NativeRoute> route(UObject* pawn,UObject* target,Vec3 destination,bool ground_check,std::uint64_t path_id,
         std::string* reason) {
@@ -108,9 +115,12 @@ std::optional<NativeRoute> route(UObject* pawn,UObject* target,Vec3 destination,
     const bool exit=is(target,L"/Script/mucha.CPP_MapTransitionTrigger");
     const auto box=exit?capture_activation_box(target):capture_interaction_box(target,pawn);
     const Vec3 goal=box?box->center:destination;
+    const bool interaction=box&&(exit||tablet_shard_actor(target)||requires_checked_interaction_box(target));
+    const WalkingCapsule body{sweep->radius,sweep->half_height};
     const auto is_goal=[&](const Vec3& p) {
-        if(box&&exit)return std::abs(p.x-box->center.x)<=box->half_extent.x+100.&&std::abs(p.y-box->center.y)<=box->half_extent.y+100.&&
-            std::abs(p.z-box->center.z)<=box->half_extent.z+150.;
+        // The nearest point within a few metres may be behind the chest
+        // or under the ledge. Keep searching up to an actual usable face.
+        if(interaction)return activation_approach(*box,body,p,scale).has_value();
         return std::hypot(p.x-goal.x,p.y-goal.y)<=260.&&std::abs(p.z-goal.z)<=220.;
     };
     // Dijkstra over the map.
@@ -155,6 +165,8 @@ std::optional<NativeRoute> route(UObject* pawn,UObject* target,Vec3 destination,
     if(turns.empty())turns.push_back(lane.back());
     std::optional<NativeRoute> route;
     if(exit)route=verified_trigger_turns(pawn,target,*start,everywhere,turns,*axes,scale,ground_check,path_id,1600,"walk map",true,12.);
+    else if(interaction)route=verified_interaction_turns(pawn,target,*start,everywhere,turns,*axes,scale,ground_check,
+        path_id,"walk map",true,12.,3200);
     else route=verified_talk_walk(pawn,target,*start,everywhere,turns,*axes,scale,ground_check,path_id,"walk map");
     log("WALKMAP route to "+utf8(path(target))+" lane="+std::to_string(lane.size())+" turns="+std::to_string(turns.size())+
         " verified="+std::to_string(route.has_value()));

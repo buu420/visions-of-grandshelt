@@ -46,6 +46,99 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
             return result;
         return verified_talk_walk(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name);
     };
+    if(map(10030)&&id==0&&is(target,L"/Script/mucha.CPP_MapUnit_NPC")&&
+       read<int>(target,L"m_MapUnitId")==10087&&path(target)==
+           L"/Game/Map/Dng/06Zol/06Zol_46/EV/Dng_06Zol_46_01_EV.Dng_06Zol_46_01_EV:PersistentLevel.BP_MapUnit_NPC_C_1") {
+        // Infernal Hollow has no baked route. The approach to the active
+        // Ashasaur runs straight down the passage, then turns at the rock.
+        constexpr Vec3 passage[]{
+            {750.,-50.,2.},{1800.,-50.,2.},{2850.,-50.,2.},{3900.,-50.,2.},
+            {4950.,-50.,2.},{6000.,-50.,2.},{6288.,-50.,2.},{6288.,-290.,2.}};
+        if(auto route=walk(passage))return route;
+    }
+    if(map(2170)&&inside_box(sian_streets,feet)) {
+        if(shard(4)&&feet.x>870.&&feet.x<1370.&&feet.y<-1375.&&feet.y>-1970.) {
+            // The path north from the corner clips the nearby resident.
+            // Step out along the wall before turning towards the bridge.
+            constexpr Vec3 square[]{
+                {1105.,-1764.,2.},{1055.,-1760.,2.},{990.,-1700.,2.},
+                {325.,-1160.,2.},{325.,-890.,2.},{325.,320.,2.},{325.,1220.,2.},
+                {835.,1700.,2.},{-255.,1625.,144.},{-735.,1625.,2.},{-890.,2065.,2.}};
+            if(auto route=walk(square))return route;
+        }
+        if(chest(7)) {
+            // The back yard is one wall away from the street. Reach it
+            // through the narrow alley on the opposite side of the house.
+            constexpr Vec3 alley[]{
+                {2240.,2880.,2.},{1860.,2470.,2.},{1740.,1800.,2.},{1780.,1180.,2.},
+                {2760.,1180.,2.},{2760.,2590.,2.},{2775.,2765.,2.}};
+            if(feet.x>1100.&&feet.y>1250.)
+                if(auto route=walk(alley))return route;
+            constexpr Vec3 bridge[]{
+                {-2100.,0.,2.},{-2040.,1050.,2.},{-1200.,1510.,2.},{-675.,1625.,2.},
+                {-255.,1625.,144.},{175.,1625.,2.},{1200.,1625.,2.},
+                alley[3],alley[4],alley[5],alley[6]};
+            if(auto route=walk(bridge))return route;
+        }
+        if(prompt(11)||gate(6)) {
+            Vec3 inn[]{
+                {-2090.,0.,2.},{-1970.,-1020.,2.},{-1440.,-1647.,2.},{-675.,-1650.,2.},
+                {-257.,-1650.,144.},{215.,-1650.,2.},{730.,-1580.,2.},{1050.,-1400.,2.},
+                {1285.,-1170.,2.},{1515.,-1170.,2.},{1515.,-1870.,202.},{1520.,-1995.,202.},
+                {gate(6)?1790.:1666.,-2000.,202.}};
+            if(auto route=walk(inn))return route;
+            // The sliding panel blocks the transfer volume until the
+            // player opens the door. Stop on the street side of the panel.
+            auto* door=UObjectGlobals::StaticFindObject(L"/Game/Map/Town/09Pha/09Pha_01/GD/"
+                L"Town_09Pha_01_01_GD.Town_09Pha_01_01_GD:PersistentLevel.BP_MapGimmick_Object_Door_Single_Slid_006_C_2");
+            if(door&&actor_world(door)==world&&read<int>(door,L"m_UniqueId")==11&&
+               is(door,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase")&&feet.x<1710.) {
+                inn[std::size(inn)-1]={1666.,-2000.,202.};
+                if(auto sweep=capture_capsule_sweep(pawn)) {
+                    auto route=verified_walking_turns(*sweep,sian_streets,feet,inn,axes,scale,check,path_id,
+                        .055,3600,diagnostic?"inn entrance":"",true,12.);
+                    if(route)route->door_approach=true;
+                    return route;
+                }
+            }
+        }
+    }
+    if(map(3050)) {
+        const bool save=id==12&&is(target,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+        if((save||ladder(1))&&feet.z<1800.&&feet.x>6600.) {
+            // The shard is on a different ledge. Come up the winding slope
+            // to the main-trail save point or the bottom of the lowered rope.
+            const Vec3 lane[]{
+                {7330.,2585.,1202.},{7385.,1540.,1202.},{7880.,1120.,1202.},
+                {8080.,-380.,1202.},{8080.,-1150.,1584.},{8260.,-1275.,1602.},
+                {8750.,-1290.,1602.},{8780.,-860.,1602.},
+                save?Vec3{8780.,-686.,1602.}:Vec3{9064.,-800.,1602.}};
+            if(auto route=walk(lane))return route;
+        }
+        // Holding Up past the dismount can leave the player against the
+        // chest. Back out along its side before turning across the ledge.
+        if((ladder(2)||shard(21))&&feet.x>9200.&&feet.y<-560.&&feet.z>1950.&&feet.z<2100.) {
+            constexpr ActivationBox landing{{9550.,-300.,2002.},{780.,1020.,95.},0.};
+            const Vec3 around[]{{9520.,-910.,2002.},{9505.,-650.,2002.},{9505.,-400.,2002.},
+                ladder(2)?Vec3{9855.2,-400.,2002.}:Vec3{9600.,285.,2002.}};
+            const auto box=ladder(2)?capture_ladder_bottom_box(target):capture_interaction_box(target,pawn);
+            const auto sweep=box?capture_capsule_sweep(pawn):std::nullopt;
+            if(sweep) {
+                const auto reach=activation_approach(*box,{sweep->radius,sweep->half_height},around[3],scale);
+                if(reach)if(auto route=verified_walking_turns(*sweep,landing,feet,around,axes,scale,check,path_id,
+                    reach->arrival_metres,1600,diagnostic?"middle ledge":"",false,1.1))return route;
+            }
+        }
+        if(shard(21)||chest(26)) {
+            const Vec3 ledge[]{
+                {1050.,-995.,1202.},{3500.,-990.,1202.},{4440.,-990.,1602.},
+                {5140.,-990.,1602.},{6070.,-990.,2002.},{6500.,40.,2002.},
+                {8260.,40.,2002.},{9340.,40.,2002.},
+                chest(26)?Vec3{9380.,-670.,2002.}:Vec3{9450.,170.,2002.},
+                chest(26)?Vec3{9610.,-735.,2002.}:Vec3{9600.,285.,2002.}};
+            if(auto route=walk(ledge))return route;
+        }
+    }
     if(map(3260)) {
         // The rock above the Reizan ladder leaves about 30 cm of lateral
         // clearance for the capsule. The baked corner cuts across that rock.

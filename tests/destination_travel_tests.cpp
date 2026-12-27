@@ -99,6 +99,10 @@ void the_audited_gate_uses_the_current_native_variant() {
 }
 
 void a_different_arrival_cannot_advance_the_trip() {
+    const TravelLocation terrace{{2016,4},2017,4};
+    const TravelPassage lobby{2016,1,{2016,302}};
+    need(travel_arrived(terrace,lobby,{{2016,302},2016,5}),"entering the Colosseum lobby completes the passage");
+    need(!travel_arrived(terrace,lobby,{{2016,4},2017,7}),"walking across the terrace does not complete the passage");
     const TravelLocation room{{2000,120},2000,2};
     const TravelPassage exit{2000,17,{2000,20}};
     const TravelLocation street{{2000,20},2000,1};

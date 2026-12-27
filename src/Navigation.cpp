@@ -582,7 +582,7 @@ NavigationUpdate NavigationFollower::start(NavigationMode requested,const Naviga
     if(out.mode!=NavigationMode::Off&&ground_hold_sample_>=0)out=stop(ground_stop_reason(GroundLimit::Obstruction));
     // The newly requested mode has not supplied input yet if activation failed.
     out.stopped_auto=previous_auto;
-    if(out.mode!=NavigationMode::Off) {
+    if(out.mode!=NavigationMode::Off&&!f.checking_route) {
         const bool guiding=f.use_beacon&&(out.beacon||chase_!=Chase::Off);
         auto message=f.target_label.empty()?
             tr(out.mode==NavigationMode::Automatic?"Automatic walking on.":
@@ -734,6 +734,16 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     if(f.interaction_available)
         return arrive(f.target_label.empty()?tr("At target. Interaction available."):
             trf("At {0}. Interaction available.",{f.target_label}));
+    if(!f.path.valid&&f.checking_route&&chase_==Chase::Off) {
+        auto out=wait_for_route(f.target_label);
+        shard_direction_=true; // Announce the first verified path once.
+        return out;
+    }
+    if(!f.path.valid&&f.require_route&&chase_==Chase::Off) {
+        const auto reason=f.route_unavailable_reason.empty()?tr("A complete native walking route is unavailable."):
+            tr(f.route_unavailable_reason);
+        return stop(trf("Navigation unavailable. {0}",{reason}));
+    }
     if(!f.path.valid&&f.use_beacon&&f.shard_bearing&&chase_==Chase::Off&&
        std::isfinite(f.sample_seconds)&&f.sample_seconds>=0&&f.sample_seconds>=last_sample_) {
         const auto& b=*f.shard_bearing;
@@ -934,7 +944,10 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     const auto angle=bearing(to_waypoint,f.path);
     if(f.use_beacon||f.retry_vibration) {
         auto direction=to_waypoint;
-        if(!automatic&&waypoint_+1<points_.size()) {
+        // At a held pivot the capsule check can take the walker within
+        // centimetres of the turn. Keep the incoming cue until it clears.
+        const bool near_pivot=!angle&&distance(points_[waypoint_],f.position)<.05*scale;
+        if((!automatic||near_pivot)&&waypoint_+1<points_.size()) {
             const auto& before=points_[waypoint_-1];
             const auto& corner=points_[waypoint_];
             const auto leg=delta(corner,before);
@@ -956,7 +969,10 @@ NavigationUpdate NavigationFollower::observe(const NavigationFrame& f,bool expli
     }
     if(beacon_active_&&!f.use_beacon)announced_=false;
     beacon_active_=f.use_beacon;
-    if(!f.use_beacon||!out.beacon||explicit_status) {
+    // The last few centimetres of a ladder approach have no stable
+    // bearing and round to zero in speech. Wait for the actual arrival.
+    const bool settling=automatic&&remaining_metres<.05;
+    if(explicit_status||(!settling&&(!f.use_beacon||!out.beacon))) {
         // Next two route points ahead of the player, independent of replan identity.
         std::vector<RoutePoint> ahead;
         for(std::size_t i=waypoint_;i<points_.size()&&ahead.size()<2;++i) ahead.push_back({points_[i],i+1==points_.size()});
