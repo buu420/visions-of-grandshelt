@@ -25,6 +25,11 @@ constexpr double two_pi=6.283185307179586;
 constexpr GUID container_group{0x8c7ed206,0x3f8a,0x4827,{0xb3,0xab,0xae,0x9e,0x1f,0xae,0xfc,0x6c}};
 constexpr PROPERTYKEY container_key{container_group,2};
 constexpr DEVPROPKEY device_key{container_group,2};
+// The USB device an audio endpoint belongs to, such as "{1}.USB\\VID_054C&PID_0CE6&MI_00\\...".
+constexpr PROPERTYKEY endpoint_path_key{{0xb3f8fa53,0x0004,0x438e,{0x90,0x03,0x51,0xa4,0x6e,0x13,0x9b,0xfc}},2};
+bool dualsense_path(std::wstring_view path) {
+    return path.find(L"USB\\VID_054C&PID_0CE6")!=path.npos||path.find(L"USB\\VID_054C&PID_0DF2")!=path.npos;
+}
 std::optional<GUID> usb_controller() {
     const auto devices=SetupDiGetClassDevsW(nullptr,L"USB",nullptr,DIGCF_PRESENT|DIGCF_ALLCLASSES);
     if(devices==INVALID_HANDLE_VALUE)return {};
@@ -35,11 +40,14 @@ std::optional<GUID> usb_controller() {
         wchar_t id[256]{};
         if(!SetupDiGetDeviceInstanceIdW(devices,&info,id,256,nullptr))continue;
         const std::wstring_view path(id);
-        if(!path.starts_with(L"USB\\VID_054C&PID_0CE6\\")&&!path.starts_with(L"USB\\VID_054C&PID_0DF2\\"))continue;
+        if(!path.starts_with(L"USB\\VID_054C&PID_0CE6")&&!path.starts_with(L"USB\\VID_054C&PID_0DF2"))continue;
+        // Windows gives the controller and each of its interfaces (&MI_xx) the same container id.
+        // Wine gives one only to the interface with the buttons, so ask them all.
         GUID guid{};
         DEVPROPTYPE type{};
         if(!SetupDiGetDevicePropertyW(devices,&info,&device_key,&type,reinterpret_cast<BYTE*>(&guid),
-              sizeof(guid),nullptr,0)||type!=DEVPROP_TYPE_GUID||guid==GUID{}||result) {
+              sizeof(guid),nullptr,0)||type!=DEVPROP_TYPE_GUID||guid==GUID{})continue;
+        if(result&&*result!=guid) { // two controllers: do not guess
             result.reset();
             break;
         }
@@ -69,30 +77,40 @@ struct DualSenseHaptics::Impl {
     std::jthread worker;
 
     IMMDevice* find_device(const std::optional<GUID>& controller) {
-        if(!controller)return nullptr;
         IMMDeviceEnumerator* enumerator=nullptr;
         if(FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,__uuidof(IMMDeviceEnumerator),
                                    reinterpret_cast<void**>(&enumerator))))return nullptr;
         IMMDeviceCollection* devices=nullptr;
         IMMDevice* found=nullptr;
+        // Under Proton the controller can be missing from the game's device list while its sound device is there.
+        // Then the endpoint's own USB id decides, if exactly one endpoint has it.
+        IMMDevice* by_path=nullptr;
+        int path_matches=0;
         if(SUCCEEDED(enumerator->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,&devices))) {
             UINT count=0;devices->GetCount(&count);
             for(UINT i=0;i<count&&!found;++i) {
                 IMMDevice* device=nullptr;
                 if(FAILED(devices->Item(i,&device)))continue;
                 IPropertyStore* store=nullptr;
-                bool match=false;
+                bool match=false,path_match=false;
                 if(SUCCEEDED(device->OpenPropertyStore(STGM_READ,&store))) {
                     PROPVARIANT value;PropVariantInit(&value);
-                    if(SUCCEEDED(store->GetValue(container_key,&value))&&value.vt==VT_CLSID&&value.puuid)
+                    if(controller&&SUCCEEDED(store->GetValue(container_key,&value))&&value.vt==VT_CLSID&&value.puuid)
                         match=(*value.puuid==*controller);
+                    PropVariantClear(&value);
+                    if(SUCCEEDED(store->GetValue(endpoint_path_key,&value))&&value.vt==VT_LPWSTR&&value.pwszVal)
+                        path_match=dualsense_path(value.pwszVal);
                     PropVariantClear(&value);
                     store->Release();
                 }
-                if(match)found=device;else device->Release();
+                if(match)found=device;
+                else if(path_match&&++path_matches==1)by_path=device;
+                else device->Release();
             }
             devices->Release();
         }
+        if(!found&&path_matches==1)found=by_path;
+        else if(by_path)by_path->Release();
         enumerator->Release();
         return found;
     }
