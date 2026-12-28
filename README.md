@@ -37,6 +37,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.124 adds routes between the three castle clues and around the broken bridge in **The Shield of the Weak**. See the [quest navigation notes](docs/release-notes-0.2.124.md).
+
 Version 0.2.123 improves routes to chests, Tablet Shards and the inn in **Sian**. Guidance on **Mt. Thunderclap** changes as you lower the rope ladders. See the [object and shard navigation changes](docs/release-notes-0.2.123.md).
 
 Version 0.2.122 narrows chest, shard, save point and exit lists to the part of **Sanctissimus Shrine** you are exploring. See the [shrine navigation changes](docs/release-notes-0.2.122.md).

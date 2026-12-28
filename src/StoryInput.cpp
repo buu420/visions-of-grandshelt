@@ -9,6 +9,7 @@
 #include "resonance/MerchantShips.hpp"
 #include "StoryInputValidation.hpp"
 #include "QuestApproaches.hpp"
+#include "ShieldRoutes.hpp"
 #include "OpeningStoryValidation.hpp"
 #include "ChapterTwoStory.hpp"
 #include "ChapterThreeStory.hpp"
@@ -3869,8 +3870,31 @@ std::optional<NativeMapMarker> quest_passage(UObject* pawn,UObject* world,int ma
         if(!route)return {};
         return marker(route->actor,route->position,label);
     };
-    if(knights&&origin.y<5100.&&optional_quest_progress(40)==20)
-        return gate(1,3040,1,"Passage through Kolobos Ruins");
+    if(knights&&optional_quest_progress(40)==20) {
+        using enum shield::Ruins;
+        switch(shield::ruins(*area,origin,story_progress_flag(111),story_progress_flag(112))) {
+        case Outer:return gate(1,3040,1,"Passage through Kolobos Ruins");
+        case SideRoom:return gate(2,3040,4,"Passage back to the bridge hall");
+        case Lower:return gate(12,3040,2,"Passage to the far side of the bridge");
+        case Inner:return gate(10,3040,9,"Passage to the lower hall");
+        case Beyond:return gate(4,3040,8,"Passage back to the inner hall");
+        case BridgeReturn:return gate(6,3040,200,"Broken bridge. Return to the entrance save point");
+        case Teleport: {
+            const auto registry=registered_story_gimmicks(world);
+            auto* lower=registered_gimmick(registry,world,11,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+            auto* entrance=registered_gimmick(registry,world,16,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+            if(story_actor_available(pawn,entrance))
+                if(const auto box=capture_interaction_box(entrance,pawn))
+                    // A configured pair can still lack Teleport in the entrance menu.
+                    return marker(entrance,box->center,linked_return_save(lower,entrance)&&
+                        bool_getter(entrance,L"CanTeleprot")==true?
+                        "Broken bridge. Use Teleport at the save point to reach the lower hall":
+                        "Broken bridge. Check the entrance save point. Teleport is unconfirmed");
+            return {};
+        }
+        case None:return {};
+        }
+    }
     if(sword) {
         // The journal's route icons float above the doors. Use each open
         // transition until the actual quest contact is in the current room.

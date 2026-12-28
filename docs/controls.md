@@ -172,7 +172,9 @@ On the world map, **Regions** groups the places already revealed by the game. Ch
 
 **Merchant Ships** appears in flight when the game shows a trader. Choose a ship and press Delete or RB with a left-stick click. The beacon follows that ship as it sails. Press F8 to check the heading and distance. Fly to the ship and use the game’s interaction control to hear the offer. The list keeps ships in the same order as they move.
 
-For **The Shield of the Weak**, track the quest in the Journal and open **Side Quests**. In Grandshelt, follow the castle exit. Inside, cycle through the soldier in the lower hall, the soldier in the upstairs guardroom and the clue upstairs as they become available. If you stop at a door, let it open and restart guidance. Talk or examine with the game controls. In Kolobos Ruins, use the indicated passage and request the next route on the other side.
+For **The Shield of the Weak**, track the quest in the Journal and open **Side Quests**. In Grandshelt, follow the castle exit. Inside, cycle through the soldier in the lower hall, the soldier in the upstairs guardroom and the clue upstairs as they become available. Let the automatic doors open. If you are walking manually, step through the doorway when prompted. Talk or examine with the game controls. After each clue, choose the next one from your current room.
+
+In **Kolobos Ruins**, restart quest guidance after each passage. If the bridge is repaired, follow the narrow plank. If it is still down, check the entrance save point. Choose **Teleport** if available. From the lower hall, follow the passage to the far side of the bridge and select the quest again to reach the robed figure.
 
 To find the **Ifrit rumor**, choose **Inn entrance** under **Map Markers** or **Exits, doors and ladders** in Zoldaad, then choose **Male Researcher. Ifrit rumor** under **People** inside. Speak to him yourself. Once the game marks the volcano, choose **Map Markers** in flight. Follow the beacon and use the game’s interaction control above the volcano. You can keep the minimap hidden.
 

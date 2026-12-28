@@ -6,6 +6,7 @@
 #include "resonance/AreaInput.hpp"
 #include "TravelCatalog.hpp"
 #include "QuestApproaches.hpp"
+#include "ShieldRoutes.hpp"
 #include "PickupRoutes.hpp"
 #include "SanctissimusSections.hpp"
 #include "FieldLinks.hpp"
@@ -9946,7 +9947,9 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     const bool shrine_bridge=is_story_shrine_bridge_goal(live_target,active_target_->position);
     const bool shrine_crate=shrine_crate_push_goal(live_target,active_target_->position);
     const bool nameless_ruins=nameless_ruins_world(actor_world(pawn));
-    frame.interaction_available=!shrine_bridge&&(!navigation_door_approach_||nameless_ruins)&&
+    const bool shield_castle=navigation_category_==side_quests_category&&frame.target.starts_with("side-quest:28:")&&
+        travel_catalog::matches_world(2012,path(actor_world(pawn)));
+    frame.interaction_available=!shrine_bridge&&(!navigation_door_approach_||nameless_ruins||shield_castle)&&
         nearby_navigation_target(pawn,live_target)&&navigation_room_door_.empty();
     if(is(live_target,L"/Script/mucha.CPP_MapGimmick_InteractEventTrigger")) {
         if(const auto moogle=capture_mog_tag(pawn,live_target,*position)) {
@@ -10000,7 +10003,12 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
     }
     const bool stale=frame.sample_seconds-navigation_path_sample_>=refresh_interval;
     bool renewed=false;
-    if(stale&&!refresh&&!aligned_with_activation&&frame.target_available&&
+    // The selected clue is beyond the automatic door. Recheck it as the
+    // door swings open instead of renewing a path that ends on the sill.
+    const bool at_shield_door=shield_castle&&navigation_door_approach_&&!navigation_path_.points.empty()&&
+        std::hypot(position->x-navigation_path_.points.back().x,position->y-navigation_path_.points.back().y)
+            <=navigation_path_.world_to_metres*3.;
+    if(stale&&!refresh&&!aligned_with_activation&&!at_shield_door&&frame.target_available&&
        (!navigation_capsule_mesh_.empty()||navigation_capsule_room_)&&
        navigation_path_.valid&&(!automatic||navigation_ground_)) {
         const auto scale=navigation_path_.world_to_metres;
@@ -10148,7 +10156,7 @@ NavigationFrame UnrealReader::navigation_frame(resonance::unreal::UObject* pawn,
         frame.arrival_message=trf("At {0}. Step onto the platform to ride it.",{frame.target_label});
     if(navigation_door_approach_) {
         frame.arrival_message=tr("At the door. Start navigation again when it opens.");
-        if(nameless_ruins) {
+        if(nameless_ruins||shield_castle) {
             frame.wait_for_door=true;
             frame.arrival_message=tr(automatic?"Wait for the door to open.":"Walk through the doorway when it opens.");
         }

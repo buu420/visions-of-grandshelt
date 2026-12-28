@@ -1,4 +1,5 @@
 #include "../src/QuestApproaches.hpp"
+#include "../src/ShieldRoutes.hpp"
 #include "../src/StoryInputValidation.hpp"
 #include "resonance/TreasureRadar.hpp"
 #include "../src/OpeningStoryValidation.hpp"
@@ -1374,6 +1375,49 @@ void kol_uses_the_current_objective_and_room() {
         !kol_story_leg(1150,2,path_points,Vec3{-2920.84,25603.10,102.15}),
         "the house route requires the matching location and a visible Kol objective");
 }
+void shield_clues_from_both_wings() {
+    using enum shield::Clue;
+    const Vec3 guard{-11473.74,-3004.71,1182.15},soldier{-13522.79,-6909.47,402.15},note{-11033.,6275.,1182.};
+    const auto check=[](Vec3 position,shield::Clue from,shield::Clue to,Vec3 destination) {
+        require(shield::wing(position)==from,"wrong floor or castle wing after clue");
+        const auto turns=shield::castle(position,to);
+        require(!turns.empty()&&turns.back().x==destination.x&&turns.back().y==destination.y&&
+            turns.back().z==destination.z,"must finish on the selected side of the castle");
+        const auto door=from==Guard?-12280.:-13080.;
+        bool outside=from==Soldier;
+        for(const auto& turn:turns) {
+            if(turn.x==door)outside=true;
+            if(turn.z<1150.)require(outside,"route dropped through floor before reaching the door");
+        }
+        require(outside,"route must leave through the inner door trigger");
+    };
+    for(auto p:{guard,Vec3{-12018.,-2525.27,1182.},Vec3{-11828.,-2525.21,1182.}}) {
+        check(p,Guard,Soldier,shield::lower_stairs.back());
+        check(p,Guard,Note,shield::note_stairs.back());
+    }
+    check(soldier,Soldier,Guard,shield::guard_stairs.back());
+    check(soldier,Soldier,Note,shield::note_stairs.back());
+    check(note,Note,Guard,shield::guard_stairs.back());
+    check(note,Note,Soldier,shield::lower_stairs.back());
+    require(!shield::indoors({-12478.,-3200.,1182.},Guard)&&!shield::indoors({-13280.,5600.,1182.},Note),
+        "do not turn back through a door after leaving its room");
+}
+void shield_ruins_banks_and_floors() {
+    using enum shield::Ruins;
+    using shield::ruins;
+    const Vec3 entry{0,0,102},passage{5300.,8700.,-297.6},bank{5318.71,10193.71,-297.85};
+    require(ruins(0,entry,false,false)==Outer&&ruins(0,entry,true,true)==Outer&&
+        ruins(0,entry,true,false)==Teleport,"only a collapsed, unrepaired bridge needs a detour");
+    for(auto p:{passage,bank}) {
+        require(ruins(1,p,false,false)==None&&ruins(1,p,true,true)==None&&
+            ruins(1,p,true,false)==BridgeReturn&&ruins(6,p,true,false)==BridgeReturn&&
+            ruins(1,p,true,{})==None&&ruins(1,p,{},false)==None,"check both bridge flags on the near bank");
+    }
+    require(ruins(0,{7760,-245,-1498},true,false)==Lower&&ruins(1,{11400,12400,-298},true,false)==None&&
+        ruins(1,{4800,11160,-298},true,false)==None,"do not loop at the lower save point or far bank");
+    require(ruins(7,{5200,850,-1098},true,true)==SideRoom&&ruins(2,{7800,17800,102},true,true)==Inner&&
+        ruins(-1,entry,true,false)==None,"keep the side rooms distinct from the entrance");
+}
 void kolobos_story_follows_the_current_room_and_bridge_state() {
     using Leg=KolobosStoryLeg;
     constexpr std::array goal{FilteredPoint{0,0,3040,false,{}}};
@@ -1491,10 +1535,12 @@ int main() {
             factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
 
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,56> tests{{
+    const std::array<std::pair<const char*,void(*)()>,58> tests{{
         {"journal_goal_maps",journal_goal_maps},
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
+        {"shield_clues_from_both_wings",shield_clues_from_both_wings},
+        {"shield_ruins_banks_and_floors",shield_ruins_banks_and_floors},
         {"kolobos_story_follows_the_current_room_and_bridge_state",kolobos_story_follows_the_current_room_and_bridge_state},
         {"kolobos_handoff_uses_the_next_displayed_goal",kolobos_handoff_uses_the_next_displayed_goal},
         {"kol_uses_the_current_objective_and_room",kol_uses_the_current_objective_and_room},

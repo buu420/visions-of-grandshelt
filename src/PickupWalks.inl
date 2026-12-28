@@ -15,7 +15,7 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
     const auto ladder=[&](int n){return id==n&&is(target,L"/Script/mucha.CPP_MapGimmickLadder");};
     const auto prompt=[&](int n){return id==n&&(is(target,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase")||
         is(target,L"/Script/mucha.CPP_MapGimmick_CallSwitch")||is(target,L"/Script/mucha.CPP_MapGimmick_Elevator_Interact"));};
-    const auto walk=[&](std::span<const Vec3> turns,int door=0)->std::optional<NativeRoute> {
+    const auto walk=[&](std::span<const Vec3> turns,int door=0,bool close_join=false)->std::optional<NativeRoute> {
         if(turns.empty())return {};
         const auto name=diagnostic?"selected approach":"";
         const auto end=turns.back();
@@ -37,12 +37,12 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
             const auto reach=activation_approach(*trigger,{sweep->radius,sweep->half_height},end,scale);
             if(!reach)return {};
             auto route=verified_walking_turns(*sweep,bounds,feet,turns,axes,scale,check,path_id,
-                reach->arrival_metres,3100,name,true,13.);
+                reach->arrival_metres,3100,name,!close_join,close_join?7.5:13.);
             if(route)route->door_approach=true;
             return route;
         }
         if(gate(id))return verified_trigger_turns(pawn,target,feet,bounds,turns,axes,scale,check,path_id,3800,name,true,12.);
-        if(auto result=verified_interaction_turns(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name,true,12.,3600))
+        if(auto result=verified_interaction_turns(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name,!close_join,close_join?7.5:12.,3600))
             return result;
         return verified_talk_walk(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name);
     };
@@ -287,71 +287,19 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane,3))return route;
     }
-    if(map(2012)&&npc(16)&&feet.z<615.&&feet.y<-830.) {
-        constexpr std::array lane{
-            Vec3{-13425.,-6800.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13595.,-6290.,402.},
-            Vec3{-13850.,-6035.,402.},Vec3{-13850.,-5865.,402.},Vec3{-14530.,-5185.,402.},Vec3{-14530.,-4080.,402.},
-            Vec3{-14530.,-2975.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-680.,402.},
-            Vec3{-14700.,-510.,402.},Vec3{-14700.,0.,402.},Vec3{-14420.,336.,402.},Vec3{-13901.,336.,433.},
-            Vec3{-13142.,336.,792.},Vec3{-12610.,336.,792.},Vec3{-12610.,-484.,814.},Vec3{-12610.,-947.,1080.},
-            Vec3{-12610.,-1276.,1182.},Vec3{-12800.,-2100.,1182.},Vec3{-12800.,-3200.,1182.},Vec3{-12478.,-3200.,1182.}
-        };
-        if(auto route=walk(lane,5))return route;
-    }
-    if(upper_clue&&feet.z<615.&&feet.y<-830.) {
-        constexpr std::array lane{
-            Vec3{-13425.,-6800.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13595.,-6290.,402.},
-            Vec3{-13850.,-6035.,402.},Vec3{-13850.,-5865.,402.},Vec3{-14530.,-5185.,402.},Vec3{-14530.,-4080.,402.},
-            Vec3{-14530.,-2975.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-680.,402.},
-            Vec3{-14700.,-510.,402.},Vec3{-14700.,0.,402.},Vec3{-13985.,0.,402.},Vec3{-13490.,0.,669.},
-            Vec3{-13270.,220.,791.},Vec3{-13105.,385.,792.},Vec3{-13105.,1155.,1182.},Vec3{-13105.,1870.,1182.},
-            Vec3{-13105.,2585.,1182.},Vec3{-12940.,2750.,1182.},Vec3{-12940.,3355.,1182.},Vec3{-12940.,3960.,1182.},
-            Vec3{-13325.,4345.,1182.},Vec3{-13325.,5005.,1182.},Vec3{-13280.,5600.,1182.}
-        };
-        if(auto route=walk(lane,3))return route;
-    }
-    if(map(2012)&&npc(17)&&feet.z>600.&&feet.y<=0.) {
-        constexpr std::array lane{
-            Vec3{-12478.,-3200.,1182.},Vec3{-12800.,-3200.,1182.},Vec3{-12800.,-2100.,1182.},Vec3{-12610.,-1276.,1182.},
-            Vec3{-12610.,-947.,1080.},Vec3{-12610.,-484.,814.},Vec3{-12610.,336.,792.},Vec3{-13142.,336.,792.},
-            Vec3{-13901.,336.,433.},Vec3{-14420.,336.,402.},Vec3{-14700.,0.,402.},Vec3{-14700.,-510.,402.},
-            Vec3{-14530.,-680.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-2975.,402.},
-            Vec3{-14530.,-4080.,402.},Vec3{-14530.,-5185.,402.},Vec3{-13850.,-5865.,402.},Vec3{-13850.,-6035.,402.},
-            Vec3{-13595.,-6290.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13425.,-6800.,402.}
-        };
-        if(auto route=walk(lane))return route;
-    }
-    if(map(2012)&&npc(17)&&feet.z>600.&&feet.y>0.) {
-        constexpr std::array lane{
-            Vec3{-13280.,5600.,1182.},Vec3{-13325.,5005.,1182.},Vec3{-13325.,4345.,1182.},Vec3{-12940.,3960.,1182.},
-            Vec3{-12940.,3355.,1182.},Vec3{-12940.,2750.,1182.},Vec3{-13105.,2585.,1182.},Vec3{-13105.,1870.,1182.},
-            Vec3{-13105.,1155.,1182.},Vec3{-13105.,385.,792.},Vec3{-13270.,220.,791.},Vec3{-13490.,0.,669.},
-            Vec3{-13985.,0.,402.},Vec3{-14700.,0.,402.},Vec3{-14700.,0.,402.},Vec3{-14700.,-510.,402.},
-            Vec3{-14530.,-680.,402.},Vec3{-14530.,-1275.,402.},Vec3{-14530.,-1870.,402.},Vec3{-14530.,-2975.,402.},
-            Vec3{-14530.,-4080.,402.},Vec3{-14530.,-5185.,402.},Vec3{-13850.,-5865.,402.},Vec3{-13850.,-6035.,402.},
-            Vec3{-13595.,-6290.,402.},Vec3{-13510.,-6460.,402.},Vec3{-13510.,-6715.,402.},Vec3{-13425.,-6800.,402.}
-        };
-        if(auto route=walk(lane))return route;
-    }
-    if(map(2012)&&npc(16)&&feet.y>700.) {
-        constexpr std::array lane{
-            Vec3{-13280.,5600.,1182.},Vec3{-13325.,5005.,1182.},Vec3{-13325.,4345.,1182.},Vec3{-12940.,3960.,1182.},
-            Vec3{-12940.,3355.,1182.},Vec3{-12940.,2750.,1182.},Vec3{-13105.,2585.,1182.},Vec3{-13105.,1870.,1182.},
-            Vec3{-13105.,1155.,1182.},Vec3{-13105.,385.,792.},Vec3{-13270.,220.,791.},Vec3{-12610.,336.,792.},
-            Vec3{-12610.,-484.,814.},Vec3{-12610.,-947.,1080.},Vec3{-12610.,-1276.,1182.},Vec3{-12800.,-2100.,1182.},
-            Vec3{-12800.,-3200.,1182.},Vec3{-12478.,-3200.,1182.}
-        };
-        if(auto route=walk(lane,5))return route;
-    }
-    if(upper_clue&&feet.y<-400.) {
-        constexpr std::array lane{
-            Vec3{-12478.,-3200.,1182.},Vec3{-12800.,-3200.,1182.},Vec3{-12800.,-2100.,1182.},Vec3{-12610.,-1276.,1182.},
-            Vec3{-12610.,-947.,1080.},Vec3{-12610.,-484.,814.},Vec3{-12610.,336.,792.},Vec3{-13270.,220.,791.},
-            Vec3{-13105.,385.,792.},Vec3{-13105.,1155.,1182.},Vec3{-13105.,1870.,1182.},Vec3{-13105.,2585.,1182.},
-            Vec3{-12940.,2750.,1182.},Vec3{-12940.,3355.,1182.},Vec3{-12940.,3960.,1182.},Vec3{-13325.,4345.,1182.},
-            Vec3{-13325.,5005.,1182.},Vec3{-13280.,5600.,1182.}
-        };
-        if(auto route=walk(lane,3))return route;
+    if(map(2012)&&(npc(16)||npc(17)||upper_clue)) {
+        const auto clue=upper_clue?shield::Clue::Note:npc(16)?shield::Clue::Guard:shield::Clue::Soldier;
+        const auto from=shield::wing(feet);
+        const bool leaving=from!=clue&&shield::indoors(feet,from);
+        for(int i=0;i<(leaving?2:1);++i) {
+            // Join close to the player. Trying to skip an entire staircase
+            // wastes the sweep budget on walls before the real first turn.
+            if(auto route=walk(shield::castle(feet,clue,i!=0),shield::door(clue),true))return route;
+        }
+        if(leaving)for(bool other:{false,true}) {
+            const auto lane=shield::leave_room(from,other);
+            if(auto route=walk(lane,shield::door(from),true);route&&!route->activation_reached)return route;
+        }
     }
     if(map(3040)&&gate(1)) {
         constexpr std::array lane{
@@ -364,7 +312,51 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
         };
         if(auto route=walk(lane))return route;
     }
+    if(map(3040)&&gate(6)) {
+        constexpr std::array lane{
+            Vec3{4800.,10330.,-398.},Vec3{4800.,9970.,-398.},Vec3{5070.,9700.,-398.},Vec3{5070.,8880.,-398.},
+            Vec3{5250.,8700.,-398.},Vec3{5800.,8700.,-241.},Vec3{6390.,8700.,-44.}
+        };
+        if(auto route=walk(lane))return route;
+    }
+    if(map(3040)&&quest&&id==16&&is(target,L"/Script/mucha.CPP_MapGimmick_SavePoint")) {
+        constexpr std::array lane{
+            Vec3{4300.,2600.,402.},Vec3{4740.,2600.,402.},Vec3{5125.,2215.,402.},Vec3{5125.,1500.,402.},
+            Vec3{5125.,760.,402.},Vec3{5125.,20.,402.},Vec3{5125.,-660.,402.},Vec3{5125.,-1030.,402.},
+            Vec3{5675.,-1580.,402.},Vec3{6225.,-2130.,402.},Vec3{6225.,-2240.,402.},Vec3{6170.,-2295.,402.},
+            Vec3{5555.,-2295.,211.},Vec3{4905.,-2295.,2.},Vec3{4850.,-2240.,2.},Vec3{4850.,-2130.,1.},
+            Vec3{4850.,-1510.,-205.},Vec3{4850.,-920.,-398.},Vec3{4850.,-865.,-398.},Vec3{4300.,-315.,-398.},
+            Vec3{4245.,-260.,-390.},Vec3{3640.,-260.,-194.},Vec3{3035.,-260.,2.},Vec3{2320.,-260.,2.},
+            Vec3{1605.,-260.,2.},Vec3{1385.,-480.,2.}
+        };
+        if(auto route=walk(lane,0,true))return route;
+    }
+    if(map(3040)&&gate(12)) {
+        constexpr std::array lane{
+            Vec3{10550.,0.,-1598.},Vec3{9870.,0.,-1598.},Vec3{9190.,0.,-1598.},Vec3{8510.,0.,-1598.},
+            Vec3{7760.,0.,-1598.},Vec3{7760.,305.,-1598.},Vec3{7760.,885.,-1413.},Vec3{7760.,1405.,-1240.},
+            Vec3{7810.,1455.,-1223.}
+        };
+        if(auto route=walk(lane))return route;
+    }
     if(map(3040)&&npc(0)) {
+        // The repaired plank is parallel to the collapsed bridge. Line up
+        // before the narrow span. Approach the talk box between the knights.
+        constexpr std::array plank{
+            Vec3{5300.,8700.,-398.},Vec3{4920.,8940.,-398.},Vec3{4800.,9290.,-398.},Vec3{4800.,9940.,-398.},
+            Vec3{4800.,10340.,-398.},Vec3{4800.,11040.,-398.},Vec3{4800.,11225.,-398.},Vec3{5210.,11490.,-398.},
+            Vec3{5660.,11940.,-398.},Vec3{6110.,12390.,-398.},Vec3{6460.,12720.,-398.},
+            Vec3{7150.,12720.,-398.},Vec3{7710.,12720.,-398.},Vec3{7950.,12720.,-398.},Vec3{8010.,12740.,-398.}
+        };
+        if(feet.x>8120.) {
+            constexpr std::array far_bank{
+                Vec3{11400.,12400.,-398.},Vec3{11400.,12840.,-398.},Vec3{11015.,13225.,-398.},
+                Vec3{10300.,13225.,-398.},Vec3{9600.,13225.,-398.},Vec3{8900.,13225.,-398.},Vec3{8595.,13225.,-398.},
+                Vec3{8100.,12730.,-398.},Vec3{8010.,12740.,-398.}
+            };
+            if(auto route=walk(far_bank,0,true))return route;
+        }
+        if(auto route=walk(plank,0,true))return route;
         constexpr std::array lane{
             Vec3{5300.,8700.,-398.},Vec3{5300.,8970.,-398.},Vec3{5210.,9060.,-398.},Vec3{5210.,9690.,-398.},
             Vec3{5210.,10320.,-398.},Vec3{5210.,10950.,-399.},Vec3{5210.,11490.,-398.},Vec3{5660.,11940.,-398.},
