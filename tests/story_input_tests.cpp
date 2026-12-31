@@ -10,6 +10,8 @@
 #include "../src/ChapterFourStory.hpp"
 #include "../src/ChapterFiveLibrary.hpp"
 #include "../src/PickupRoutes.hpp"
+#include "../src/ForestPath.hpp"
+#include "../src/MawTrail.hpp"
 #include "../src/FieldLinks.hpp"
 #include "../src/LocalWalk.hpp"
 #include "../src/ChapterFiveStory.hpp"
@@ -1375,6 +1377,66 @@ void kol_uses_the_current_objective_and_room() {
         !kol_story_leg(1150,2,path_points,Vec3{-2920.84,25603.10,102.15}),
         "the house route requires the matching location and a visible Kol objective");
 }
+void maw_barriers_in_trail_order() {
+    using K=PickupStep::Kind;
+    const Vec3 spawn{3483,-16050,-398},save{3221,-14657,-698},lower{3400,-12016,-1198};
+    const Vec3 first{200,-14150,76},second{-250,-8947,573},shard{-1827,-5745,11};
+    const Vec3 exit{1388,5700,1315},monster{-2502,-5555,100};
+    const auto both=[](int){return true;};
+    const auto upper=[](int i){return i==1;};
+    const auto cleared=[](int){return false;};
+    for(auto from:{spawn,save}) {
+        for(auto goal:{first,second,shard,monster,exit}) {
+            const auto step=pickups::maw_step(from,goal,both);
+            require(step.kind==K::Monster&&step.id==0&&step.map==3010,"the first active barrier on the way out of the entrance");
+            require(pickups::maw_step(from,goal,cleared).kind==K::Direct,"cleared encounters never block the path");
+        }
+        for(auto goal:{first,second})require(pickups::maw_step(from,goal,upper).kind==K::Direct,
+            "both chests on the middle trail are reachable after the first battle");
+    }
+    for(auto from:{lower,first,second})for(auto goal:{shard,exit,Vec3{-1256,-2166,418}}) {
+        const auto step=pickups::maw_step(from,goal,upper);
+        require(step.kind==K::Monster&&step.id==1,"first chest spur joins the upper approach without backtracking");
+    }
+    require(pickups::maw_step(spawn,save,both).kind==K::Direct&&
+            pickups::maw_step(first,second,both).kind==K::Direct&&
+            pickups::maw_step(shard,exit,both).kind==K::Direct,"same-section targets stay direct");
+}
+void maw_trail_branches() {
+    using enum maw_trail::Stop;
+    using maw_trail::turns;
+    const Vec3 spawn{3483,-16050,-398},save{3221,-14657,-698};
+    for(const auto stop:{Chest6,Chest2,Chest1,Chest5,Chest12,Chest10,Chest0,Shard,UpperSave,Island}) {
+        const auto lane=turns(spawn,stop);
+        const auto via_save=turns(save,stop);
+        require(!lane.empty()&&!via_save.empty()&&via_save.back().x==lane.back().x,"both starts reach each cave branch");
+        const auto back=turns(lane.back(),Entrance);
+        require(!back.empty()&&back.back().y<-17000.,"turn back to the cave exit from each branch");
+        bool lower=false,upper=false;
+        for(auto p:lane) {
+            lower|=p.x>4000.&&p.y>=-12650.;
+            upper|=p.y>=-5895.;
+        }
+        require(lower&&upper==(stop!=Chest6&&stop!=Chest2),"each branch uses only the necessary crossings");
+    }
+    require(turns({10000,10000,2000},Island).empty(),"do not start a surveyed walk outside the cave trail");
+}
+void forest_path_branches() {
+    using enum forest_path::Stop;
+    using forest_path::turns;
+    const auto south=turns({-2356,-36691,2},SouthChest);
+    const auto north=turns({-5597,43164,102},NorthChest);
+    const auto save=turns({-5853,43164,102},NorthSave);
+    require(!south.empty()&&south.back().x==235&&south.back().y==-32000,"south chest by the west branch");
+    require(!north.empty()&&north.back().x==1004&&north.back().y==37387,"north chest via the east fork");
+    require(!save.empty()&&save.back().y==41204&&save.size()<north.size(),"stop at the save point before the fork");
+    require(turns(south.back(),NorthChest).empty()&&turns(north.back(),SouthChest).empty(),
+        "never walk between disconnected sections");
+    require(pickups::between(3271,south.back(),north.back()).id==0&&
+            pickups::between(3271,north.back(),south.back()).id==3,"the first step to a distant chest is the local passage");
+    for(auto dest:{ToNorth,Entrance,SouthSave,SouthShard})require(!turns(south.back(),dest).empty(),"south chest return");
+    for(auto dest:{ToSouth,NorthExit,NorthSave,NorthShard})require(!turns(north.back(),dest).empty(),"north chest return");
+}
 void shield_clues_from_both_wings() {
     using enum shield::Clue;
     const Vec3 guard{-11473.74,-3004.71,1182.15},soldier{-13522.79,-6909.47,402.15},note{-11033.,6275.,1182.};
@@ -1535,10 +1597,13 @@ int main() {
             factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
 
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,58> tests{{
+    const std::array<std::pair<const char*,void(*)()>,61> tests{{
         {"journal_goal_maps",journal_goal_maps},
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
+        {"maw_barriers_in_trail_order",maw_barriers_in_trail_order},
+        {"maw_trail_branches",maw_trail_branches},
+        {"forest_path_branches",forest_path_branches},
         {"shield_clues_from_both_wings",shield_clues_from_both_wings},
         {"shield_ruins_banks_and_floors",shield_ruins_banks_and_floors},
         {"kolobos_story_follows_the_current_room_and_bridge_state",kolobos_story_follows_the_current_room_and_bridge_state},

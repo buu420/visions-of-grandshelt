@@ -10,6 +10,23 @@ using enum PickupStep::Kind;
 inline PickupStep gate(int id,int point,int door=-1) {return {Passage,id,point,door};}
 inline PickupStep ladder(int id,bool down=false) {return {Ladder,id,down?1:0};}
 inline PickupStep lift(int id,int height,int call=-1) {return {Lift,id,height,call};}
+// The middle trail in Dragon's Maw doubles back to the west of the
+// entrance. Its first chest is south of the lower barrier, but the only
+// way there crosses that barrier. The upper trail spans the full width.
+inline int maw_section(Vec3 p) {
+    if(p.y>=-5895.)return 2;
+    return p.x>2600.&&p.y<-12650.?0:1;
+}
+template<class Blocked>
+PickupStep maw_step(Vec3 feet,Vec3 goal,Blocked blocked) {
+    const int from=maw_section(feet),to=maw_section(goal);
+    // A monster can only stop travel to the next section while its
+    // matching collision volume is enabled. Never send the player back
+    // to a fight on a section they already passed.
+    for(int i=from;i<to;++i)
+        if(blocked(i))return {Monster,i,0,-1,3010};
+    return {};
+}
 // Mt. Thunderclap's middle ledge lies above the main trail. Its ladders
 // can only be lowered from the landing at the top. Area 3 is the high trail.
 enum class Trail { Main, Middle, High };

@@ -8,6 +8,8 @@
 #include "QuestApproaches.hpp"
 #include "ShieldRoutes.hpp"
 #include "PickupRoutes.hpp"
+#include "ForestPath.hpp"
+#include "MawTrail.hpp"
 #include "SanctissimusSections.hpp"
 #include "FieldLinks.hpp"
 #include "LocalWalk.hpp"
@@ -8544,13 +8546,8 @@ std::optional<NativeRoute> route_snapshot(UObject* pawn,UObject* target,Vec3 des
         return native;
     }
     if(reason&&dragons_maw(world)&&!is(target,L"/Script/mucha.CPP_MapUnit_NPC")) {
-        for(int index:{0,1}) {
-            const auto gate=maw_gate(world,index);
-            if(gate&&(start->y-gate->center.y)*(destination.y-gate->center.y)<0.) {
-                *reason="A monster blocks the passage. Choose People to approach it.";
-                break;
-            }
-        }
+        if(pickups::maw_step(*start,destination,[&](int i){return maw_gate(world,i).has_value();}).kind==PickupStep::Kind::Monster)
+            *reason="A monster blocks the passage. Choose People to approach it.";
     }
     // On compact station platforms and dungeon landings a pickup can
     // sit beyond the mesh. Reuse the bounded room walk only if every
@@ -9214,7 +9211,7 @@ std::optional<NativeMapMarker> next_pickup_stop(UObject* pawn,UObject* actor,con
     auto* world=actor_world(pawn);
     if(!dragons_maw(world)||actor_world(actor)!=world||!maw_gate(world,step.id))return {};
     // Approach only an encounter that People can actually list. The player
-    // chooses whether to fight and can request the shard again afterwards.
+    // chooses whether to fight and can request the target again afterwards.
     for(const auto& target:capture_area_targets(pawn)) {
         if(is(target.actor,L"/Script/mucha.CPP_MapUnit_NPC")&&
            read<int>(target.actor,L"m_MapUnitId")==10085+step.id)
@@ -9229,6 +9226,14 @@ PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard,Vec3 goal) {
     const auto id=read<int>(actor,L"m_UniqueId");
     if(!feet||!here||here->map==1000)return {};
     const bool chest=is(actor,L"/Script/mucha.CPP_MapGimmick_TreasureBox");
+    if(here->map==3010&&dragons_maw(actor_world(pawn))) {
+        const auto step=pickups::maw_step(*feet,goal,[&](int i){return maw_gate(actor_world(pawn),i).has_value();});
+        // A selected encounter is already its own stop. If the other
+        // monster stands in the way, keep the selection and lead to it first.
+        if(step.kind==PickupStep::Kind::Monster&&is(actor,L"/Script/mucha.CPP_MapUnit_NPC")&&
+           read<int>(actor,L"m_MapUnitId")==10085+step.id)return {};
+        return step;
+    }
     if(here->map==3050&&id&&(shard||chest)) {
         if((shard&&(*id==21||*id==22||*id==23))||(chest&&*id==26)) {
             const auto trail=*id==22?pickups::Trail::Main:*id==23?pickups::Trail::High:pickups::Trail::Middle;
@@ -9277,20 +9282,13 @@ PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard,Vec3 goal) {
     // ladder leads to a different ledge.
     if(here->map==3060&&id==29&&is(actor,L"/Script/mucha.CPP_MapGimmick_SavePoint")&&
        feet->y>11100.&&feet->z>650.)return {};
-    if(step.kind==PickupStep::Kind::Direct&&(!shard||here->map!=3010))
+    if(step.kind==PickupStep::Kind::Direct)
         return connected_field_step(pawn,actor,here->map,*feet,goal);
     step.map=here->map;
     if(shard&&here->map==3070&&id==59&&wind_entrance_pickup_ready(pawn,actor))return {};
     if(shard&&here->map==3080&&id==39&&step.kind==PickupStep::Kind::Ladder&&!resolve_pickup_step(pawn,actor,step)) {
         step=pickups::gate(0,1);
         step.map=here->map;
-    }
-    if(here->map==3010&&shard&&id==4) {
-        for(int index:{0,1}) {
-            const auto gate=maw_gate(actor_world(pawn),index);
-            if(gate&&(feet->y-gate->center.y)*(goal.y-gate->center.y)<0.)
-                return {PickupStep::Kind::Monster,index,0,-1,3010};
-        }
     }
     return step;
 }

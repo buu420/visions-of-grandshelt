@@ -109,7 +109,11 @@ In **Sian**, open the inn door yourself and restart guidance to walk through it.
 
 For a chest or another visible object on a different level, listen for **Next stop**. Use the ladder, passage or elevator yourself, then request guidance again. After collecting an item, choose an exit under **Exits, doors and ladders** or a save point under **Save points**. On Mt. Reizan, the lower chest is down a ladder. The Resonance Stone chest is on the upper path.
 
-In **Dragon’s Maw**, check **People** for the monster at the entrance ramp and the one at the upper passage. If a monster blocks the passage, approach it and start the encounter yourself. Check Tablet Shards again after the fight. In the Wind Shrine, call the first elevator down when prompted.
+In **Dragon’s Maw**, select a chest, shard or exit. If a monster blocks the trail, follow guidance to the named monster and start the fight yourself. Select your target again after the battle. Both monsters also appear in **People** while active.
+
+In **Forest Path**, guidance to a target in the other section leads to **Passage within Forest Path** first. Select your target again after crossing.
+
+In the Wind Shrine, call the first elevator down when prompted.
 
 **Side Quests** keeps the objective marked **Tracked** in the game's Journal available when you leave the area or lose sight of its marker. Use the category and target controls to review the objective. Press F8 for directions, Delete for the beacon, or Right Shift+Delete for auto-walk. When the game identifies a reachable destination, guidance leads you to the next exit. Use the game's interaction button if prompted. Guidance checks the objective again after you cross and picks up the local marker when available.
 

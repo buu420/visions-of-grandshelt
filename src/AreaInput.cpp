@@ -1858,7 +1858,14 @@ std::optional<ActivationBox> capture_interaction_box(UObject* actor,UObject* paw
         return player_overlap(object_value(actor,L"m_pEventTriggerBox",2448));
     if(native_kind(actor,AreaKind::SavePoint))
         return player_overlap(object_value(actor,L"m_pRootBoxComponent",760));
-    if(native_kind(actor,AreaKind::TreasureChest)||mitra_passage_door(actor))
+    if(native_kind(actor,AreaKind::TreasureChest)) {
+        // The chest on the upper spur in Dragon's Maw pitches 15 degrees
+        // and rolls 3. Use only the inset volume inside its actual prompt.
+        const bool slope=read<int>(actor,L"m_UniqueId",808)==1&&
+            path(actor_world(actor))==L"/Game/Map/Dng/01Gra/01Gra_41/Dng_01Gra_41_PL.Dng_01Gra_41_PL";
+        return owned_navigation_box(actor,object_value(actor,L"m_pRootBoxComponent",760),slope?18.01:0.);
+    }
+    if(mitra_passage_door(actor))
         return owned_navigation_box(actor,object_value(actor,L"m_pRootBoxComponent",760));
     if(native_kind(actor,AreaKind::Door))
         return player_overlap(object_value(actor,L"m_pRootBoxComponent",760));
