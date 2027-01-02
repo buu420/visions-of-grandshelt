@@ -37,6 +37,8 @@ Use the game's interaction button when Story guides you to a door, switch or per
 
 The mod follows the game's Text Language setting. French, German, Spanish (Spain), Japanese, Korean, Simplified Chinese and Traditional Chinese use the screen reader for displayed subtitles and audio descriptions. English audio descriptions use recordings.
 
+Version 0.2.126 adds landmark names and intermediate stops for **Tablet Shards** in **Wind Shrine** and the **Cave of Waters** and improves routes in ten other areas. See the [Tablet Shard navigation notes](docs/release-notes-0.2.126.md).
+
 Version 0.2.125 improves chest and save point routes in **Dragon’s Maw** and **Forest Path**. If a monster blocks the trail in Dragon’s Maw, guidance names it as your next stop. See the [navigation notes](docs/release-notes-0.2.125.md).
 
 Version 0.2.124 adds routes between the three castle clues and around the broken bridge in **The Shield of the Weak**. See the [quest navigation notes](docs/release-notes-0.2.124.md).

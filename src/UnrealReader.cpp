@@ -7,7 +7,7 @@
 #include "TravelCatalog.hpp"
 #include "QuestApproaches.hpp"
 #include "ShieldRoutes.hpp"
-#include "PickupRoutes.hpp"
+#include "ShardRoutes.hpp"
 #include "ForestPath.hpp"
 #include "MawTrail.hpp"
 #include "SanctissimusSections.hpp"
@@ -8107,7 +8107,9 @@ std::optional<NativeRoute> route_on_mesh(UObject* p,UObject* target,Vec3 destina
             }
         }
     }
-    if(!boarding&&!approach&&checked_prop&&interaction&&sweep&&actor_world(target)==world) {
+    // A rider keeps their offset on the travelling lift. A shard on the
+    // next walkway needs the same checked dismount as a lift call button.
+    if(!boarding&&!approach&&(checked_prop||(shard&&wind_shrine_world(world)))&&interaction&&sweep&&actor_world(target)==world) {
         approach=wind_lift_landing_route(*sweep,library,mesh,*start,*interaction,destination.z,*scale,log_query);
         if(approach&&log_query)log("NAV collision-proven lift landing and onward route target="+utf8(path(target)));
     }
@@ -9270,7 +9272,9 @@ PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard,Vec3 goal) {
         }
         return {};
     }
-    auto step=id&&(shard||chest)?pickups::toward(here->map,*id,shard,*feet):PickupStep{};
+    auto step=shard&&id?pickups::shard_link(here->map,*id,here->area,*feet):PickupStep{};
+    if(step.kind==PickupStep::Kind::Direct&&id&&(shard||chest))
+        step=pickups::toward(here->map,*id,shard,*feet);
     if(here->map==3190&&!shard&&!chest&&!is(actor,L"/Script/mucha.CPP_MapGimmickLadder")) {
         using namespace chapter_five::library;
         step=pickups::library_route(*feet,floor_at(goal),ledge_above_save(goal));
@@ -9285,7 +9289,17 @@ PickupStep pickup_step_for(UObject* pawn,UObject* actor,bool shard,Vec3 goal) {
     if(step.kind==PickupStep::Kind::Direct)
         return connected_field_step(pawn,actor,here->map,*feet,goal);
     step.map=here->map;
-    if(shard&&here->map==3070&&id==59&&wind_entrance_pickup_ready(pawn,actor))return {};
+    if(shard&&here->map==3070&&id==59&&feet->z<1150.&&wind_entrance_pickup_ready(pawn,actor))return {};
+    if(step.kind==PickupStep::Kind::TowerDoor&&!resolve_pickup_step(pawn,actor,step))return {};
+    if(step.kind==PickupStep::Kind::Bridge&&step.id==6&&!resolve_pickup_step(pawn,actor,step))return {};
+    if(here->map==3220&&step.kind==PickupStep::Kind::Door&&!resolve_pickup_step(pawn,actor,step))
+        return {PickupStep::Kind::Passage,8,2,-1,3220};
+    if(here->map==3150&&step.kind==PickupStep::Kind::Door&&!resolve_pickup_step(pawn,actor,step))return {};
+    if(here->map==3130&&step.kind==PickupStep::Kind::Switch&&!resolve_pickup_step(pawn,actor,step))return {};
+    if(here->map==3080&&step.kind==PickupStep::Kind::Boat&&(step.id==44||step.id==48)) {
+        PickupStep raise{PickupStep::Kind::Switch,step.id==44?36:35,0,-1,3080};
+        if(resolve_pickup_step(pawn,actor,raise))return raise;
+    }
     if(shard&&here->map==3080&&id==39&&step.kind==PickupStep::Kind::Ladder&&!resolve_pickup_step(pawn,actor,step)) {
         step=pickups::gate(0,1);
         step.map=here->map;

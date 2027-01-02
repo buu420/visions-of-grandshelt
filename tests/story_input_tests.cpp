@@ -9,7 +9,7 @@
 #include "../src/ChapterThreeShrineBridges.hpp"
 #include "../src/ChapterFourStory.hpp"
 #include "../src/ChapterFiveLibrary.hpp"
-#include "../src/PickupRoutes.hpp"
+#include "../src/ShardRoutes.hpp"
 #include "../src/ForestPath.hpp"
 #include "../src/MawTrail.hpp"
 #include "../src/FieldLinks.hpp"
@@ -96,6 +96,59 @@ void mysidia_story_requires_the_current_phase_and_goal() {
     require(inside_tower_entrance({-1200.,0.,146.768})&&!inside_tower_entrance(tower_entrance_landing)&&
             !inside_tower_entrance({-1200.,0.,4586.367}),
         "the tower doorway is used only until the player reaches the bottom of the ramp");
+}
+void shard_routes_follow_current_landings_and_visits() {
+    using K=PickupStep::Kind;
+    const auto expect=[](int map,int shard,int area,Vec3 feet,K kind,int id,int point=0) {
+        const auto s=pickups::shard_link(map,shard,area,feet);
+        require(s.kind==kind&&s.id==id&&s.point==point,"shard should use the next stop on the current floor");
+    };
+    for(int id:{60,61}) {
+        expect(3070,id,0,{7600,37600,806},K::Lift,71,802);
+        expect(3070,id,3,{7200,37000,2813},K::Lift,69,2800);
+        expect(3070,id,3,{10030,39800,3203},K::Lift,72,3194);
+        expect(3070,id,1,{12650,37000,1213},K::Lift,70,1592);
+    }
+    expect(3070,60,1,{13730,41000,2410},K::Direct,0);
+    expect(3070,61,1,{13730,41000,2410},K::Lift,68,1992);
+    expect(3070,61,5,{9800,40200,1209},K::Direct,0);
+    expect(3080,40,1,{20,11200,2},K::Passage,11,2);
+    expect(3080,38,7,{1650,-9400,1100},K::Ladder,2,1);
+    expect(3080,39,8,{800,39255,2},K::Boat,48);
+    expect(2130,18,0,{9920,0,402},K::Warp,14,1);
+    expect(2130,17,3,{18300,1230,5050},K::Warp,14,2);
+    expect(2130,18,3,{18300,1230,5050},K::Direct,0);
+    for(int id:{6,7,8}) {
+        expect(3030,id,0,{-6500,0,2},K::TowerDoor,12);
+        expect(3030,id,0,{-4800,0,2},K::Direct,0);
+    }
+    expect(3040,14,0,{0,0,2},K::Bridge,1);
+    expect(3040,15,0,{0,0,2},K::Passage,1,1);
+    expect(3040,14,0,{7650,0,-1510},K::Passage,12,2);
+    for(int id:{45,46})expect(3130,id,0,{150,1900,7},K::Passage,5,3);
+    expect(3130,45,1,{800,13700,2},K::Ladder,30);
+    expect(3130,46,1,{800,13700,2},K::Switch,38);
+    for(int id:{2,3})expect(3150,id,0,{0,0,2},K::Passage,1,2);
+    expect(3150,2,2,{0,-36800,2},K::Door,22);
+    expect(3150,3,6,{0,-70500,2},K::Door,12);
+    expect(3160,11,0,{28300,6555,402},K::Threshold,16);
+    expect(3160,11,1,{30600,3200,1182},K::Direct,0);
+    for(int id:{4,5,6,7}) {
+        expect(3200,id,0,{-1200,0,147},K::TowerDoor,12);
+        expect(3200,id,0,{1030,0,152},K::Direct,0);
+    }
+    expect(3211,3,0,{24,-15550,2},K::Passage,8,6005);
+    expect(3211,4,0,{24,-15550,2},K::CampExit,1,3213);
+    expect(3211,4,7,{-2500,77850,102},K::Direct,0);
+    expect(3220,35,0,{0,0,32},K::Passage,10,3);
+    expect(3220,34,0,{0,0,32},K::Passage,1,1);
+    expect(3220,36,3,{1500,-8800,2},K::Warp,18);
+    expect(3220,35,7,{1350,5350,18},K::Warp,11);
+    expect(3220,35,7,{1450,7530,-150},K::Ladder,21);
+    expect(3220,35,8,{425,8243,1540},K::Direct,0);
+    expect(3220,36,0,{0,0,std::numeric_limits<double>::quiet_NaN()},K::Direct,0);
+    expect(3070,60,-1,{7600,37600,806},K::Direct,0);
+    expect(3250,82,7,{1218,57546,1502},K::Direct,0);
 }
 void field_links_follow_reachable_landings_in_both_directions() {
     // Only complete walks can be returned. The direct approach is blocked
@@ -1597,7 +1650,7 @@ int main() {
             factory_warp({16619,-4900,782})==13,"closest lower terrace teleport");
 
     int failures=0;
-    const std::array<std::pair<const char*,void(*)()>,61> tests{{
+    const std::array<std::pair<const char*,void(*)()>,62> tests{{
         {"journal_goal_maps",journal_goal_maps},
         {"siren_story_follows_the_door_ascent_and_return",siren_story_follows_the_door_ascent_and_return},
         {"thunderclap_crossing_uses_the_current_mountain_objective",thunderclap_crossing_uses_the_current_mountain_objective},
@@ -1610,6 +1663,7 @@ int main() {
         {"kolobos_handoff_uses_the_next_displayed_goal",kolobos_handoff_uses_the_next_displayed_goal},
         {"kol_uses_the_current_objective_and_room",kol_uses_the_current_objective_and_room},
         {"burning_castle_uses_the_current_floor_and_rescue_objective",burning_castle_uses_the_current_floor_and_rescue_objective},
+        {"shard_routes_follow_current_landings_and_visits",shard_routes_follow_current_landings_and_visits},
         {"field_links_follow_reachable_landings_in_both_directions",field_links_follow_reachable_landings_in_both_directions},
         {"pickup_routes_use_the_current_floor_and_live_next_stop",pickup_routes_use_the_current_floor_and_live_next_stop},
         {"library_story_routes_from_the_current_floor_to_an_unfinished_tome",library_story_routes_from_the_current_floor_to_an_unfinished_tome},

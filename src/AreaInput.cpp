@@ -1101,11 +1101,22 @@ std::vector<AreaTarget> scan(UObject* pawn,const std::string* only,const StorySp
             if(const auto floor=pickup_floor(read<int>(actor,L"m_UniqueId",808).value_or(-1),kind==AreaKind::FieldItem))
                 if(const auto* location=pickup_location(*floor))label=trf("{0}. {1}",{label,tr(location)});
         }
+        const bool shard=kind==AreaKind::FieldItem&&actor->GetClassPrivate()->GetNamePrivate().ToString()==L"BP_MapGimmick_FieldItem_Medal_C";
+        if(shard) {
+            // Several rows can have exactly the same distance and first
+            // stop. Keep the landmark tied to the original live pickup.
+            const int number=read<int>(actor,L"m_UniqueId",808).value_or(-1);
+            const char* place=nullptr;
+            if(map.current_map()==3070)
+                place=number==59?"Entrance pillar":number==60?"Stairs before the west lift":number==61?"Summit elevator landing":nullptr;
+            if(map.current_map()==3080)
+                place=number==38?"First pool, far bank":number==39?"Waterfall by the save point":number==40?"Ladders toward Lake Dorr":nullptr;
+            if(place)label=trf("{0}. {1}",{label,tr(place)});
+        }
         const auto distance=std::hypot(position->x-origin->x,position->y-origin->y,position->z-origin->z);
         result.push_back({{std::move(id),std::move(label),interactable?tr("Interaction available"):std::string{},true,interactable},
             actor,distance,category,info.type,*position,
-            kind==AreaKind::FieldItem&&actor->GetClassPrivate()->GetNamePrivate().ToString()==L"BP_MapGimmick_FieldItem_Medal_C",
-            town&&town->map==3290});
+            shard,town&&town->map==3290});
     };
     const auto layout=unknown("native layout differs from the audited build");
     for(auto* actor:native.units) {
@@ -1452,6 +1463,10 @@ bool chapter_four_story_door(UObject* actor) {
     const auto name=path(actor);
     return (id==13&&name==L"/Game/Map/Town/06Zol/06Zol_21/GD/Town_06Zol_21_01_GD.Town_06Zol_21_01_GD:"
             L"PersistentLevel.BP_MapGimmick_Object_Door_Single003_C_1")||
+        (id==22&&name==L"/Game/Map/Dng/06Zol/06Zol_43/GD/Dng_06Zol_43_01_GD.Dng_06Zol_43_01_GD:"
+            L"PersistentLevel.BP_MapGimmick_Object_Door_Single_Slid_004_C_9")||
+        (id==12&&name==L"/Game/Map/Dng/06Zol/06Zol_43/GD/Dng_06Zol_43_01_GD.Dng_06Zol_43_01_GD:"
+            L"PersistentLevel.BP_MapGimmick_Object_Door_Single_Slid_004_C_11")||
         (id==8&&name==L"/Game/Map/Dng/06Zol/06Zol_43/GD/Dng_06Zol_43_01_GD.Dng_06Zol_43_01_GD:"
             L"PersistentLevel.BP_MapGimmick_Object_Door_Single_Slid_005_C_1")||
         (id==21&&name==L"/Game/Map/Dng/06Zol/06Zol_44/GD/Dng_06Zol_44_01_GD.Dng_06Zol_44_01_GD:"

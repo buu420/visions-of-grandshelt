@@ -4037,18 +4037,164 @@ std::optional<NativeMapMarker> resolve_pickup_step(UObject* pawn,UObject* pickup
     const auto mark=[](UObject* actor,Vec3 location,std::string label) {
         return NativeMapMarker{utf8(path(actor)),std::move(label),actor,location};
     };
-    if(step.kind==Passage) {
-        if(step.other>=0) {
+    if(step.kind==CampExit) {
+        const auto manager=world_scoped(L"CPP_MapManager",world);
+        if(*map!=3211||manager.ambiguous)return {};
+        const auto gate=active_story_gate(pawn,world,manager.object,step.id,step.id==1?3210:3212,step.point);
+        if(!gate)return {};
+        return mark(gate->actor,gate->position,tr(step.id==1?
+            "Return to the gate. The shard is in the camp on the second visit":
+            "Return to the junction. The shard is in the tent on the first visit"));
+    }
+    if(step.kind==Bridge) {
+        if(*map!=3040)return {};
+        const bool down=story_progress_flag(111)==true&&story_progress_flag(112)==false;
+        if(down&&step.id==1) {
             const auto reg=registered_story_gimmicks(world);
-            auto* door=registered_gimmick(reg,world,step.other,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+            auto* save=registered_gimmick(reg,world,16,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+            auto* lower=registered_gimmick(reg,world,11,L"/Script/mucha.CPP_MapGimmick_SavePoint");
+            if(story_actor_available(pawn,save))
+                if(const auto box=capture_interaction_box(save,pawn))
+                    return mark(save,box->center,tr(linked_return_save(lower,save)&&bool_getter(save,L"CanTeleprot")==true?
+                        "Broken bridge. Use Teleport at the save point to reach the lower hall":
+                        "Broken bridge. Check the entrance save point. Teleport is unconfirmed"));
+            return {};
+        }
+        if(!down&&step.id==6) {
+            const auto registry=registered_story_gimmicks(world);
+            auto* crossing=registered_gimmick(registry,world,13,L"/Script/mucha.CPP_MapGimmick_EventTrigger");
+            if(const auto point=active_story_trigger(pawn,crossing,"C01_ColobosBridge_Trigger"))
+                return mark(crossing,*point,tr("Kolobos Ruins bridge"));
+            return {};
+        }
+        const auto manager=world_scoped(L"CPP_MapManager",world);
+        if(manager.ambiguous)return {};
+        const auto gate=active_story_gate(pawn,world,manager.object,step.id,3040,step.id==1?1:200);
+        if(!gate)return {};
+        return mark(gate->actor,gate->position,tr(down?"Broken bridge. Return to the entrance save point":"Passage through Kolobos Ruins"));
+    }
+    if(step.kind==Threshold) {
+        if(*map!=3160||step.id!=16)return {};
+        const auto reg=registered_story_gimmicks(world);
+        auto* door=registered_gimmick(reg,world,16,L"/Script/mucha.CPP_MapGimmick_Trigger_DoorBase");
+        if(const auto box=capture_swing_door_trigger(pawn,door))
+            return mark(door,box->center,tr("First door on the right past the stairs"));
+        return {};
+    }
+    if(step.kind==TowerDoor) {
+        const auto reg=registered_story_gimmicks(world);
+        auto* door=registered_gimmick(reg,world,12,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+        if(!door||!story_actor_available(pawn,door))return {};
+        if(*map==3030&&siren_tower_door_open(door)==false) {
+            if(const auto box=capture_interaction_box(door,pawn))return mark(door,box->center,tr("Tower door"));
+        }
+        if(*map==3200&&path(door)==L"/Game/Map/Dng/07Mys/07Mys_43/GD/Dng_07Mys_43_01_GD.Dng_07Mys_43_01_GD:PersistentLevel.BP_MapGimmick_Object_Door006_C_1") {
+            if(const auto box=capture_interaction_box(door,pawn))return mark(door,box->center,tr("Tower door"));
+            return mark(door,chapter_five::tower_entrance_landing,tr("Tower entrance doorway"));
+        }
+        return {};
+    }
+    if(step.kind==Warp) {
+        const auto reg=registered_story_gimmicks(world);
+        auto* pad=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Warp");
+        if(*map==2130) {
+            if(const auto box=capture_mysidia_warp(pawn,pad,step.point==1))
+                return mark(pad,box->center,tr(step.point==1?"Portal to upper Mysidia":"Portal to lower Mysidia"));
+        }
+        if(*map==3220&&step.id==17) {
+            // The center portal only works once all three panels are on.
+            for(const auto id:{28,30,29}) {
+                auto* panel=registered_gimmick(reg,world,id,L"/Script/mucha.CPP_MapGimmick_Switch");
+                if(!panel)return {};
+                const auto on=bool_getter(panel,L"IsSwitchPressed");
+                if(!on)return {};
+                if(*on)continue;
+                const auto field=capture_field_location(pawn);
+                const auto feet=getter<Vec3>(pawn,L"GetNavAgentLocation");
+                if(!field||!feet)return {};
+                const auto place=chapter_six_lab::locate(field->area,*feet);
+                if(id==29&&place!=chapter_six_lab::Place::FencedConsole) {
+                    const bool high=place==chapter_six_lab::Place::ContainerShelf;
+                    return resolve_pickup_step(pawn,pickup,{Ladder,high?2:3,high?1:0,-1,3220});
+                }
+                if(story_actor_available(pawn,panel)&&read<unsigned char>(panel,L"m_CanPressed",1112)==1)
+                    if(const auto box=capture_interaction_box(panel,pawn))
+                        return mark(panel,box->center,tr(id==28?"West console":id==30?"Console between the containers":"Fenced console"));
+                return {};
+            }
+        }
+        if(*map==3220&&pad&&story_actor_available(pawn,pad)&&getter<unsigned char>(pad,L"GetGimmickCondition")==0)
+            if(const auto box=capture_interaction_box(pad,pawn))
+                for(const auto& leg:chapter_six_lab::legs)
+                    if(leg.kind==chapter_six_lab::Kind::Warp&&leg.unique_id==step.id)
+                        return mark(pad,box->center,tr(leg.label));
+        return {};
+    }
+    if(step.kind==Switch) {
+        const auto reg=registered_story_gimmicks(world);
+        auto* pedestal=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Switch");
+        if(!pedestal||!story_actor_available(pawn,pedestal)||getter<unsigned char>(pedestal,L"GetGimmickCondition")!=0)return {};
+        if(*map==3080&&bool_getter(pedestal,L"IsSwitchPressed")!=true)return {};
+        if(*map==3130) {
+            if(bool_getter(pedestal,L"CanPressed")!=true)return {};
+            if(step.id==38) {
+                auto* bridge=registered_gimmick(reg,world,57,L"/Script/mucha.CPP_MapGimmick_Floor");
+                const auto deck=tracked_actor_position(bridge);
+                if(!deck||(std::hypot(deck->x-2350.,deck->y-9700.,deck->z-700.)<10.&&story_blocker_open(world,reg,19)))return {};
+            }
+        }
+        if(const auto box=capture_interaction_box(pedestal,pawn))
+            return mark(pedestal,box->center,tr(*map==3080?"Water-level pedestal. Raise the water":
+                step.id==36?"Left rotation pedestal":"Pedestal on the west ramp"));
+        return {};
+    }
+    if(step.kind==Passage) {
+        // A shard in the east wing still needs the west wing card if
+        // the player has not opened either door. Use the active pickup
+        // and key checks. Never infer ownership from the chapter.
+        int entrance=step.id,point=step.point,door_id=step.other;
+        if(*map==3220) {
+            const auto reg=registered_story_gimmicks(world);
+            const auto card=[&](int door,int item)->std::optional<bool> {
+                auto* actor=registered_gimmick(reg,world,door,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+                if(!actor||!path(actor).starts_with(chapter_six_lab::gd_path))return {};
+                const auto ids=copied_array<int>(actor,L"m_KeyItemList",1040,8);
+                if(!ids||ids->size()!=1||ids->front()!=item||read<unsigned char>(actor,L"m_CheckUseKeyItem",1032)!=1)return {};
+                return bool_getter(actor,L"IsHaveKeyItems");
+            };
+            if((entrance==10||entrance==8)&&card(42,20010)==false) {
+                if(entrance==10){entrance=1;point=1;door_id=41;}
+                else {entrance=9;point=11;}
+            }
+            if(door_id==41&&card(41,20009)==false) {
+                auto* item=registered_gimmick(reg,world,32,L"/Script/mucha.CPP_MapGimmick_FieldItem");
+                if(item&&read<int>(item,L"m_ItemId",1016)==20009&&bool_getter(item,L"IsOpen")==false&&
+                   story_actor_available(pawn,item))
+                    if(const auto box=capture_interaction_box(item,pawn))
+                        return mark(item,box->center,tr("Level 1 Lab Key Card"));
+                return {};
+            }
+        }
+        if(door_id>=0) {
+            const auto reg=registered_story_gimmicks(world);
+            auto* door=registered_gimmick(reg,world,door_id,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
             const auto where=tracked_actor_position(door);
-            if(door&&where&&origin->x<=where->x+45.&&story_actor_available(pawn,door))
+            if(*map==3220) {
+                const auto open=research_lab_door_open(door);
+                if(!open)return {};
+                if(!*open) {
+                    if(door&&story_actor_available(pawn,door))
+                        if(const auto box=capture_interaction_box(door,pawn))
+                            return mark(door,box->center,tr(door_id==41?"Level 1 door":"Level 2 door"));
+                    return {};
+                }
+            } else if(door&&where&&origin->x<=where->x+45.&&story_actor_available(pawn,door))
                 if(const auto prompt=capture_interaction_box(door,pawn))
                     return mark(door,prompt->center,tr(*map==2170?"Door to the inn":"Shrine door"));
         }
         const auto manager=world_scoped(L"CPP_MapManager",world);
         if(manager.ambiguous)return {};
-        const auto gate=active_story_gate(pawn,world,manager.object,step.id,*map,step.point);
+        const auto gate=active_story_gate(pawn,world,manager.object,entrance,*map,point);
         if(!gate) {
             // Before the first tower visit this same trigger approaches the
             // barrier event. Never claim the closed entrance is usable.
@@ -4106,14 +4252,26 @@ std::optional<NativeMapMarker> resolve_pickup_step(UObject* pawn,UObject* pickup
     }
     if(step.kind==Boat) {
         auto* boat=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Object_Raft");
-        if(boat&&story_actor_available(pawn,boat))
+        if(boat&&story_actor_available(pawn,boat)) {
             if(const auto boarding=capture_raft_boarding_point(boat,pawn))
                 return mark(boat,boarding->position,tr("Boat"));
+            if(*map==3080&&(step.id==45||step.id==48))
+                if(const auto prompt=capture_interaction_box(boat,pawn))return mark(boat,prompt->center,tr("Boat"));
+        }
     }
     if(step.kind==Door) {
         auto* door=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmick_Object_DoorBase");
+        if(*map==3150&&chapter_four_story_door_open(door)!=false)return {};
+        if(*map==3220&&step.id==40) {
+            auto* card=registered_gimmick(reg,world,33,L"/Script/mucha.CPP_MapGimmick_FieldItem");
+            if(card&&read<int>(card,L"m_ItemId",1016)==20010&&bool_getter(card,L"IsOpen")==false&&
+               story_actor_available(pawn,card))
+                if(const auto box=capture_interaction_box(card,pawn))return mark(card,box->center,tr("Level 2 Lab Key Card"));
+            if(research_lab_door_open(door)!=false)return {};
+        }
         if(door&&story_actor_available(pawn,door))
-            if(const auto box=capture_interaction_box(door,pawn))return mark(door,box->center,tr("Sliding door"));
+            if(const auto box=capture_interaction_box(door,pawn))
+                return mark(door,box->center,tr(*map==3150?"Cell door. Requires the Master Key":"Sliding door"));
     }
     if(step.kind==Ladder) {
         auto* ladder=registered_gimmick(reg,world,step.id,L"/Script/mucha.CPP_MapGimmickLadder");
@@ -4137,7 +4295,13 @@ std::optional<NativeMapMarker> resolve_pickup_step(UObject* pawn,UObject* pickup
         }
         if(std::abs(where->z-step.point)<=95.) {
             if(condition==0&&story_actor_available(pawn,lift))
-                if(const auto box=capture_interaction_box(lift,pawn))return mark(lift,box->center,tr("Elevator"));
+                if(const auto box=capture_interaction_box(lift,pawn)) {
+                    // The walkway elevator has three landings. Name the
+                    // direction while the player still controls the choice.
+                    if(*map==3070&&step.id==72&&step.point==3194)
+                        return mark(lift,box->center,trf("{0}. {1}",{tr("walkway elevator"),tr("down to the lower walkway")}));
+                    return mark(lift,box->center,tr("Elevator"));
+                }
         } else if(step.other>=0) {
             auto* call=registered_gimmick(reg,world,step.other,L"/Script/mucha.CPP_MapGimmick_CallSwitch");
             if(call&&object_value(call,L"m_pElevator",1016)==lift&&story_actor_available(pawn,call))

@@ -50,6 +50,70 @@ std::optional<NativeRoute> pickup_walk(UObject* pawn,UObject* target,Vec3 feet,W
             return result;
         return verified_talk_walk(pawn,target,feet,bounds,turns,axes,scale,check,path_id,name);
     };
+    // Neither end of the Colosseum aisle has usable baked walking
+    // polygons. Follow the lower arcade around the outside of the stairs.
+    if(map(2016)&&shard(2)) {
+        // Approach the centre of the prompt's near face. The wall at
+        // the far end of this lane stops the player at x = 25694.
+        constexpr Vec3 turns[]{
+            {25300,-3860,2},{24600,-4450,2},{24520,-4740,2},{24520,-5800,2},
+            {24330,-6380,2},{24200,-6750,2},{24200,-7780,2},{24600,-8340,2},
+            {24600,-9440,2},{24800,-9740,2},{24880,-10100,2},{25200,-10550,2},
+            {25500,-10610,2},{25684,-10567,2}};
+        if(auto route=walk(turns))return route;
+    }
+    if(map(3212)&&shard(4)&&feet.y<-29000.) {
+        // The memory path loops around three sides of the clearing.
+        constexpr Vec3 turns[]{
+            {3300,-31490,2},{3300,-33600,2},{3300,-36000,2},{3050,-36400,2},
+            {2660,-36490,2},{210,-36490,2},{-2400,-36490,2},{-2820,-36270,2},
+            {-2820,-34500,2},{-2820,-32240,2},{-2470,-31970,2},{-700,-31970,2},
+            {200,-31900,2},{540,-31813,2}};
+        if(auto route=walk(turns))return route;
+    }
+    if(map(3080)&&gate(0)) {
+        // Line up with the passage before turning. A diagonal approach
+        // skims the entrance wall and leaves too little braking room.
+        constexpr Vec3 turns[]{
+            {230,0,2},{870,0,2},{1430,560,2},{2040,930,2},{2040,2050,2},{2650,2050,2}};
+        if(auto route=walk(turns,0,true))return route;
+    }
+    if(map(3160)&&id==16&&is(target,L"/Script/mucha.CPP_MapGimmick_Trigger_DoorBase")) {
+        constexpr Vec3 stairs[]{
+            {28300,5750,402},{28300,3850,402},{28300,2200,402},{28300,650,402},
+            {28630,340,402},{28740,340,402},{29455,340,809},{30115,340,1182},
+            {30335,340,1182},{30390,395,1182},{30390,1715,1182},{30170,1935,1182},
+            {30170,3145,1182},{30225,3200,1182}};
+        const auto trigger=capture_swing_door_trigger(pawn,target);
+        const auto sweep=trigger?capture_capsule_sweep(pawn):std::nullopt;
+        if(sweep) {
+            constexpr ActivationBox hall{{29300,3100,800},{1900,4050,650},0};
+            if(const auto end=activation_approach(*trigger,{sweep->radius,sweep->half_height},stairs[std::size(stairs)-1],scale))
+                if(auto route=verified_walking_turns(*sweep,hall,feet,stairs,axes,scale,check,path_id,
+                        end->arrival_metres,3200,"Castle right doorway",true,12.)) {
+                    route->door_approach=true;
+                    return route;
+                }
+            if(diagnostic)log("NAV Castle right doorway center="+coordinates(trigger->center)+" half="+coordinates(trigger->half_extent));
+        }
+    }
+    if(map(3220)&&(prompt(41)||prompt(42))) {
+        const auto side=id==41?-1.:1.;
+        const Vec3 hall[]{{480,0,32},{1020,540*side,5},{1500,1020*side,28},{1512,1064*side,31}};
+        if(auto route=walk(hall))return route;
+    }
+    if(map(3070)&&prompt(68)&&feet.y>39500.&&feet.z>1800.&&feet.z<2600.) {
+        // Pass the alcove on the south bend, then stay on the centre of
+        // the falling ramp until the west lift is level with the player.
+        constexpr Vec3 west[]{{13683,40110,2402},{13683,40580,2404},{13630,41100,2404},{12910,41800,2404},{12100,42480,2404},
+            {11550,42940,2404},{10729,42940,2402},{10129,42940,2201},{9529,42940,2002},
+            {8570,42940,2002},{8050,42550,2002},{8000,41980,2002},{8000,41330,2003}};
+        if(auto route=walk(west))return route;
+    }
+    if(map(3160)&&shard(11)&&feet.x>=30360.) {
+        constexpr Vec3 room[]{{30680,3200,1182},{30680,3670,1182},{30430,3790,1182}};
+        if(auto route=walk(room))return route;
+    }
     if(map(10030)&&id==0&&is(target,L"/Script/mucha.CPP_MapUnit_NPC")&&
        read<int>(target,L"m_MapUnitId")==10087&&path(target)==
            L"/Game/Map/Dng/06Zol/06Zol_46/EV/Dng_06Zol_46_01_EV.Dng_06Zol_46_01_EV:PersistentLevel.BP_MapUnit_NPC_C_1") {
